@@ -42,9 +42,10 @@ export function createArena(scene) {
   scene.add(rimLight);
 
   // 3 Pooled perimeter PointLights shared across every arena's braziers / lanterns
+  // Positioned at 0°, 120°, 240° (matching lamp indices 0, 2, 4) so -Z landmark & +Z camera stay unobstructed
   const pooledLights = [];
   for (let i = 0; i < 3; i++) {
-    const angle = ((i * 2) / 6) * Math.PI * 2 + Math.PI / 6;
+    const angle = ((i * 2) / 6) * Math.PI * 2;
     const r = ARENA_RADIUS - 0.6;
     const pl = new THREE.PointLight(0xff7d2c, 16, 22, 1.7);
     pl.position.set(Math.cos(angle) * r, 2.35, Math.sin(angle) * r);
@@ -105,8 +106,24 @@ export function createArena(scene) {
 
     const centerSeal = new THREE.Mesh(new THREE.RingGeometry(5.6, 5.95, 16), goldTrimMat);
     centerSeal.rotation.x = -Math.PI / 2;
-    centerSeal.position.y = 0.06;
+    centerSeal.position.y = 0.065;
     group.add(centerSeal);
+
+    const innerMedallion = new THREE.Mesh(new THREE.RingGeometry(2.5, 2.85, 8), goldTrimMat);
+    innerMedallion.rotation.x = -Math.PI / 2;
+    innerMedallion.position.y = 0.065;
+    group.add(innerMedallion);
+
+    // 8 radial stone-bronze compass inlays across the Colosseum floor
+    for (let s = 0; s < 8; s++) {
+      const a = (s / 8) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, ARENA_RADIUS - 6.6), goldTrimMat);
+      const midR = 6.0 + (ARENA_RADIUS - 6.6) * 0.5;
+      spoke.position.set(Math.sin(a) * midR, 0.038, Math.cos(a) * midR);
+      spoke.rotation.y = a;
+      spoke.receiveShadow = true;
+      group.add(spoke);
+    }
 
     const outerRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_RADIUS - 0.5, ARENA_RADIUS + 0.1, 24), stoneMatAccent);
     outerRing.rotation.x = -Math.PI / 2;
@@ -128,7 +145,7 @@ export function createArena(scene) {
 
     const pillarCount = 12;
     for (let i = 0; i < pillarCount; i++) {
-      const angle = (i / pillarCount) * Math.PI * 2;
+      const angle = (i / pillarCount) * Math.PI * 2 + Math.PI / pillarCount;
       const r = ARENA_RADIUS + 1.1;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
@@ -136,13 +153,19 @@ export function createArena(scene) {
       const pAccent = stoneMatAccent.clone();
       const pMid = stoneMatMid.clone();
       const pDark = stoneMatDark.clone();
+      const pBanner = new THREE.MeshStandardMaterial({ color: 0x6e1c22, roughness: 0.9, flatShading: true });
 
       const pillarGroup = new THREE.Group();
       pillarGroup.position.set(x, 0, z);
       pillarGroup.rotation.y = -angle;
 
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.2, 2.1), pAccent);
-      base.position.y = 0.6;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.45, 2.45), pDark);
+      plinth.position.y = 0.225;
+      plinth.receiveShadow = true;
+      pillarGroup.add(plinth);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.95, 2.05), pAccent);
+      base.position.y = 0.92;
       base.castShadow = true;
       base.receiveShadow = true;
       pillarGroup.add(base);
@@ -150,29 +173,54 @@ export function createArena(scene) {
       const isBroken = i % 3 === 1;
       const height = isBroken ? 3.2 + (i % 4) * 0.8 : 7.8 + (i % 2) * 1.4;
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, height, 6), pMid);
-      shaft.position.y = 1.2 + height / 2;
+      shaft.position.y = 1.35 + height / 2;
       shaft.castShadow = true;
       shaft.receiveShadow = true;
       pillarGroup.add(shaft);
 
       if (!isBroken) {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 2.0), pAccent);
-        cap.position.y = 1.2 + height + 0.35;
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.72, 0.42, 6), pAccent);
+        collar.position.y = 1.35 + height;
+        pillarGroup.add(collar);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.65, 2.15), pAccent);
+        cap.position.y = 1.35 + height + 0.45;
         cap.castShadow = true;
         pillarGroup.add(cap);
+        // Hanging tattered crimson war-banner facing inward toward arena center
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.1, 0.88), pBanner);
+        banner.position.set(-0.84, 1.35 + height - 1.8, 0);
+        pillarGroup.add(banner);
+        const bannerTip = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.65, 4), pBanner);
+        bannerTip.rotation.x = Math.PI;
+        bannerTip.position.set(-0.84, 1.35 + height - 3.62, 0);
+        bannerTip.scale.set(0.22, 1, 1);
+        pillarGroup.add(bannerTip);
       } else {
-        const jag = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.1, 5), pAccent);
-        jag.position.y = 1.2 + height + 0.45;
-        jag.rotation.z = 0.22;
+        const jag = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.25, 5), pAccent);
+        jag.position.y = 1.35 + height + 0.50;
+        jag.rotation.z = 0.24;
         jag.castShadow = true;
         pillarGroup.add(jag);
+        // Fallen rubble stone chunk beside broken column
+        const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), pMid);
+        rubble.position.set(-1.1, 0.36, 0.95);
+        rubble.rotation.set(0.4, i * 0.9, 0.2);
+        rubble.scale.set(1.2, 0.65, 1.0);
+        rubble.receiveShadow = true;
+        pillarGroup.add(rubble);
       }
 
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 6.2), pDark);
-      wall.position.set(0.35, 0.65, 3.8);
-      wall.rotation.y = Math.PI / pillarCount;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 7.0), pDark);
+      wall.position.set(-1.15, 0.65, 4.30);
+      wall.rotation.y = -Math.PI / pillarCount;
       wall.receiveShadow = true;
       wall.castShadow = true;
+      // Battlement merlon notches mounted directly on top of the rotated wall
+      for (const mz of [-2.1, 0, 2.1]) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.52, 0.88), pAccent);
+        merlon.position.set(0, 0.90, mz);
+        wall.add(merlon);
+      }
       pillarGroup.add(wall);
 
       group.add(pillarGroup);
@@ -185,18 +233,48 @@ export function createArena(scene) {
         wz: Math.sin(nextAngle) * (r + 0.2),
         radius: 2.65,
         wallRadius: 2.2,
-        materials: [pAccent, pMid, pDark],
+        materials: [pAccent, pMid, pDark, pBanner],
         opacity: 1.0,
       });
     }
 
+    // Focal Backdrop Landmark (z = -24.5): Ruined Gothic Colosseum Grand Archway & Twin Shattered Towers!
+    const archGroup = new THREE.Group();
+    archGroup.position.set(0, 0, -24.5);
+    const ruinStone = new THREE.MeshStandardMaterial({ color: 0x322c3c, roughness: 0.90, flatShading: true });
+    const ruinTrim = new THREE.MeshStandardMaterial({ color: 0x544960, roughness: 0.84, flatShading: true });
+    const beaconGlow = new THREE.MeshBasicMaterial({ color: 0xff7824 });
+    for (const s of [-1, 1]) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.0, 15.5 + (s > 0 ? 2.0 : 0), 6), ruinStone);
+      tower.position.set(s * 6.2, 7.6, 0);
+      archGroup.add(tower);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.75, 4.4, 6), ruinTrim);
+      spire.position.set(s * 6.2, 16.5 + (s > 0 ? 1.8 : -0.4), 0);
+      spire.rotation.z = s * -0.08;
+      archGroup.add(spire);
+      // Warm distant ember-beacon nestled in each watchtower embrasure (0 extra PointLights)
+      const embrasure = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), beaconGlow);
+      embrasure.position.set(s * 6.2, 10.6, 1.45);
+      embrasure.scale.set(0.75, 1.4, 0.75);
+      archGroup.add(embrasure);
+      // Broken arch ribs reaching toward the shattered keystone
+      const archRib = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.35, 1.6), ruinTrim);
+      archRib.position.set(s * 3.5, 11.4, 0);
+      archRib.rotation.z = s * -0.46;
+      archGroup.add(archRib);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.95, 1.4), ruinStone);
+    lintel.position.set(0, 13.0, -0.4);
+    archGroup.add(lintel);
+    group.add(archGroup);
+
     const monolithMat = new THREE.MeshStandardMaterial({ color: 0x171420, roughness: 1, flatShading: true });
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2 + 0.2;
-      const dist = 34 + (i % 3) * 10;
-      const h = 14 + (i % 5) * 7;
-      const mono = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 3.4, h, 5), monolithMat);
-      mono.position.set(Math.cos(angle) * dist, h * 0.35 - 4, Math.sin(angle) * dist);
+    for (let i = 0; i < 18; i++) {
+      const angle = (i / 18) * Math.PI * 2 + 0.18;
+      const dist = 36 + (i % 3) * 9;
+      const h = 15 + (i % 5) * 6;
+      const mono = new THREE.Mesh(new THREE.ConeGeometry(3.8 + (i % 3) * 1.4, h, 5), monolithMat);
+      mono.position.set(Math.cos(angle) * dist, h * 0.36 - 4, Math.sin(angle) * dist);
       mono.rotation.y = i * 0.7;
       group.add(mono);
     }
@@ -208,12 +286,27 @@ export function createArena(scene) {
     moonMesh.position.set(28, 34, -36);
     group.add(moonMesh);
 
+    const colMoonHalo = new THREE.Mesh(
+      new THREE.RingGeometry(4.0, 6.2, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xbec8eb,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    colMoonHalo.position.set(28, 34, -35.6);
+    group.add(colMoonHalo);
+
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x222026, roughness: 0.65, metalness: 0.7, flatShading: true });
     const flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
     const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xffd25a });
 
     for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const angle = (i / 6) * Math.PI * 2;
       const r = ARENA_RADIUS - 0.6;
       const bx = Math.cos(angle) * r;
       const bz = Math.sin(angle) * r;
@@ -317,16 +410,25 @@ export function createArena(scene) {
     innerDisc.receiveShadow = true;
     group.add(innerDisc);
 
-    // Silver crescent / cathedral rose-window floor rings
+    // Silver crescent / cathedral rose-window floor rings + 8 starlight compass rays
     const outerMoonRing = new THREE.Mesh(new THREE.RingGeometry(6.65, 7.05, 24), silverTrim);
     outerMoonRing.rotation.x = -Math.PI / 2;
-    outerMoonRing.position.y = 0.06;
+    outerMoonRing.position.y = 0.065;
     group.add(outerMoonRing);
 
-    const innerMoonRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.42, 16), silverTrim);
+    const innerMoonRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.46, 16), silverTrim);
     innerMoonRing.rotation.x = -Math.PI / 2;
-    innerMoonRing.position.y = 0.06;
+    innerMoonRing.position.y = 0.065;
     group.add(innerMoonRing);
+
+    for (let s = 0; s < 8; s++) {
+      const a = (s / 8) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, ARENA_RADIUS - 7.4), silverTrim);
+      const midR = 7.1 + (ARENA_RADIUS - 7.6) * 0.5;
+      ray.position.set(Math.sin(a) * midR, 0.04, Math.cos(a) * midR);
+      ray.rotation.y = a;
+      group.add(ray);
+    }
 
     const borderRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_RADIUS - 0.45, ARENA_RADIUS + 0.12, 24), marblePale);
     borderRing.rotation.x = -Math.PI / 2;
@@ -346,10 +448,10 @@ export function createArena(scene) {
       group.add(slab);
     }
 
-    // Perimeter Gothic Spires & Carved Stone Tombstones (all camera-occludable!)
+    // Perimeter Gothic Spires & Carved Stone Tombstones (offset by +15° to frame -Z chapel cleanly!)
     const spireCount = 12;
     for (let i = 0; i < spireCount; i++) {
-      const angle = (i / spireCount) * Math.PI * 2;
+      const angle = (i / spireCount) * Math.PI * 2 + Math.PI / spireCount;
       const r = ARENA_RADIUS + 1.15;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
@@ -403,10 +505,10 @@ export function createArena(scene) {
         propGroup.add(crossBar);
       }
 
-      // Low ornate iron-stone balustrade wall between spires
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 6.2), pDark);
-      wall.position.set(0.35, 0.55, 3.8);
-      wall.rotation.y = Math.PI / spireCount;
+      // Low ornate iron-stone balustrade wall spanning cleanly between spires
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 7.0), pDark);
+      wall.position.set(-1.15, 0.55, 4.29);
+      wall.rotation.y = -Math.PI / spireCount;
       wall.receiveShadow = true;
       wall.castShadow = true;
       propGroup.add(wall);
@@ -426,11 +528,72 @@ export function createArena(scene) {
       });
     }
 
+    // Focal Backdrop Landmark (z = -24.5): Moonlit Gothic Chapel Facade & Glowing Silver Rose Window!
+    const chapelGroup = new THREE.Group();
+    chapelGroup.position.set(0, 0, -24.5);
+    const chapelStone = new THREE.MeshStandardMaterial({ color: 0x22293c, roughness: 0.78, flatShading: true });
+    const chapelTrim = new THREE.MeshStandardMaterial({ color: 0x4b5878, roughness: 0.65, flatShading: true });
+    const roseGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x9ad8ff,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (const s of [-1, 1]) {
+      const spireBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 13.5, 2.4), chapelStone);
+      spireBase.position.set(s * 6.8, 6.75, 0);
+      chapelGroup.add(spireBase);
+      const spireRoof = new THREE.Mesh(new THREE.ConeGeometry(2.0, 6.8, 4), chapelTrim);
+      spireRoof.position.set(s * 6.8, 16.8, 0);
+      spireRoof.rotation.y = Math.PI / 4;
+      chapelGroup.add(spireRoof);
+      // Pointed Gothic arch ribs meeting cleanly at the apex keystone (x = 0)
+      const archButtress = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.15, 1.35), chapelTrim);
+      archButtress.position.set(s * 3.15, 12.15, 0);
+      archButtress.rotation.z = s * -0.46;
+      chapelGroup.add(archButtress);
+      // Lateral stone spandrel mullions anchoring the rose window solidly into both towers
+      const sidePier = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.6, 1.0), chapelStone);
+      sidePier.position.set(s * 3.05, 8.7, 0.15);
+      chapelGroup.add(sidePier);
+      const tieBeam = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.72, 0.95), chapelTrim);
+      tieBeam.position.set(s * 4.35, 8.6, 0.15);
+      chapelGroup.add(tieBeam);
+    }
+    // Lower stone gallery transom & apex keystone joining the Gothic facade into one cohesive structure
+    const transom = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.95, 1.3), chapelStone);
+    transom.position.set(0, 5.45, 0.1);
+    chapelGroup.add(transom);
+    const keystone = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), chapelTrim);
+    keystone.position.set(0, 13.65, 0.1);
+    chapelGroup.add(keystone);
+    // Bake 45° Y-alignment into ConeGeometry BEFORE non-uniform Z-scale so the triangular gable stays perfectly flush
+    const gable = new THREE.Mesh(new THREE.ConeGeometry(6.8, 5.2, 4).rotateY(Math.PI / 4), chapelStone);
+    gable.position.set(0, 14.2, -0.5);
+    gable.scale.set(1.15, 1, 0.22);
+    chapelGroup.add(gable);
+    const roseOuter = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.24, 6, 16), chapelTrim);
+    roseOuter.position.set(0, 8.6, 0.35);
+    chapelGroup.add(roseOuter);
+    const roseInner = new THREE.Mesh(new THREE.RingGeometry(0.65, 2.55, 16), roseGlowMat);
+    roseInner.position.set(0, 8.6, 0.32);
+    chapelGroup.add(roseInner);
+    for (let sp = 0; sp < 8; sp++) {
+      const a = (sp / 8) * Math.PI * 2;
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.16, 5.1, 0.14), chapelTrim);
+      mullion.position.set(0, 8.6, 0.38);
+      mullion.rotation.z = a;
+      chapelGroup.add(mullion);
+    }
+    group.add(chapelGroup);
+
     // Distant gothic cathedral silhouettes & dead cypress needles
     const spireSilMat = new THREE.MeshStandardMaterial({ color: 0x151b2c, roughness: 1, flatShading: true });
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2 + 0.15;
-      const dist = 32 + (i % 3) * 9;
+      const dist = 34 + (i % 3) * 9;
       const h = 15 + (i % 4) * 6;
       const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2, h, 5), spireSilMat);
       spire.position.set(Math.cos(angle) * dist, h * 0.42 - 3, Math.sin(angle) * dist);
@@ -466,7 +629,7 @@ export function createArena(scene) {
     const soulInnerMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff });
 
     for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const angle = (i / 6) * Math.PI * 2;
       const r = ARENA_RADIUS - 0.6;
       const bx = Math.cos(angle) * r;
       const bz = Math.sin(angle) * r;
@@ -662,6 +825,11 @@ export function createArena(scene) {
       rimLight.intensity = t.rimBaseIntensity + phase2Blend * t.rimP2Boost;
       rimLight.color.setHex(phase2Blend > 0.3 ? t.rimP2Color : t.rimBaseColor);
       particleMat.color.setHex(phase2Blend > 0.4 ? t.particleP2Color : t.particleColor);
+
+      // Animate arena-specific monumental & celestial details (astrolabe, eclipse corona, aurora, lava)
+      if (typeof t.animate === 'function') {
+        t.animate(elapsed, dt, phase2Blend);
+      }
 
       // Animate braziers / soul lanterns & pooled lights
       for (const lamp of t.lamps) {
