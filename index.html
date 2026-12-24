@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Web Mini-Game Arcade — Play Low Poly 3D browser games including Ember Knight directly in your browser."
+    />
+    <title>GAMES ARCHIVE — 網頁遊戲倉庫</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="hub-shell">
+      <header class="site-header">
+        <div class="brand">
+          <p id="hub-eyebrow" class="eyebrow">WEB ARCADE • BROWSER GAMES COLLECTION</p>
+          <h1 id="hub-title" class="site-title">網頁遊戲倉庫</h1>
+          <p id="hub-subtitle" class="site-subtitle">
+            收錄於瀏覽器即開即玩的原創小遊戲，支援鍵盤滑鼠與遊戲手把。
+          </p>
+        </div>
+
+        <nav class="header-actions" aria-label="倉庫導覽與語言切換" data-i18n-aria="navAria">
+          <button type="button" id="hub-lang-btn" class="poly-btn" title="Switch Language / 切換語言 / 言語切替">
+            ◈ 正體中文
+          </button>
+          <a
+            id="hub-repo-link"
+            class="poly-btn"
+            href="https://github.com/c910335/games"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+      </header>
+
+      <div class="poly-divider" aria-hidden="true"></div>
+
+      <main id="main-content" class="hub-main">
+        <div class="section-bar">
+          <h2 id="catalog-heading" class="section-title">收錄作品</h2>
+          <span id="catalog-count" class="section-meta">1 款可遊玩</span>
+        </div>
+
+        <section class="games-grid" aria-labelledby="catalog-heading">
+          <!-- Featured Game #1: Ember Knight -->
+          <div class="card-slot">
+            <article class="game-card game-card--featured" data-game="ember-knight">
+            <img
+              src="./assets/ember-knight-cover.webp"
+              alt="餘燼騎士實機畫面：玩家騎士於 Low Poly 廢墟競技場正面迎戰餘燼騎士阿什瓦爾"
+              width="1280"
+              height="720"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            />
+
+            <header class="card-header">
+              <div class="card-badges">
+                <span class="badge badge--accent" data-i18n="ekBadgeGenre">3D 類魂動作</span>
+                <span class="badge">Three.js</span>
+                <span class="badge" data-i18n="ekBadgePad">支援手把</span>
+              </div>
+              <h3 class="card-title">
+                <a class="card-link" href="./ember-knight/" data-i18n="ekTitle">餘燼騎士 — Ember Knight</a>
+              </h3>
+            </header>
+
+            <div class="card-content">
+              <p class="card-desc" data-i18n="ekDesc">
+                Low Poly 3D 硬派類魂 Boss 挑戰遊戲。內含十王殿堂 10 隻獨立風格首領（巨型巨像、雙子 1v2、三階段古王）、盾牌彈反與致命一擊、演武場四模式練習、十王連戰與中英日三語。
+              </p>
+              <ul class="feature-list" aria-label="遊戲特色" data-i18n-aria="featuresAria">
+                <li data-i18n="ekFeat1">10 隻獨立造型、場地與配樂 Boss</li>
+                <li data-i18n="ekFeat2">翻滾無敵幀・彈反處決・蓄力重擊</li>
+                <li data-i18n="ekFeat3">演武場練習・苦難模式・十王連戰</li>
+              </ul>
+            </div>
+
+            <footer class="card-footer">
+              <span class="play-cta" aria-hidden="true" data-i18n="playCta">進入遊戲 →</span>
+              <a
+                class="source-link"
+                href="https://github.com/c910335/games/tree/main/ember-knight"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="sourceLink"
+              >
+                檢視原始碼
+              </a>
+            </footer>
+            </article>
+          </div>
+
+          <!-- Extensible Placeholder Card for Future Games -->
+          <div class="card-slot">
+            <article class="game-card game-card--upcoming" aria-labelledby="soon-title">
+            <header class="card-header">
+              <div class="card-badges">
+                <span class="badge badge--muted" data-i18n="soonBadge">籌備中</span>
+              </div>
+              <h3 id="soon-title" class="card-title card-title--muted" data-i18n="soonTitle">下一款作品開發中</h3>
+            </header>
+
+            <p class="card-desc" data-i18n="soonDesc">
+              此倉庫已配置自動化多遊戲建置流程，未來新增的網頁遊戲將直接上架於此。
+            </p>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p id="hub-footer-copy">© 2026 Tatsujin Chin · MIT License</p>
+        <div class="footer-links">
+          <a
+            id="hub-license-link"
+            href="https://github.com/c910335/games/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            MIT License
+          </a>
+          <a
+            id="hub-readme-link"
+            href="https://github.com/c910335/games#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            README
+          </a>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./hub.js"></script>
+  </body>
+</html>
