@@ -112,11 +112,9 @@ export class SparringController {
   }
 
   exitCriticalVictim() {
-    const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    this.pos.addScaledVector(back, 1.0);
-    this.state = 'IDLE';
+    this.state = 'CRITICAL_RECOVER';
     this.stateTimer = 0;
-    this.attackCooldown = 1.45;
+    this.swingFlags = {};
   }
 
   _showParryGlint(intensity) {
@@ -264,6 +262,21 @@ export class SparringController {
       }
     } else if (this.state === 'CRITICAL_VICTIM') {
       // Driven by PlayerController CRITICAL state
+    } else if (this.state === 'CRITICAL_RECOVER') {
+      const t = this.stateTimer;
+      if (t < 0.32) {
+        const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+        this.pos.addScaledVector(back, 5.8 * (1 - t / 0.32) * dt);
+      }
+      if (!this.swingFlags.rise && t >= 0.36) {
+        this.swingFlags.rise = true;
+        this.sound.playRoll();
+      }
+      if (t >= 1.15) {
+        this.state = 'IDLE';
+        this.stateTimer = 0;
+        this.attackCooldown = 1.45;
+      }
     }
 
     this.rig.root.rotation.y = this.yaw;
@@ -369,18 +382,60 @@ export class SparringController {
         lShX = -0.15 - 0.45 * e;
         lShZ = 0.65 + 0.45 * e;
       } else {
-        const p = Math.min(1, (t - 1.02) / 0.53);
+        const p = Math.min(1, (t - 1.02) / 0.28);
         const e = p * p * (3 - 2 * p);
-        const jolt = Math.sin(p * Math.PI);
-        r.body.position.y = 1.02 + (1.32 - 1.02) * e;
-        r.torso.rotation.x = -0.08 * (1 - e) - 0.44 * jolt;
-        r.head.rotation.x = -0.45 * (1 - e);
+        r.body.position.y = 1.02 + (0.88 - 1.02) * e;
+        r.torso.rotation.x = -0.08 + (-0.42 - -0.08) * e;
+        r.head.rotation.x = -0.45;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.50 + (-0.18 - -0.50) * e;
+        rShZ = -1.05 + (-1.10 - -1.05) * e;
+        swX = 0.45 + (0.95 - 0.45) * e;
+        lShX = -0.60 + (-0.18 - -0.60) * e;
+        lShZ = 1.10 + (1.06 - 1.10) * e;
+      }
+    } else if (this.state === 'CRITICAL_RECOVER') {
+      const t = this.stateTimer;
+      if (t < 0.34) {
+        const p = t / 0.34;
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 0.88 + (0.80 - 0.88) * e;
+        r.torso.rotation.x = -0.42 + (0.36 - -0.42) * e;
+        r.head.rotation.x = -0.45 + (0.34 - -0.45) * e;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.18 + (-0.72 - -0.18) * e;
+        rShZ = -1.10 + (-0.30 - -1.10) * e;
+        swX = 0.95 + (1.05 - 0.95) * e;
+        lShX = -0.18 + (-1.00 - -0.18) * e;
+        lShZ = 1.06 + (0.24 - 1.06) * e;
+      } else if (t < 0.86) {
+        const p = (t - 0.34) / 0.52;
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 0.80 + (1.32 - 0.80) * e;
+        r.torso.rotation.x = 0.36 + (0.06 - 0.36) * e;
+        r.head.rotation.x = 0.34 + (0.04 - 0.34) * e;
         r.leftLeg.rotation.x = -0.75 * (1 - e);
         r.rightLeg.rotation.x = 0.85 * (1 - e);
-        rShX = -0.50 + (-0.32 - -0.50) * e;
-        rShZ = -1.05 + (-0.22 - -1.05) * e;
-        lShX = -0.60 + (-0.25 - -0.60) * e;
-        lShZ = 1.10 + (0.25 - 1.10) * e;
+        rShX = -0.72 + (-0.45 - -0.72) * e;
+        rShZ = -0.30 + (-0.22 - -0.30) * e;
+        swX = 1.05 + (0.50 - 1.05) * e;
+        lShX = -1.00 + (-0.38 - -1.00) * e;
+        lShZ = 0.24 + (0.25 - 0.24) * e;
+      } else {
+        const p = Math.min(1, (t - 0.86) / 0.29);
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 1.32;
+        r.torso.rotation.x = 0.06 * (1 - e);
+        r.head.rotation.x = 0.04 * (1 - e);
+        r.leftLeg.rotation.x = 0;
+        r.rightLeg.rotation.x = 0;
+        rShX = -0.45 + (-0.32 - -0.45) * e;
+        rShZ = -0.22;
+        swX = 0.50 + (0.45 - 0.50) * e;
+        lShX = -0.38 + (-0.25 - -0.38) * e;
+        lShZ = 0.25;
       }
     } else if (this.state === 'ATTACK') {
       const t = this.attackTimer;

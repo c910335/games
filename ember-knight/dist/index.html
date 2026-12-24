@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>餘燼騎士 — Low Poly 類魂 Boss 戰</title>
-    <script type="module" crossorigin src="./assets/index-BU6XDc2w.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-vendor-BRBn9Gsq.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BlMS9z_C.css">
+    <script type="module" crossorigin src="./assets/index-DuYfI8Ld.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-vendor-COLIvAVo.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BxmDUxC8.css">
   </head>
   <body>
     <div id="game-root">
@@ -75,24 +75,21 @@
           <div class="reticle-core"></div>
         </div>
 
-        <!-- Bottom-Center: Boss Bar -->
+        <!-- Training Grounds Combat Callout (ONLY shown in Training Grounds; never in Boss battles) -->
+        <div id="training-callout" class="training-callout hidden" aria-live="polite"></div>
+
+        <!-- Bottom-Center: Boss Bar (Clean minimalist Souls HUD — no poise bar) -->
         <section id="boss-hud" class="boss-hud" aria-label="Boss 狀態">
           <div class="boss-header">
             <div class="boss-title-group">
-              <span class="boss-name">餘燼騎士・阿什瓦爾</span>
-              <span class="boss-subtitle">ASHVAL, KNIGHT OF THE HOLLOW CROWN</span>
+              <span id="boss-name" class="boss-name">餘燼騎士・阿什瓦爾</span>
+              <span id="boss-subtitle" class="boss-subtitle">ASHVAL, KNIGHT OF THE HOLLOW CROWN</span>
             </div>
             <span id="boss-damage-counter" class="boss-damage-counter"></span>
           </div>
           <div class="boss-hp-track">
             <div id="boss-hp-trail" class="bar-trail"></div>
             <div id="boss-hp-fill" class="bar-fill boss-hp-fill"></div>
-          </div>
-          <div class="boss-poise-row">
-            <span class="poise-label">架勢值 POISE</span>
-            <div class="boss-poise-track">
-              <div id="boss-poise-fill" class="bar-fill boss-poise-fill"></div>
-            </div>
           </div>
         </section>
 
@@ -133,35 +130,29 @@
       <!-- Title / Fog Gate Overlay -->
       <div id="title-screen" class="overlay-screen">
         <div class="title-card">
-          <p class="eyebrow">LOW POLY SOULS-LIKE PROTOTYPE</p>
+          <p class="eyebrow">LOW POLY SOULS-LIKE • TEN LORDS PANTHEON</p>
           <h1 class="game-title">餘燼騎士</h1>
-          <p class="game-subtitle">EMBER KNIGHT — ASHVAL OF THE HOLLOW CROWN</p>
+          <p class="game-subtitle">EMBER KNIGHT — PANTHEON OF THE TEN LORDS</p>
           <div class="title-divider"></div>
-          <p class="title-desc">
-            掌握翻滾無敵幀、精力控管與盾牌彈反。<br />
-            擊潰架勢或在劍鋒將至之際精準格擋，給予致命一擊。
-          </p>
 
-          <div class="title-controls-grid">
-            <div><kbd>WASD</kbd> 移動</div>
-            <div><kbd>Space</kbd> 翻滾（無敵幀）</div>
-            <div><kbd>Shift</kbd> 按住衝刺</div>
-            <div><kbd>滑鼠左鍵</kbd> / <kbd>J</kbd> 輕攻擊・致命一擊</div>
-            <div><kbd>E</kbd> / <kbd>K</kbd> 重攻擊（按住蓄力・高削韌）</div>
-            <div><kbd>滑鼠右鍵</kbd> / <kbd>L</kbd> 按住舉盾防禦</div>
-            <div><kbd>F</kbd> / <kbd>Q</kbd> 盾牌彈反（格擋）</div>
-            <div><kbd>R</kbd> 原素瓶補血・<kbd>Tab</kbd> 切換鎖定</div>
+          <div class="pantheon-header">
+            <span class="pantheon-title">十王殿堂（依序擊敗解鎖）</span>
+            <div class="pantheon-header-right">
+              <span id="pantheon-progress" class="pantheon-progress">已討伐 0 / 10</span>
+              <button type="button" id="reset-progress-btn" class="reset-progress-btn hidden">重置進度</button>
+            </div>
           </div>
+          <div id="boss-roster-list" class="boss-roster-grid" role="listbox" aria-label="Boss 選擇列表"></div>
 
           <div class="title-btn-row">
             <button type="button" id="start-btn" class="souls-btn" autofocus>
-              踏入霧門 — 挑戰 Boss
+              踏入霧門 — 挑戰餘燼騎士
             </button>
             <button type="button" id="training-btn" class="souls-btn secondary-btn">
               演武場 — 自由試動作
             </button>
           </div>
-          <p class="hint-line">支援鍵鼠、純鍵盤與手把操作（可先到演武場熟悉手感）</p>
+          <p class="hint-line">WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 彈反・R 喝水（支援手把）</p>
         </div>
       </div>
 
@@ -171,7 +162,11 @@
           <p id="result-en" class="result-en">YOU DIED</p>
           <h2 id="result-zh" class="result-zh">陣　亡</h2>
           <div id="result-stats" class="result-stats"></div>
-          <button type="button" id="retry-btn" class="souls-btn">再次挑戰</button>
+          <div class="result-btn-row">
+            <button type="button" id="next-boss-btn" class="souls-btn hidden">挑戰下一王</button>
+            <button type="button" id="retry-btn" class="souls-btn">再次挑戰</button>
+            <button type="button" id="back-title-btn" class="souls-btn secondary-btn">返回十王殿堂</button>
+          </div>
         </div>
       </div>
 
@@ -188,28 +183,44 @@
               <li><kbd>Space</kbd>：翻滾閃避（內含無敵幀，消耗精力）</li>
               <li><kbd>Shift</kbd>：按住衝刺（快速拉開或貼近）</li>
               <li><kbd>滑鼠左鍵</kbd> 或 <kbd>J</kbd>：輕攻擊（三段連擊；Boss 失衡時於正面按下觸發<strong>致命一擊</strong>）</li>
-              <li><kbd>E</kbd> 或 <kbd>K</kbd>：重攻擊（短按普通重擊；<strong>按住蓄力</strong>至劍身閃光可使出超高傷害與超高削韌的滿蓄力重擊）</li>
+              <li><kbd>E</kbd> 或 <kbd>K</kbd>：重攻擊（短按普通重擊；<strong>按住蓄力</strong>至劍身閃光可使出滿蓄力重擊）</li>
               <li><kbd>滑鼠右鍵</kbd> 或 <kbd>L</kbd>：按住舉盾防禦（減傷並消耗精力，精力歸零會破防）</li>
-              <li><kbd>F</kbd> 或 <kbd>Q</kbd>：盾牌彈反（在攻擊將命中前瞬間彈開，直接使 Boss 失衡！）</li>
+              <li><kbd>F</kbd> 或 <kbd>Q</kbd>：盾牌彈反（攻擊命中前瞬間彈開，直接使 Boss 失衡）</li>
               <li><kbd>R</kbd>：飲用原素瓶（每場 3 瓶，飲用時移動變慢）</li>
-              <li><kbd>Tab</kbd> 或 <kbd>滑鼠中鍵</kbd>：鎖定 / 解除鎖定 Boss</li>
+              <li><kbd>Tab</kbd> 或 <kbd>中鍵</kbd>：鎖定 / 解除鎖定；雙子戰可用 <kbd>C</kbd> / <kbd>滾輪</kbd> 切換目標</li>
             </ul>
           </div>
           <div class="dialog-section">
+            <h2>手把操作（Xbox / PlayStation）</h2>
+            <ul>
+              <li><kbd>左搖桿</kbd>：角色移動（<kbd>右搖桿</kbd> 自由視角旋轉，雙子鎖定時左右撥動切換目標）</li>
+              <li><kbd>B</kbd> / <kbd>○</kbd>：<strong>輕按放開翻滾</strong>、<strong>按住衝刺</strong>（類魂操作，衝刺不會誤翻）</li>
+              <li><kbd>RB</kbd> / <kbd>R1</kbd>：輕攻擊（三段連擊；Boss 失衡時於正面按下發動<strong>致命一擊</strong>）</li>
+              <li><kbd>RT</kbd> / <kbd>R2</kbd>：重攻擊（短按普通重擊；<strong>按住蓄力</strong>發動滿蓄力重擊）</li>
+              <li><kbd>LB</kbd> / <kbd>L1</kbd>：按住舉盾防禦</li>
+              <li><kbd>LT</kbd> / <kbd>L2</kbd>：盾牌彈反</li>
+              <li><kbd>X</kbd> / <kbd>□</kbd>：飲用原素瓶</li>
+              <li><kbd>R3</kbd>：鎖定 / 解除鎖定；<kbd>十字鍵左右</kbd>：雙子戰切換目標</li>
+              <li><kbd>Start</kbd> / <kbd>Options</kbd>：暫停與開啟指南；<kbd>Select</kbd>：演武場切換人偶攻擊</li>
+              <li><strong>選單導覽</strong>：十字鍵／左搖桿選擇、<kbd>A</kbd>/<kbd>✕</kbd> 確認、<kbd>B</kbd>/<kbd>○</kbd> 返回、<kbd>Y</kbd>/<kbd>△</kbd> 進入演武場</li>
+            </ul>
+          </div>
+          <div class="dialog-section dialog-section--full">
             <h2>Boss 攻略要點</h2>
             <ul>
-              <li><strong>彈反與紅光辨識</strong>：Boss 劍鋒出現<strong>金色閃光</strong>並開始揮斬的瞬間按 <kbd>F</kbd> / <kbd>Q</kbd> 完美彈反；出現<strong>紅色閃光</strong>（拖地餘燼火牆、跳躍火震）代表不可彈反（硬彈會觸發<strong>勉強格擋</strong>：僅部分減傷並消耗 1.55 倍精力，極易破防，建議翻滾躲避）。</li>
-              <li><strong>擒拿抓技（無視防禦／彈反）</strong>：Boss 左手護手亮起<strong>紫紅暗焰</strong>並俯身突進時，舉盾與彈反皆完全無效，必須用<strong>翻滾無敵幀</strong>躲開，閃過後會有絕佳輸出空檔！</li>
-              <li><strong>架勢與致命一擊</strong>：持續以重攻擊或彈反打滿 Boss 下方金色「架勢值」，Boss 會跪地失衡並露出胸口金印，衝到正面按 <kbd>左鍵</kbd> 處決！</li>
-              <li><strong>精力控管</strong>：舉盾時精力回復會大幅減慢，適時鬆開防禦鍵回氣。</li>
-              <li><strong>二階段薪火覺醒</strong>：血量低於 55% 時會爆發火焰衝擊波並附魔大劍，招式會多出連擊與火焰波。</li>
+              <li><strong>彈反與紅光辨識</strong>：Boss 劍鋒出現<strong>金色閃光</strong>並開始揮斬的瞬間按 <kbd>F</kbd> / <kbd>LT</kbd> 完美彈反；出現<strong>紅色閃光</strong>代表不可彈反（硬彈會觸發<strong>勉強格擋</strong>：僅部分減傷並消耗 1.55 倍精力，極易破防，建議翻滾躲避）。</li>
+              <li><strong>擒拿抓技（無視防禦／彈反）</strong>：Boss 護手或鐮刀亮起<strong>紫紅暗焰</strong>並俯身突進時，舉盾與彈反皆完全無效，必須用<strong>翻滾無敵幀</strong>躲開，閃過後會有絕佳輸出空檔！</li>
+              <li><strong>架勢與致命一擊</strong>：持續以重攻擊、蓄力重擊或彈反累積 Boss 的隱藏架勢失衡值，打滿後 Boss 會跪地失衡並露出金色處決印記，衝到正面（巨型 Boss 為頭部）按輕攻處決！</li>
+              <li><strong>舉盾與彈反強敵（艾爾德）</strong>：敵方舉盾時連砍輕攻會觸發盾衝反擊，建議用<strong>重攻擊破盾</strong>或繞背；敵方進入金色<strong>盾反架勢</strong>時請勿正面輕攻，改用<strong>滿蓄力重擊（無法被彈反）</strong>破架、繞背或等待架勢結束。</li>
+              <li><strong>韌性與多階段復活</strong>：輕量 Boss（薇拉、莫爾凱、諾克斯）平時可被打斷硬直，重裝／巨型 Boss 則需靠彈反或重擊破防；部分強敵一條血歸零後將觸發復活回滿血，終盤強敵更擁有<strong>第三階段</strong>終極覺醒！</li>
             </ul>
           </div>
         </div>
 
         <form method="dialog" class="dialog-actions">
+          <button type="submit" value="title" id="dialog-title-btn" class="hud-btn">返回十王殿堂</button>
           <button type="submit" value="training" id="dialog-training-btn" class="hud-btn">前往演武場練習</button>
-          <button type="submit" value="restart" id="dialog-restart-btn" class="hud-btn danger-btn">重新開始 Boss 戰</button>
+          <button type="submit" value="restart" id="dialog-restart-btn" class="hud-btn danger-btn">重新開始</button>
           <button type="submit" value="resume" class="souls-btn small-btn" autofocus>繼續</button>
         </form>
       </dialog>

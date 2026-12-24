@@ -96,10 +96,12 @@ export class VfxSystem {
     this.rings = [];
     this.projectiles = [];
     this.flameWalls = [];
+    this.bolts = [];
 
     this._octGeo = new THREE.OctahedronGeometry(0.11, 0);
     this._ringGeo = new THREE.RingGeometry(0.72, 1.0, 20);
     this._waveGeo = new THREE.BoxGeometry(3.4, 0.72, 0.55);
+    this._boltSegGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 5);
     this._fissureGeo = new THREE.CircleGeometry(0.72, 6);
     this._pillarOuterGeo = new THREE.ConeGeometry(0.62, 3.2, 5);
     this._pillarOuterGeo.translate(0, 1.6, 0);
@@ -164,59 +166,211 @@ export class VfxSystem {
     this.rings.push({ mesh, mat, startScale, endScale, life, maxLife: life });
   }
 
-  spawnFireWave(origin, dir, damage = 210) {
+  /**
+   * Jagged 3D Sky-to-Ground Lightning Bolt connecting an airborne weapon/caster directly to the ground impact point!
+   */
+  spawnSkyBolt(
+    fromPos,
+    toPos,
+    { outerColor = 0x70dcff, innerColor = 0xffffff, sparkColor = 0xffe46b, life = 0.36, segments = 7 } = {}
+  ) {
     const group = new THREE.Group();
-    group.position.set(origin.x, 0.55, origin.z);
-    group.rotation.y = Math.atan2(dir.x, dir.z);
-
     const outerMat = new THREE.MeshBasicMaterial({
-      color: 0xff5a14,
+      color: outerColor,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const innerMat = new THREE.MeshBasicMaterial({
-      color: 0xffe07d,
+      color: innerColor,
       transparent: true,
-      opacity: 0.95,
+      opacity: 1.0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
-    const outer = new THREE.Mesh(this._waveGeo, outerMat);
-    const inner = new THREE.Mesh(this._waveGeo, innerMat);
-    inner.scale.set(0.84, 0.55, 0.6);
-    group.add(outer);
-    group.add(inner);
+    const pts = [];
+    for (let i = 0; i <= segments; i++) {
+      const f = i / segments;
+      const p = new THREE.Vector3().lerpVectors(fromPos, toPos, f);
+      if (i > 0 && i < segments) {
+        const jitter = Math.sin(f * Math.PI) * 0.65;
+        p.x += (Math.random() - 0.5) * jitter;
+        p.z += (Math.random() - 0.5) * jitter;
+      }
+      pts.push(p);
+    }
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < segments; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      dir.subVectors(b, a);
+      const len = Math.max(0.05, dir.length());
+      const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      const q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize());
+
+      const outer = new THREE.Mesh(this._boltSegGeo, outerMat);
+      outer.position.copy(mid);
+      outer.quaternion.copy(q);
+      outer.scale.set(1.55, len, 1.55);
+      group.add(outer);
+
+      const inner = new THREE.Mesh(this._boltSegGeo, innerMat);
+      inner.position.copy(mid);
+      inner.quaternion.copy(q);
+      inner.scale.set(0.68, len, 0.68);
+      group.add(inner);
+    }
+
+    this.scene.add(group);
+    this.bolts.push({ group, mats: [outerMat, innerMat], life, maxLife: life });
+
+    // Impact ring & crackling electric burst right where the sky bolt strikes the stone!
+    this.spawnRing(toPos, { color: outerColor, startScale: 0.35, endScale: 3.4, life: 0.34, y: 0.14 });
+    this.spawnBurst(toPos.clone().add(new THREE.Vector3(0, 0.25, 0)), {
+      count: 16,
+      color: sparkColor,
+      speed: 7.5,
+      life: 0.36,
+      gravity: 6,
+      size: 0.95,
+      upBias: 3.8,
+    });
+  }
+
+  spawnFireWave(
+    origin,
+    dir,
+    damage = 210,
+    {
+      outerColor = 0xff5a14,
+      innerColor = 0xffe07d,
+      sparkColor = 0xff8022,
+      speed = 14.5,
+      volley = null,
+      alreadyHit = false,
+      style = 'wave', // 'wave' | 'lightning'
+    } = {}
+  ) {
+    const group = new THREE.Group();
+    group.position.set(origin.x, style === 'lightning' ? 0.62 : 0.55, origin.z);
+    group.rotation.y = Math.atan2(dir.x, dir.z);
+
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: outerColor,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: innerColor,
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    if (style === 'lightning') {
+      // Crackling Jagged Electric Lightning Wall: zig-zag horizontal arcs + vertical electric forks!
+      const up = new THREE.Vector3(0, 1, 0);
+      const addSeg = (a, b, rOuter, rInner) => {
+        const segDir = new THREE.Vector3().subVectors(b, a);
+        const len = Math.max(0.05, segDir.length());
+        const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+        const q = new THREE.Quaternion().setFromUnitVectors(up, segDir.clone().normalize());
+        const om = new THREE.Mesh(this._boltSegGeo, outerMat);
+        om.position.copy(mid);
+        om.quaternion.copy(q);
+        om.scale.set(rOuter, len, rOuter);
+        group.add(om);
+        const im = new THREE.Mesh(this._boltSegGeo, innerMat);
+        im.position.copy(mid);
+        im.quaternion.copy(q);
+        im.scale.set(rInner, len, rInner);
+        group.add(im);
+      };
+
+      // Primary zig-zag lightning arc across 3.6m wave width
+      const arcPts = [
+        new THREE.Vector3(-1.80, -0.18, -0.10),
+        new THREE.Vector3(-1.15, 0.34, 0.14),
+        new THREE.Vector3(-0.55, -0.22, -0.06),
+        new THREE.Vector3(0.0, 0.48, 0.18),
+        new THREE.Vector3(0.58, -0.18, -0.08),
+        new THREE.Vector3(1.18, 0.36, 0.12),
+        new THREE.Vector3(1.80, -0.16, -0.10),
+      ];
+      for (let i = 0; i < arcPts.length - 1; i++) {
+        addSeg(arcPts[i], arcPts[i + 1], 1.45, 0.65);
+      }
+      // Secondary jagged upper lightning forks shooting upward!
+      const forks = [
+        [new THREE.Vector3(-1.15, 0.34, 0.14), new THREE.Vector3(-1.38, 1.15, -0.05)],
+        [new THREE.Vector3(-0.40, 0.15, 0.05), new THREE.Vector3(-0.18, 1.38, -0.10)],
+        [new THREE.Vector3(0.0, 0.48, 0.18), new THREE.Vector3(0.28, 1.52, -0.06)],
+        [new THREE.Vector3(0.65, 0.10, 0.02), new THREE.Vector3(0.95, 1.24, -0.08)],
+        [new THREE.Vector3(1.18, 0.36, 0.12), new THREE.Vector3(1.48, 1.05, 0.02)],
+      ];
+      for (const [fa, fb] of forks) {
+        addSeg(fa, fb, 1.05, 0.48);
+      }
+    } else {
+      const outer = new THREE.Mesh(this._waveGeo, outerMat);
+      const inner = new THREE.Mesh(this._waveGeo, innerMat);
+      inner.scale.set(0.84, 0.55, 0.6);
+      group.add(outer);
+      group.add(inner);
+    }
     this.scene.add(group);
 
     this.projectiles.push({
       group,
       mats: [outerMat, innerMat],
       dir: dir.clone().normalize(),
-      speed: 14.5,
+      speed,
+      sparkColor,
       life: 1.55,
       maxLife: 1.55,
       damage,
       halfDepth: 0.72,
       halfWidth: 1.85,
-      hit: false,
+      hit: Boolean(alreadyHit),
+      volley,
+      isLightning: style === 'lightning',
     });
   }
 
   /**
-   * Curved erupting Wall of Fire (劍尖拖地・餘燼火牆):
-   * 0.00-0.32s glowing floor fissures telegraph -> 0.32-0.72s jagged flame pillars erupt (active hitbox) -> 0.72-1.18s fade.
+   * Curved erupting Wall of Fire (or 360° Blossom Spire Ring when ringMode=true):
+   * 0.00-0.32s glowing floor fissures telegraph -> 0.32-0.72s jagged spires erupt (active hitbox) -> 0.72-1.18s fade.
    */
-  spawnFlameWall(origin, dir, { phase2 = false, damage = 220, arenaRadius = 15.1 } = {}) {
+  spawnFlameWall(
+    origin,
+    dir,
+    {
+      phase2 = false,
+      damage = 220,
+      arenaRadius = 15.1,
+      ringMode = false,
+      fissureColor = null,
+      outerColor = null,
+      innerColor = null,
+      lightColor = 0xff5a18,
+      arcRadius = 3.25,
+    } = {}
+  ) {
     const baseAngle = Math.atan2(dir.x, dir.z);
-    const offsets = [-1.05, -0.70, -0.35, 0, 0.35, 0.70, 1.05];
-    const arcRadius = 3.25;
+    const offsets = ringMode
+      ? [0, Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.75, Math.PI, Math.PI * 1.25, Math.PI * 1.5, Math.PI * 1.75]
+      : [-1.05, -0.70, -0.35, 0, 0.35, 0.70, 1.05];
 
     const group = new THREE.Group();
     const fissureMat = new THREE.MeshBasicMaterial({
-      color: phase2 ? 0xff4a18 : 0xff6b26,
+      color: fissureColor ?? (phase2 ? 0xff4a18 : 0xff6b26),
       transparent: true,
       opacity: 0.85,
       side: THREE.DoubleSide,
@@ -224,14 +378,14 @@ export class VfxSystem {
       depthWrite: false,
     });
     const outerMat = new THREE.MeshBasicMaterial({
-      color: phase2 ? 0xff4512 : 0xff641c,
+      color: outerColor ?? (phase2 ? 0xff4512 : 0xff641c),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const innerMat = new THREE.MeshBasicMaterial({
-      color: phase2 ? 0xffe488 : 0xffd274,
+      color: innerColor ?? (phase2 ? 0xffe488 : 0xffd274),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -277,7 +431,7 @@ export class VfxSystem {
       });
     }
 
-    const center = pillars[Math.floor(pillars.length / 2)];
+    const center = ringMode ? { x: origin.x, z: origin.z } : pillars[Math.floor(pillars.length / 2)];
     this.scene.add(group);
     this.flameWalls.push({
       group,
@@ -285,6 +439,8 @@ export class VfxSystem {
       mats: [fissureMat, outerMat, innerMat],
       centerX: center.x,
       centerZ: center.z,
+      lightColor,
+      sparkColor: outerColor ?? 0xff7b22,
       lightIntensity: 4,
       elapsed: 0,
       telegraphDur: 0.32,
@@ -321,6 +477,12 @@ export class VfxSystem {
       fw.mats.forEach((m) => m.dispose());
     }
     this.flameWalls.length = 0;
+
+    for (const b of this.bolts) {
+      this.scene.remove(b.group);
+      b.mats.forEach((m) => m.dispose());
+    }
+    this.bolts.length = 0;
     this._flameWallLight.intensity = 0;
   }
 
@@ -365,6 +527,21 @@ export class VfxSystem {
       r.mat.opacity = (1 - t) * 0.9;
     }
 
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.scene.remove(b.group);
+        b.mats.forEach((m) => m.dispose());
+        this.bolts.splice(i, 1);
+        continue;
+      }
+      const ratio = Math.max(0, b.life / b.maxLife);
+      const flick = 0.65 + Math.random() * 0.35;
+      b.mats[0].opacity = ratio * 0.92 * flick;
+      b.mats[1].opacity = ratio * flick;
+    }
+
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.life -= dt;
@@ -375,10 +552,27 @@ export class VfxSystem {
         continue;
       }
       pr.group.position.addScaledVector(pr.dir, pr.speed * dt);
-      if (Math.random() < 0.45) {
+      if (pr.isLightning) {
+        // Electric crackling jitter & higher spark density!
+        pr.group.scale.set(0.95 + Math.random() * 0.14, 0.85 + Math.random() * 0.32, 1.0);
+        if (Math.random() < 0.72) {
+          this.spawnBurst(
+            pr.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.8, Math.random() * 0.9, (Math.random() - 0.5) * 0.5)),
+            {
+              count: 1,
+              color: pr.sparkColor ?? 0x70dcff,
+              speed: 3.4,
+              life: 0.22,
+              gravity: -1.5,
+              size: 0.75,
+              upBias: 2.0,
+            }
+          );
+        }
+      } else if (Math.random() < 0.45) {
         this.spawnBurst(pr.group.position, {
           count: 1,
-          color: 0xff8022,
+          color: pr.sparkColor ?? 0xff8022,
           speed: 2.2,
           life: 0.25,
           gravity: -2,
@@ -386,14 +580,15 @@ export class VfxSystem {
           upBias: 1.5,
         });
       }
-      if (!pr.hit && onProjectileHitPlayer) {
+      if (!pr.hit && !(pr.volley && pr.volley.hit) && onProjectileHitPlayer) {
         if (onProjectileHitPlayer(pr)) {
           pr.hit = true;
+          if (pr.volley) pr.volley.hit = true;
         }
       }
       const ratio = Math.min(1, pr.life / 0.3);
       pr.mats.forEach((m) => {
-        m.opacity = ratio * 0.9;
+        m.opacity = ratio * (pr.isLightning ? 0.75 + Math.random() * 0.25 : 0.9);
       });
     }
 
@@ -420,7 +615,7 @@ export class VfxSystem {
           if (Math.random() < 0.22) {
             this.spawnBurst(new THREE.Vector3(pl.x, 0.14, pl.z), {
               count: 1,
-              color: 0xff8b2e,
+              color: fw.sparkColor ?? 0xff8b2e,
               speed: 2.2,
               life: 0.24,
               gravity: -3.0,
@@ -437,7 +632,7 @@ export class VfxSystem {
             pl.spireGroup.visible = true;
             this.spawnBurst(new THREE.Vector3(pl.x, 0.35, pl.z), {
               count: 6,
-              color: 0xff7b22,
+              color: fw.sparkColor ?? 0xff7b22,
               speed: 5.5,
               life: 0.45,
               gravity: 4.5,
@@ -484,6 +679,7 @@ export class VfxSystem {
     }
 
     if (bestLightWall) {
+      this._flameWallLight.color.setHex(bestLightWall.lightColor ?? 0xff5a18);
       this._flameWallLight.position.set(bestLightWall.centerX, 1.4, bestLightWall.centerZ);
       this._flameWallLight.intensity = bestLightWall.lightIntensity;
     } else {

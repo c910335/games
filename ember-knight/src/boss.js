@@ -7,6 +7,11 @@ function lerpAngle(a, b, t) {
   return a + diff * t;
 }
 
+function smoothstep(p) {
+  const c = Math.max(0, Math.min(1, p));
+  return c * c * (3 - 2 * c);
+}
+
 /**
  * Boss AI & State Machine: Ashval, Knight of the Hollow Crown.
  * Phase 1: Readable rhythmic knight combos, delayed slam, gap-closer thrust, cinder rake flame wall, unblockable grab lunge.
@@ -30,12 +35,17 @@ export class BossController {
     this.poiseDecayDelay = 0;
     this.phase = 1;
 
-    this.state = 'NEUTRAL'; // NEUTRAL | ATTACK | GRAB_EXECUTION | PHASE_TRANSITION | STAGGERED | CRITICAL_VICTIM | DEAD
+    this.state = 'NEUTRAL'; // NEUTRAL | ATTACK | GRAB_EXECUTION | PHASE_TRANSITION | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER | DEAD
     this.stateTimer = 0;
     this.attackCooldown = 1.1;
     this.grabCooldown = 4.0;
     this.strafeDir = 1;
     this.strafeTimer = 2.0;
+    this.transitionType = 'threshold';
+    this.transitionDuration = 3.35;
+    this.isReviving = false;
+    this.maxPhases = 2;
+    this.pendingThresholdAfterStandup = false;
 
     this.currentAttack = null;
     this.attackTimer = 0;
@@ -64,6 +74,10 @@ export class BossController {
     this.rig.parryGlintMat.opacity = 0;
     this.rig.grabGlowMat.opacity = 0;
     this.rig.grabLight.intensity = 0;
+    if (this.rig.phase2Visuals) this.rig.phase2Visuals.visible = false;
+    if (this.rig.p2BladeAura) this.rig.p2BladeAura.visible = false;
+    if (this.rig.applyArmorPhase) this.rig.applyArmorPhase(1);
+    this.rig.root.scale.setScalar(1.0);
     for (const m of this.rig.armorMaterials) {
       if (m.transparent) {
         m.transparent = false;
@@ -79,29 +93,48 @@ export class BossController {
   }
 
   takeDamage(amount, poiseDamage, callbacks, { preventLethal = false } = {}) {
-    if (this.state === 'DEAD') return;
+    if (this.state === 'DEAD') return 0;
 
-    const minHp = preventLethal ? 1 : 0;
+    if (this.state === 'PHASE_TRANSITION') {
+      const mitigated = Math.max(1, Math.round(amount * 0.25));
+      this.hp = Math.max(1, this.hp - mitigated);
+      return mitigated;
+    }
+
+    const minHp = preventLethal || this.phase === 1 ? 1 : 0;
     this.hp = Math.max(minHp, this.hp - amount);
     if (this.hp <= 0) {
       this._die(callbacks);
-      return;
+      return amount;
     }
 
-    // Check Phase 2 trigger (does not interrupt Critical Riposte or Grab Execution)
-    if (this.phase === 1 && this.hp <= this.maxHp * 0.55 && this.state !== 'CRITICAL_VICTIM' && this.state !== 'GRAB_EXECUTION') {
+    // Check Phase 2 trigger (does not interrupt Critical Riposte, Stand-up, or Grab Execution)
+    if (
+      this.phase === 1 &&
+      this.hp <= this.maxHp * 0.55 &&
+      this.state !== 'CRITICAL_VICTIM' &&
+      this.state !== 'CRITICAL_RECOVER' &&
+      this.state !== 'GRAB_EXECUTION'
+    ) {
       this._startPhase2(callbacks);
-      return;
+      return amount;
     }
 
-    // Poise accumulation (only when not already staggered, in critical, or executing grab)
-    if (this.state !== 'STAGGERED' && this.state !== 'CRITICAL_VICTIM' && this.state !== 'PHASE_TRANSITION' && this.state !== 'GRAB_EXECUTION') {
+    // Poise accumulation (only when not already staggered, in critical, recovering, or executing grab)
+    if (
+      this.state !== 'STAGGERED' &&
+      this.state !== 'CRITICAL_VICTIM' &&
+      this.state !== 'CRITICAL_RECOVER' &&
+      this.state !== 'PHASE_TRANSITION' &&
+      this.state !== 'GRAB_EXECUTION'
+    ) {
       this.poise = Math.min(this.maxPoise, this.poise + poiseDamage);
       this.poiseDecayDelay = 4.6;
       if (this.poise >= this.maxPoise) {
         this.triggerStagger(false, callbacks);
       }
     }
+    return amount;
   }
 
   triggerStagger(fromParry, callbacks) {
@@ -141,22 +174,18 @@ export class BossController {
       this._die(callbacks);
       return;
     }
-    // Knocked back slightly as he rises
-    const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    this.pos.addScaledVector(back, 1.4);
-
-    if (this.phase === 1 && this.hp <= this.maxHp * 0.55) {
-      this._startPhase2(callbacks);
-    } else {
-      this.state = 'NEUTRAL';
-      this.attackCooldown = 0.85;
-    }
+    this.pendingThresholdAfterStandup = this.phase === 1 && this.hp <= this.maxHp * 0.55;
+    this.state = 'CRITICAL_RECOVER';
+    this.stateTimer = 0;
+    this.swingFlags = {};
   }
 
   _startPhase2(callbacks) {
     this.phase = 2;
     this.state = 'PHASE_TRANSITION';
     this.stateTimer = 0;
+    this.transitionType = 'threshold';
+    this.transitionDuration = 3.35;
     this.currentAttack = null;
     this.swingFlags = {};
     this.poise = 0;
@@ -165,8 +194,8 @@ export class BossController {
     this.rig.grabGlowMat.opacity = 0;
     this.rig.grabLight.intensity = 0;
     this.sound.playPhaseTransition();
-    this.trail.setColor(0xff6b1c, 0.62);
-    callbacks.onPhase2Start();
+    if (callbacks.onPhaseChange) callbacks.onPhaseChange(2);
+    else if (callbacks.onPhase2Start) callbacks.onPhase2Start();
   }
 
   _die(callbacks) {
@@ -183,6 +212,7 @@ export class BossController {
     this.rig.bladeLight.intensity = 0;
     this.rig.grabGlowMat.opacity = 0;
     this.rig.grabLight.intensity = 0;
+    if (this.rig.p2BladeAura) this.rig.p2BladeAura.visible = false;
     this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.65, 0)), {
       count: 32,
       color: 0xffb85c,
@@ -219,8 +249,8 @@ export class BossController {
       }
     }
 
-    // Phase 2 fiery blade embers
-    if (this.phase === 2) {
+    // Phase 2 fiery blade embers (ignite right at eruption burst!)
+    if (this.phase === 2 && !(this.state === 'PHASE_TRANSITION' && !this.swingFlags.burst)) {
       this.rig.bladeCoreMat.emissiveIntensity = 1.65 + Math.sin(performance.now() * 0.012) * 0.4;
       this.rig.bladeLight.intensity = 10 + Math.sin(performance.now() * 0.015) * 3;
       if (Math.random() < 0.28) {
@@ -331,22 +361,78 @@ export class BossController {
         this.attackCooldown = 1.05;
         this.grabCooldown = 8.0;
       }
+    } else if (this.state === 'CRITICAL_RECOVER') {
+      const t = this.stateTimer;
+      if (t < 0.34) {
+        const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+        this.pos.addScaledVector(back, 7.6 * (1 - t / 0.34) * dt);
+      }
+      if (!this.swingFlags.riseDust && t >= 0.38) {
+        this.swingFlags.riseDust = true;
+        this.sound.playRoll();
+        this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), {
+          count: 10,
+          color: 0xc9bca4,
+          speed: 3.4,
+          life: 0.42,
+          size: 0.8,
+          upBias: 1.4,
+        });
+      }
+      if (t >= 0.72) {
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 5));
+      }
+      if (t >= 1.25) {
+        const shouldShift = this.pendingThresholdAfterStandup || (this.phase === 1 && this.hp <= this.maxHp * 0.55);
+        this.pendingThresholdAfterStandup = false;
+        if (shouldShift) {
+          this._startPhase2(callbacks);
+        } else {
+          this.state = 'NEUTRAL';
+          this.attackCooldown = 0.52;
+        }
+      }
     } else if (this.state === 'PHASE_TRANSITION') {
+      const t = this.stateTimer;
       this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 4));
-      if (!this.swingFlags.burst && this.stateTimer >= 0.95) {
+      if (t < 1.45) {
+        if (!this.swingFlags.warn1 && t >= 0.18) {
+          this.swingFlags.warn1 = true;
+          this.vfx.spawnRing(this.pos, { color: 0xff6b1c, startScale: 5.0, endScale: 0.6, life: 0.6 });
+        }
+        if (!this.swingFlags.warn2 && t >= 0.85) {
+          this.swingFlags.warn2 = true;
+          this.vfx.spawnRing(this.pos, { color: 0xff6b1c, startScale: 0.45, endScale: 5.5, life: 0.55 });
+          callbacks.onCameraShake(0.24);
+        }
+        if (Math.random() < 0.6) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 1.4 + Math.random() * 1.9;
+          this.vfx.spawnBurst(
+            this.pos.clone().add(new THREE.Vector3(Math.cos(ang) * rad, 0.35 + Math.random() * 1.4, Math.sin(ang) * rad)),
+            { count: 1, color: 0xff7722, speed: 3.0, life: 0.42, gravity: -2.4, size: 0.82, upBias: 2.5 }
+          );
+        }
+      }
+      if (!this.swingFlags.burst && t >= 1.45) {
         this.swingFlags.burst = true;
         this.sound.playGroundSlam(true);
-        this.vfx.spawnRing(this.pos, { color: 0xff5a14, startScale: 0.6, endScale: 9.5, life: 0.6 });
-        this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.0, 0)), {
-          count: 45,
+        if (this.rig.phase2Visuals) this.rig.phase2Visuals.visible = true;
+        if (this.rig.p2BladeAura) this.rig.p2BladeAura.visible = true;
+        if (this.rig.applyArmorPhase) this.rig.applyArmorPhase(2);
+        this.rig.root.scale.setScalar(1.08);
+        this.trail.setColor(0xff6b1c, 0.62);
+        this.vfx.spawnRing(this.pos, { color: 0xff5a14, startScale: 0.6, endScale: 10.0, life: 0.65 });
+        this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), {
+          count: 52,
           color: 0xff7722,
-          speed: 11,
-          life: 0.75,
-          gravity: 4,
+          speed: 11.5,
+          life: 0.78,
+          gravity: 3.8,
           size: 1.35,
-          upBias: 5.0,
+          upBias: 5.2,
         });
-        callbacks.onCameraShake(0.65);
+        callbacks.onCameraShake(0.68);
         if (dist < 6.4) {
           player.receiveBossAttack(
             { damage: 220, staminaDrain: 45, parryable: false, fire: true, knockback: 4.5 },
@@ -355,7 +441,12 @@ export class BossController {
           );
         }
       }
-      if (this.stateTimer >= 1.95) {
+      if (!this.swingFlags.burst2 && t >= 1.98) {
+        this.swingFlags.burst2 = true;
+        this.vfx.spawnRing(this.pos, { color: 0xffa838, startScale: 0.5, endScale: 6.8, life: 0.48 });
+        callbacks.onCameraShake(0.32);
+      }
+      if (t >= this.transitionDuration) {
         this.state = 'NEUTRAL';
         this.attackCooldown = 0.55;
       }
@@ -425,21 +516,24 @@ export class BossController {
       else if (p2 && roll < 0.78) this.currentAttack = 'EMBER_WAVE';
       else this.currentAttack = 'LUNGE_THRUST';
     } else if (dist > 4.4) {
-      if (roll < 0.30) this.currentAttack = 'LUNGE_THRUST';
-      else if (roll < 0.56) this.currentAttack = 'DELAYED_SLAM';
-      else if (this.grabCooldown <= 0 && roll < 0.74) {
+      if (roll < 0.24) this.currentAttack = 'LUNGE_THRUST';
+      else if (roll < 0.44) this.currentAttack = 'DELAYED_SLAM';
+      else if (roll < 0.62) this.currentAttack = 'ASHEN_UPPERCUT_SLAM';
+      else if (this.grabCooldown <= 0 && roll < 0.76) {
         this.currentAttack = 'GRAB_LUNGE';
         this.grabCooldown = 7.5;
-      } else if (p2 && roll < 0.88) this.currentAttack = 'LEAP_FLAME_SLAM';
+      } else if (p2 && roll < 0.89) this.currentAttack = 'LEAP_FLAME_SLAM';
       else this.currentAttack = 'SLASH_COMBO';
     } else {
       // Close range duel!
-      if (roll < 0.36) this.currentAttack = 'SLASH_COMBO';
-      else if (roll < 0.60) this.currentAttack = 'DELAYED_SLAM';
-      else if (this.grabCooldown <= 0 && roll < 0.78) {
+      if (roll < 0.24) this.currentAttack = 'SLASH_COMBO';
+      else if (roll < 0.42) this.currentAttack = 'ASHEN_UPPERCUT_SLAM';
+      else if (roll < 0.58) this.currentAttack = 'BACKSTEP_CLEAVE';
+      else if (roll < 0.72) this.currentAttack = 'DELAYED_SLAM';
+      else if (this.grabCooldown <= 0 && roll < 0.84) {
         this.currentAttack = 'GRAB_LUNGE';
         this.grabCooldown = 7.5;
-      } else if (roll < 0.93) this.currentAttack = 'CINDER_RAKE';
+      } else if (roll < 0.94) this.currentAttack = 'CINDER_RAKE';
       else this.currentAttack = p2 ? 'EMBER_WAVE' : 'SLASH_COMBO';
     }
   }
@@ -636,10 +730,10 @@ export class BossController {
       }
       if (t >= 0.54 && t <= 0.84) {
         trail = true;
-        this.pos.addScaledVector(fwd, 19.0 * dt);
+        this.pos.addScaledVector(fwd, (dist < 2.4 ? 9.0 : 19.0) * dt);
         // Active once the horizontal thrust extends forward; checks exact 3D blade segment!
-        if (t >= 0.62 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.58, damage: p2 ? 235 : 200, staminaDrain: 36, parryable: true, fire: p2, knockback: 3.2 }, callbacks, dt)) {
+        if (t >= 0.56 && !this.swingFlags.h1) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.68, damage: p2 ? 235 : 200, staminaDrain: 36, parryable: true, fire: p2, knockback: 3.2 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -751,16 +845,17 @@ export class BossController {
       }
       if (t >= 0.62 && t <= 0.86) {
         trail = true;
-        if (t >= 0.65 && !this.swingFlags.h1) {
+        const volley = (this.swingFlags.volley ??= { hit: false });
+        if (t >= 0.65 && !volley.hit) {
           if (this._tryBladeSegmentHit(player, { radius: 0.94, damage: 220, staminaDrain: 38, parryable: true, fire: true }, callbacks, dt)) {
-            this.swingFlags.h1 = true;
+            volley.hit = true;
             if (this.state !== 'ATTACK') return false;
           }
         }
-        if (!this.swingFlags.wave && t >= 0.70) {
+        if (!this.swingFlags.wave && t >= 0.79) {
           this.swingFlags.wave = true;
           const spawnPos = this.pos.clone().addScaledVector(fwd, 2.2);
-          this.vfx.spawnFireWave(spawnPos, fwd, 215);
+          this.vfx.spawnFireWave(spawnPos, fwd, 215, { volley });
         }
       }
       if (t >= 1.56) {
@@ -823,6 +918,89 @@ export class BossController {
       if (t >= 2.38) {
         this.state = 'NEUTRAL';
         this.attackCooldown = p2 ? 0.65 : 0.85;
+      }
+    }
+
+    // 8. BACKSTEP_CLEAVE — Agile tactical hop-back -> coiled ember glint -> explosive lunging horizontal cleave!
+    else if (this.currentAttack === 'BACKSTEP_CLEAVE') {
+      if (t < 0.34) {
+        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 11);
+        if (dist < 3.8) this.pos.addScaledVector(fwd, -7.2 * dt);
+        if (!this.swingFlags.hop) {
+          this.swingFlags.hop = true;
+          this.sound.playRoll();
+          this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), { count: 14, color: 0xff8a3d, speed: 4.5, life: 0.38, size: 0.85 });
+        }
+      } else if (t < 0.66) {
+        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
+        if (t >= 0.42) this._showParryGlint((t - 0.42) / 0.26);
+      } else if (t <= 0.96) {
+        trail = true;
+        if (!this.swingFlags.s1) {
+          this.swingFlags.s1 = true;
+          this.sound.playBossSwing(true, p2);
+        }
+        this.pos.addScaledVector(fwd, (dist > 2.2 ? 15.5 : 8.5) * dt);
+        if (t >= 0.70 && !this.swingFlags.h1) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.98, damage: p2 ? 225 : 190, staminaDrain: 36, parryable: true, fire: p2, knockback: 3.4 }, callbacks, dt)) {
+            this.swingFlags.h1 = true;
+            if (this.state !== 'ATTACK') return false;
+          }
+        }
+      }
+      if (t >= 1.68) {
+        this.state = 'NEUTRAL';
+        this.attackCooldown = p2 ? 0.58 : 0.80;
+      }
+    }
+
+    // 9. ASHEN_UPPERCUT_SLAM — Low rising flame uppercut chaining into an overhead greatsword earth-crush!
+    else if (this.currentAttack === 'ASHEN_UPPERCUT_SLAM') {
+      // Hit 1: Low rising diagonal cleave (0.48 -> 0.72s)
+      if (t < 0.44) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 9);
+      if (t >= 0.28 && t < 0.54) this._showParryGlint((t - 0.28) / 0.26);
+      if (t >= 0.48 && !this.swingFlags.s1) {
+        this.swingFlags.s1 = true;
+        this.sound.playBossSwing(false, p2);
+      }
+      if (t >= 0.48 && t <= 0.72) {
+        trail = true;
+        this.pos.addScaledVector(fwd, 5.4 * dt);
+        if (t >= 0.52 && !this.swingFlags.h1) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.96, damage: p2 ? 195 : 165, staminaDrain: 30, parryable: true, fire: p2, knockback: 1.5 }, callbacks, dt)) {
+            this.swingFlags.h1 = true;
+            if (this.state !== 'ATTACK') return false;
+          }
+        }
+      }
+      // Hit 2: Overhead cinder crush (1.06 -> 1.32s)
+      if (t > 0.74 && t < 1.02) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 9.5);
+      if (t >= 0.86 && t < 1.12) this._showParryGlint((t - 0.86) / 0.26);
+      if (t >= 1.06 && !this.swingFlags.s2) {
+        this.swingFlags.s2 = true;
+        this.sound.playBossSwing(true, true);
+      }
+      if (t >= 1.06 && t <= 1.32) {
+        trail = true;
+        this.pos.addScaledVector(fwd, 7.2 * dt);
+        if (t >= 1.10 && !this.swingFlags.h2) {
+          if (this._tryBladeSegmentHit(player, { radius: 1.04, damage: p2 ? 275 : 235, staminaDrain: 44, parryable: true, fire: true, knockback: 3.8 }, callbacks, dt)) {
+            this.swingFlags.h2 = true;
+            if (this.state !== 'ATTACK') return false;
+          }
+        }
+      }
+      if (t >= 1.28 && !this.swingFlags.slam) {
+        this.swingFlags.slam = true;
+        const imp = this.pos.clone().addScaledVector(fwd, 2.0);
+        imp.y = 0.1;
+        this.sound.playGroundSlam(p2);
+        this.vfx.spawnRing(imp, { color: 0xff6b22, startScale: 0.45, endScale: 4.8, life: 0.44 });
+        callbacks.onCameraShake(0.42);
+      }
+      if (t >= 2.08) {
+        this.state = 'NEUTRAL';
+        this.attackCooldown = p2 ? 0.62 : 0.86;
       }
     }
 
@@ -1069,19 +1247,62 @@ export class BossController {
         lShX = -0.15 - 0.45 * e;
         lShZ = 0.68 + 0.45 * e;
       } else {
-        // Sword violently ripped out -> blown backward off his knees and settles toward combat stance
-        const p = Math.min(1, (t - 1.02) / 0.53);
+        // Sword violently ripped out -> blown backward onto one knee, ready for weighted CRITICAL_RECOVER stand-up!
+        const p = Math.min(1, (t - 1.02) / 0.28);
         const e = p * p * (3 - 2 * p);
-        const jolt = Math.sin(p * Math.PI);
-        r.body.position.y = 1.04 + (1.48 - 1.04) * e;
-        r.torso.rotation.x = -0.08 * (1 - e) - 0.46 * jolt;
-        r.head.rotation.x = -0.45 * (1 - e);
+        r.body.position.y = 1.04 + (0.90 - 1.04) * e;
+        r.torso.rotation.x = -0.08 + (-0.44 - -0.08) * e;
+        r.head.rotation.x = -0.45;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.50 + (-0.18 - -0.50) * e;
+        rShZ = -1.08 + (-1.12 - -1.08) * e;
+        swX = 0.45 + (0.95 - 0.45) * e;
+        lShX = -0.60 + (-0.18 - -0.60) * e;
+        lShZ = 1.13 + (1.08 - 1.13) * e;
+      }
+    } else if (this.state === 'CRITICAL_RECOVER') {
+      // Weighty 3-stage stand-up animation after Critical Riposte (1.25s)
+      const t = this.stateTimer;
+      if (t < 0.36) {
+        const p = t / 0.36;
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 0.90 + (0.82 - 0.90) * e;
+        r.torso.rotation.x = -0.44 + (0.38 - -0.44) * e;
+        r.head.rotation.x = -0.45 + (0.36 - -0.45) * e;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.18 + (-0.72 - -0.18) * e;
+        rShZ = -1.12 + (-0.32 - -1.12) * e;
+        swX = 0.95 + (1.08 - 0.95) * e;
+        lShX = -0.18 + (-1.05 - -0.18) * e;
+        lShZ = 1.08 + (0.22 - 1.08) * e;
+      } else if (t < 0.92) {
+        const p = (t - 0.36) / 0.56;
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 0.82 + (1.48 - 0.82) * e;
+        r.torso.rotation.x = 0.38 + (0.08 - 0.38) * e;
+        r.head.rotation.x = 0.36 + (0.06 - 0.36) * e;
         r.leftLeg.rotation.x = -0.75 * (1 - e);
         r.rightLeg.rotation.x = 0.85 * (1 - e);
+        rShX = -0.72 + (-0.50 - -0.72) * e;
+        rShZ = -0.32 + (-0.24 - -0.32) * e;
+        swX = 1.08 + (0.55 - 1.08) * e;
+        lShX = -1.05 + (-0.42 - -1.05) * e;
+        lShZ = 0.22 + (0.25 - 0.22) * e;
+      } else {
+        const p = Math.min(1, (t - 0.92) / 0.33);
+        const e = p * p * (3 - 2 * p);
+        r.body.position.y = 1.48;
+        r.torso.rotation.x = 0.08 * (1 - e);
+        r.head.rotation.x = 0.06 * (1 - e);
+        r.leftLeg.rotation.x = 0;
+        r.rightLeg.rotation.x = 0;
         rShX = -0.50 + (-0.32 - -0.50) * e;
-        rShZ = -1.08 + (-0.22 - -1.08) * e;
-        lShX = -0.60 + (-0.25 - -0.60) * e;
-        lShZ = 1.13 + (0.25 - 1.13) * e;
+        rShZ = -0.24 + (-0.22 - -0.24) * e;
+        swX = 0.55 + (0.45 - 0.55) * e;
+        lShX = -0.42 + (-0.25 - -0.42) * e;
+        lShZ = 0.25;
       }
     } else if (this.state === 'GRAB_EXECUTION') {
       const t = this.stateTimer;
@@ -1136,46 +1357,47 @@ export class BossController {
       }
     } else if (this.state === 'PHASE_TRANSITION') {
       const t = this.stateTimer;
-      if (t < 0.95) {
-        // Stage 1: Smoothly crouch & drive greatsword downward into the stones to gather ember power
-        const p = Math.min(1, t / 0.55);
+      if (t < 1.45) {
+        // Stage 1 (0 -> 1.45s): Deep crouch & drive greatsword into stones gathering ember energy
+        const p = Math.min(1, t / 0.78);
         const e = p * p * (3 - 2 * p);
-        const tremor = t > 0.55 ? Math.sin(t * 42) * 0.018 : 0;
-        r.body.position.y = 1.48 - 0.24 * e;
-        r.torso.rotation.x = 0.28 * e + tremor;
-        r.leftLeg.rotation.x = -0.35 * e;
-        r.rightLeg.rotation.x = 0.35 * e;
-        rShX = -0.32 + (-1.15 - -0.32) * e;
-        rShY = 0.40 * e;
-        swX = 0.45 + (1.48 - 0.45) * e;
-        lShX = -0.25 + (-1.05 - -0.25) * e;
-      } else if (t < 1.42) {
-        // Stage 2: Explosive ember eruption — wrench flaming greatsword skyward & roar!
-        const p = (t - 0.95) / 0.47;
+        const tremor = t > 0.72 ? Math.sin(t * 42) * 0.02 : 0;
+        r.body.position.y = 1.48 - 0.28 * e;
+        r.torso.rotation.x = 0.32 * e + tremor;
+        r.head.rotation.x = 0.26 * e;
+        r.leftLeg.rotation.x = -0.40 * e;
+        r.rightLeg.rotation.x = 0.40 * e;
+        rShX = -0.32 + (-1.18 - -0.32) * e;
+        rShY = 0.42 * e;
+        swX = 0.45 + (1.50 - 0.45) * e;
+        lShX = -0.25 + (-1.08 - -0.25) * e;
+      } else if (t < 2.45) {
+        // Stage 2 (1.45 -> 2.45s): Explosive ember eruption — wrench flaming greatsword skyward & roar!
+        const p = Math.min(1, (t - 1.45) / 0.55);
         const e = 1 - Math.pow(1 - p, 2.6);
-        r.body.position.y = 1.24 + (1.52 - 1.24) * e;
-        r.torso.rotation.x = 0.28 + (-0.28 - 0.28) * e;
-        r.head.rotation.x = -0.26 * e;
-        r.leftLeg.rotation.x = -0.35 * (1 - e);
-        r.rightLeg.rotation.x = 0.35 * (1 - e);
-        rShX = -1.15 + (-2.45 - -1.15) * e;
-        rShY = 0.40 * (1 - e);
-        rShZ = -0.22 + (-0.45 - -0.22) * e;
-        swX = 1.48 + (-0.15 - 1.48) * e;
-        lShX = -1.05 + (-1.55 - -1.05) * e;
-        lShZ = 0.25 + (0.78 - 0.25) * e;
+        r.body.position.y = 1.20 + (1.54 - 1.20) * e;
+        r.torso.rotation.x = 0.32 + (-0.32 - 0.32) * e;
+        r.head.rotation.x = 0.26 + (-0.32 - 0.26) * e;
+        r.leftLeg.rotation.x = -0.40 * (1 - e);
+        r.rightLeg.rotation.x = 0.40 * (1 - e);
+        rShX = -1.18 + (-2.48 - -1.18) * e;
+        rShY = 0.42 * (1 - e);
+        rShZ = -0.22 + (-0.52 - -0.22) * e;
+        swX = 1.50 + (-0.16 - 1.50) * e;
+        lShX = -1.08 + (-1.68 - -1.08) * e;
+        lShZ = 0.25 + (0.86 - 0.25) * e;
       } else {
-        // Stage 3: Smoothly settle back into Phase 2 combat stance
-        const p = Math.min(1, (t - 1.42) / 0.53);
+        // Stage 3 (2.45 -> 3.35s): Smoothly settle back into Phase 2 combat stance
+        const p = Math.min(1, (t - 2.45) / 0.90);
         const e = p * p * (3 - 2 * p);
-        r.body.position.y = 1.52 + (1.48 - 1.52) * e;
-        r.torso.rotation.x = -0.28 * (1 - e);
-        r.head.rotation.x = -0.26 * (1 - e);
-        rShX = -2.45 + (-0.32 - -2.45) * e;
-        rShZ = -0.45 + (-0.22 - -0.45) * e;
-        swX = -0.15 + (0.45 - -0.15) * e;
-        lShX = -1.55 + (-0.25 - -1.55) * e;
-        lShZ = 0.78 + (0.25 - 0.78) * e;
+        r.body.position.y = 1.54 + (1.48 - 1.54) * e;
+        r.torso.rotation.x = -0.32 * (1 - e);
+        r.head.rotation.x = -0.32 * (1 - e);
+        rShX = -2.48 + (-0.32 - -2.48) * e;
+        rShZ = -0.52 + (-0.22 - -0.52) * e;
+        swX = -0.16 + (0.45 - -0.16) * e;
+        lShX = -1.68 + (-0.25 - -1.68) * e;
+        lShZ = 0.86 + (0.25 - 0.86) * e;
       }
     } else if (this.state === 'ATTACK') {
       const t = this.attackTimer;
@@ -1531,6 +1753,78 @@ export class BossController {
           rShX = 0.13 + (-0.32 - 0.13) * e;
           rShZ = -0.57 + (-0.22 - -0.57) * e;
           swX = -0.69 + (0.45 - -0.69) * e;
+        }
+      } else if (this.currentAttack === 'BACKSTEP_CLEAVE') {
+        if (t < 0.34) {
+          const e = smoothstep(t / 0.34);
+          r.body.position.y = 1.48 - 0.24 * Math.sin(e * Math.PI);
+          r.torso.rotation.x = 0.22 * e;
+          r.torso.rotation.y = -0.65 * e;
+          rShX = -0.32 + (-0.65 - -0.32) * e;
+          rShZ = -0.22 + (-0.82 - -0.22) * e;
+          swX = 0.45 + (0.98 - 0.45) * e;
+        } else if (t < 0.68) {
+          const e = smoothstep((t - 0.34) / 0.34);
+          r.body.position.y = 1.48 - 0.18 * e;
+          r.torso.rotation.x = 0.24;
+          r.torso.rotation.y = -0.65 + (-0.98 - -0.65) * e;
+          rShX = -0.65 + (-0.92 - -0.65) * e;
+          rShZ = -0.82 + (-0.98 - -0.82) * e;
+          swX = 0.98 + (1.06 - 0.98) * e;
+        } else if (t < 0.96) {
+          const e = smoothstep((t - 0.68) / 0.28);
+          r.body.position.y = 1.30 + 0.14 * e;
+          r.torso.rotation.x = 0.24 + (0.28 - 0.24) * e;
+          r.torso.rotation.y = -0.98 + 2.02 * e;
+          rShX = -0.92 + (-0.72 - -0.92) * e;
+          rShZ = -0.98 + 1.82 * e;
+          swX = 1.06;
+        } else {
+          const e = smoothstep((t - 0.96) / 0.72);
+          r.body.position.y = 1.44 + 0.04 * e;
+          r.torso.rotation.x = 0.28 * (1 - e);
+          r.torso.rotation.y = 1.04 * (1 - e);
+          rShX = -0.72 + (-0.32 - -0.72) * e;
+          rShZ = 0.84 + (-0.22 - 0.84) * e;
+          swX = 1.06 + (0.45 - 1.06) * e;
+        }
+      } else if (this.currentAttack === 'ASHEN_UPPERCUT_SLAM') {
+        if (t < 0.48) {
+          const e = smoothstep(t / 0.48);
+          r.torso.rotation.y = -0.88 * e;
+          r.torso.rotation.x = 0.26 * e;
+          rShX = -0.32 + (-0.28 - -0.32) * e;
+          rShZ = -0.22 + (-0.88 - -0.22) * e;
+          swX = 0.45 + (1.18 - 0.45) * e;
+        } else if (t < 0.74) {
+          const e = smoothstep((t - 0.48) / 0.26);
+          r.torso.rotation.y = -0.88 + 1.65 * e;
+          r.torso.rotation.x = 0.26 + (-0.06 - 0.26) * e;
+          rShX = -0.28 + (-1.35 - -0.28) * e;
+          rShZ = -0.88 + 1.50 * e;
+          swX = 1.18 + (0.72 - 1.18) * e;
+        } else if (t < 1.06) {
+          const e = smoothstep((t - 0.74) / 0.32);
+          r.torso.rotation.y = 0.77 * (1 - e);
+          r.torso.rotation.x = -0.06 + (-0.24 - -0.06) * e;
+          rShX = -1.35 + (-2.32 - -1.35) * e;
+          rShZ = 0.62 + (-0.22 - 0.62) * e;
+          swX = 0.72 + (-0.08 - 0.72) * e;
+          lShX = -0.25 + (-1.55 - -0.25) * e;
+        } else if (t < 1.34) {
+          const e = smoothstep((t - 1.06) / 0.28);
+          r.torso.rotation.x = -0.24 + (0.38 - -0.24) * e;
+          rShX = -2.32 + (-0.78 - -2.32) * e;
+          rShZ = -0.22 + (0.08 - -0.22) * e;
+          swX = -0.08 + (0.82 - -0.08) * e;
+          lShX = -1.55 + (-0.55 - -1.55) * e;
+        } else {
+          const e = smoothstep((t - 1.34) / 0.74);
+          r.torso.rotation.x = 0.38 * (1 - e);
+          rShX = -0.78 + (-0.32 - -0.78) * e;
+          rShZ = 0.08 + (-0.22 - 0.08) * e;
+          swX = 0.82 + (0.45 - 0.82) * e;
+          lShX = -0.55 + (-0.25 - -0.55) * e;
         }
       }
     }

@@ -71,6 +71,7 @@ export class PlayerController {
     this.throwDir = new THREE.Vector3(0, 0, 1);
     this.throwStartY = 2.0;
     this.throwReleased = false;
+    this.grabStyle = 'hurl';
     this.deathFallDone = false;
     this.deadProne = false;
 
@@ -150,10 +151,18 @@ export class PlayerController {
 
   canPerformCritical(boss) {
     if (!boss || boss.state !== 'STAGGERED') return false;
+    // For Colossal Giant Bosses collapsed forward (Brum), check proximity directly to the fallen HEAD weakpoint!
+    if (boss.staggerStyle === 'giant_prone' && boss.rig?.critSigil) {
+      const headPos = new THREE.Vector3();
+      boss.rig.critSigil.getWorldPosition(headPos);
+      const distHead = Math.hypot(this.pos.x - headPos.x, this.pos.z - headPos.z);
+      if (distHead <= 3.6) return true;
+    }
     const toPlayer = new THREE.Vector3().subVectors(this.pos, boss.pos);
     toPlayer.y = 0;
     const dist = toPlayer.length();
-    if (dist > 3.5) return false;
+    const maxCritDist = 3.5 + (boss.critRangeBonus ?? 0);
+    if (dist > maxCritDist) return false;
 
     // Check player is roughly in front of boss
     const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
@@ -161,7 +170,8 @@ export class PlayerController {
     return bossFwd.dot(toPlayer) > 0.15;
   }
 
-  update(dt, input, cameraYaw, boss, callbacks) {
+  update(dt, input, cameraYaw, boss, callbacks, lockedTarget = null) {
+    const aimTarget = lockedTarget || boss;
     if (this.state === 'DEAD') {
       this.stateTimer += dt;
       this._animateDeath();
@@ -248,9 +258,9 @@ export class PlayerController {
         this.walkCycle = 0;
       }
 
-      // Orientation: face Boss when locked on (unless sprinting freely), else face move dir
-      if (input.lockedOn && boss && !this.isSprinting) {
-        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+      // Orientation: face locked target (Nox or Luna!) when locked on (unless sprinting freely), else face move dir
+      if (input.lockedOn && aimTarget && !this.isSprinting) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 14));
       } else if (hasMove) {
         const targetYaw = Math.atan2(moveVec.x, moveVec.z);
@@ -279,9 +289,9 @@ export class PlayerController {
         const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
         this.pos.addScaledVector(fwd, (this.comboStep === 3 ? 3.8 : 3.0) * dt);
       }
-      // Track target during startup when locked on or within close melee range
-      if (t < 0.26 && boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.2)) {
-        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+      // Track locked target during startup when locked on or within close melee range
+      if (t < 0.26 && aimTarget && (input.lockedOn || this.pos.distanceTo(aimTarget.pos) < 4.5 + (boss?.meleeHitRadiusBonus ?? 0))) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 10));
       }
 
@@ -304,8 +314,8 @@ export class PlayerController {
       }
     } else if (this.state === 'HEAVY_CHARGE') {
       this.chargeTime += dt;
-      if (boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.4)) {
-        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+      if (aimTarget && (input.lockedOn || this.pos.distanceTo(aimTarget.pos) < 4.6 + (boss?.meleeHitRadiusBonus ?? 0))) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 10));
       }
 
@@ -339,8 +349,8 @@ export class PlayerController {
     } else if (this.state === 'HEAVY') {
       const t = this.stateTimer / this.stateDuration;
       const isCharged = this.chargeRatio >= 0.9;
-      if (t < 0.22 && boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.4)) {
-        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+      if (t < 0.22 && aimTarget && (input.lockedOn || this.pos.distanceTo(aimTarget.pos) < 4.6 + (boss?.meleeHitRadiusBonus ?? 0))) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 11));
       }
       if (t >= 0.10 && t <= 0.42) {
@@ -408,10 +418,18 @@ export class PlayerController {
       }
     } else if (this.state === 'CRITICAL') {
       emitTrail = (this.stateTimer >= 0.22 && this.stateTimer <= 0.44) || (this.stateTimer >= 0.92 && this.stateTimer <= 1.24);
+      const getCritImpactPos = () => {
+        if (boss?.staggerStyle === 'giant_prone' && boss.rig?.critSigil) {
+          const wp = new THREE.Vector3();
+          boss.rig.critSigil.getWorldPosition(wp);
+          return wp;
+        }
+        return boss.pos.clone().add(new THREE.Vector3(0, 1.50, 0));
+      };
       if (!this.critStage1Done && this.stateTimer >= 0.34) {
         this.critStage1Done = true;
         this.sound.playCriticalThrust();
-        const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.48, 0));
+        const hitPos = getCritImpactPos();
         this.vfx.spawnBurst(hitPos, { count: 28, color: 0xffd266, speed: 9.0, life: 0.48, size: 1.15 });
         this.vfx.spawnBurst(hitPos, { count: 14, color: 0xff4b22, speed: 7.5, life: 0.42, size: 0.95 });
         callbacks.onCriticalStage1(160);
@@ -419,10 +437,10 @@ export class PlayerController {
       if (!this.critStage2Done && this.stateTimer >= 1.04) {
         this.critStage2Done = true;
         this.sound.playCriticalFinish();
-        const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.52, 0));
+        const hitPos = getCritImpactPos();
         this.vfx.spawnBurst(hitPos, { count: 48, color: 0xffe488, speed: 12.5, life: 0.72, size: 1.35 });
         this.vfx.spawnBurst(hitPos, { count: 26, color: 0xff5a22, speed: 10.0, life: 0.58, size: 1.15 });
-        this.vfx.spawnRing(boss.pos, { color: 0xffd566, startScale: 0.6, endScale: 6.8, life: 0.52 });
+        this.vfx.spawnRing(new THREE.Vector3(hitPos.x, 0.1, hitPos.z), { color: 0xffd566, startScale: 0.6, endScale: 6.8, life: 0.52 });
         callbacks.onCriticalStage2(340);
       }
       if (this.stateTimer >= this.stateDuration) {
@@ -446,9 +464,62 @@ export class PlayerController {
         this.state = 'IDLE';
       }
     } else if (this.state === 'GRABBED') {
-      // Locked in Ashval's gauntlet (0->1.54s), then HURLED in a ballistic arc across the arena (1.54->2.04s),
-      // crashing & skidding along the flagstones (2.04->2.55s)!
-      if (boss && this.stateTimer < 1.54) {
+      if (this.grabStyle === 'behead' && boss) {
+        // Reaper Scythe Hook-Yank & Decapitation (Malkai):
+        // 0.00->0.68s: Physically LOCKED to the curved scythe crescent hook (grabAnchor) as Malkai yanks the scythe straight back!
+        // 0.68->1.60s: Drops onto one knee directly in front of Malkai awaiting the guillotine cleave
+        // 1.60->2.22s: Blasted flat backward across the crypt stones by the horizontal scythe slash!
+        const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+        if (this.stateTimer < 0.68) {
+          boss.rig.root.updateMatrixWorld(true);
+          const hookPos = new THREE.Vector3();
+          boss.rig.grabAnchor.getWorldPosition(hookPos);
+          // Blend smoothly from exact catch spot onto the live moving scythe crescent hook over the first 0.14s!
+          const snap = Math.min(1, this.stateTimer / 0.14);
+          if (this.hookStartPos && snap < 1) {
+            this.pos.x = this.hookStartPos.x + (hookPos.x - this.hookStartPos.x) * snap;
+            this.pos.z = this.hookStartPos.z + (hookPos.z - this.hookStartPos.z) * snap;
+          } else {
+            this.pos.x = hookPos.x;
+            this.pos.z = hookPos.z;
+          }
+          this.pos.y = 0;
+          this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+          this.hookKneelPos = this.pos.clone();
+        } else if (this.stateTimer < 1.60) {
+          // Settle smoothly onto kneeling execution spot (~1.85m straight in front of Malkai)
+          const targetKneel = boss.pos.clone().addScaledVector(bossFwd, 1.85);
+          if (this.hookKneelPos) {
+            const k = Math.min(1, (this.stateTimer - 0.68) / 0.18);
+            this.pos.lerpVectors(this.hookKneelPos, targetKneel, k);
+          } else {
+            this.pos.copy(targetKneel);
+          }
+          this.pos.y = 0;
+          this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        } else if (this.stateTimer < 2.22) {
+          const f = (this.stateTimer - 1.60) / 0.62;
+          this.pos.addScaledVector(bossFwd, 13.0 * (1 - f * 0.68) * dt);
+          this.pos.y = Math.max(0, 0.32 * Math.sin(f * Math.PI));
+        } else {
+          this.pos.y = 0;
+        }
+      } else if (this.grabStyle === 'maul' && boss) {
+        // Savage Feral 3-Bite Maul Grab (Malgrath): pinned low directly in front of jaws (0->1.98s), then flung back!
+        const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+        const maulDist = 1.75 * ((boss.rigScale ?? 1.08) / (boss.baseRigScale ?? 1.08));
+        if (this.stateTimer < 1.98) {
+          this.pos.copy(boss.pos).addScaledVector(bossFwd, maulDist);
+          this.pos.y = 0;
+          this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        } else if (this.stateTimer < 2.38) {
+          this.pos.y = 0;
+          const skid = 1 - (this.stateTimer - 1.98) / 0.40;
+          this.pos.addScaledVector(bossFwd, 11.5 * skid * dt);
+        } else {
+          this.pos.y = 0;
+        }
+      } else if (boss && this.stateTimer < 1.54) {
         boss.rig.root.updateMatrixWorld(true);
         const handPos = new THREE.Vector3();
         boss.rig.grabAnchor.getWorldPosition(handPos);
@@ -508,15 +579,24 @@ export class PlayerController {
       this.pos.y = 0;
     }
 
-    // Soft collision separation with Boss + Arena Radius clamp
+    // Soft collision separation with Boss (respecting Giant collisionRadius!) + Twin Partner + Arena clamp
     if (boss && this.state !== 'CRITICAL' && this.state !== 'GRABBED' && boss.state !== 'DEAD') {
       const sep = new THREE.Vector3().subVectors(this.pos, boss.pos);
       sep.y = 0;
       const d = sep.length();
-      const minSep = 1.48;
-      if (d > 0.001 && d < minSep) {
+      const minSep = boss.collisionRadius ?? 1.48;
+      if (d > 0.001 && d < minSep && boss.pos.y < 1.5) {
         sep.normalize();
         this.pos.addScaledVector(sep, (minSep - d) * 0.7);
+      }
+      if (boss.partner && boss.partner.pos) {
+        const pSep = new THREE.Vector3().subVectors(this.pos, boss.partner.pos);
+        pSep.y = 0;
+        const pd = pSep.length();
+        if (pd > 0.001 && pd < 1.25) {
+          pSep.normalize();
+          this.pos.addScaledVector(pSep, (1.25 - pd) * 0.65);
+        }
       }
     }
     const rLen = Math.hypot(this.pos.x, this.pos.z);
@@ -620,9 +700,9 @@ export class PlayerController {
     this.rig.flaskMesh.visible = false;
     this.trail.setColor(0xffe07d, 0.72);
 
-    // Position player cleanly in front of the kneeling boss for chest-height impale
+    // Position player cleanly in front of the kneeling boss (with standoff bonus for Giant Bosses!)
     const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
-    this.pos.copy(boss.pos).addScaledVector(bossFwd, 2.22);
+    this.pos.copy(boss.pos).addScaledVector(bossFwd, 2.22 + (boss.critStandOffBonus ?? 0));
     this.pos.y = 0;
     this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
 
@@ -631,30 +711,37 @@ export class PlayerController {
 
   _checkMeleeHit(boss, range, minDot, damage, poiseDamage, isHeavy, callbacks, isCharged = false) {
     if (!boss || boss.state === 'DEAD') return false;
-    if (Math.abs(boss.pos.y - this.pos.y) > 1.8) return false;
-    const toBoss = new THREE.Vector3().subVectors(boss.pos, this.pos);
-    toBoss.y = 0;
-    const dist = toBoss.length();
-    if (dist > range) return false;
-
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    toBoss.normalize();
-    if (fwd.dot(toBoss) < minDot) return false;
 
-    const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
-    this.vfx.spawnBurst(hitPos, {
-      count: isCharged ? 32 : isHeavy ? 18 : 11,
-      color: isCharged ? 0xffe985 : isHeavy ? 0xffcb5c : 0xffe4b8,
-      speed: isCharged ? 10.5 : isHeavy ? 7.5 : 5.5,
-      life: isCharged ? 0.52 : 0.34,
-      size: isCharged ? 1.3 : isHeavy ? 1.05 : 0.85,
-    });
-    this.sound.playHit(isHeavy || isCharged);
-    callbacks.onHitBoss(damage, poiseDamage, isHeavy, isCharged);
-    return true;
+    const testTargetPos = (tPos, hitPartner = false) => {
+      if (Math.abs(tPos.y - this.pos.y) > 2.2) return false;
+      const toTarget = new THREE.Vector3().subVectors(tPos, this.pos);
+      toTarget.y = 0;
+      const dist = toTarget.length();
+      const effectiveRange = range + (hitPartner ? 0.2 : (boss.meleeHitRadiusBonus ?? 0));
+      if (dist > effectiveRange) return false;
+      toTarget.normalize();
+      if (fwd.dot(toTarget) < minDot) return false;
+
+      const hitPos = tPos.clone().add(new THREE.Vector3(0, 1.5, 0));
+      this.vfx.spawnBurst(hitPos, {
+        count: isCharged ? 32 : isHeavy ? 18 : 11,
+        color: isCharged ? 0xffe985 : isHeavy ? 0xffcb5c : 0xffe4b8,
+        speed: isCharged ? 10.5 : isHeavy ? 7.5 : 5.5,
+        life: isCharged ? 0.52 : 0.34,
+        size: isCharged ? 1.3 : isHeavy ? 1.05 : 0.85,
+      });
+      this.sound.playHit(isHeavy || isCharged);
+      callbacks.onHitBoss(damage, poiseDamage, isHeavy, isCharged, hitPartner);
+      return true;
+    };
+
+    if (testTargetPos(boss.pos, false)) return true;
+    if (boss.partner && boss.partner.pos && testTargetPos(boss.partner.pos, true)) return true;
+    return false;
   }
 
-  receiveBossGrab(boss, callbacks) {
+  receiveBossGrab(boss, callbacks, grabStyle = 'hurl') {
     if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') {
       return false;
     }
@@ -669,6 +756,8 @@ export class PlayerController {
 
     // Grab pierces BOTH Block and Parry!
     this.state = 'GRABBED';
+    this.grabStyle = grabStyle;
+    this.hookStartPos = this.pos.clone();
     this.stateTimer = 0;
     this.stateDuration = 2.55;
     this.throwReleased = false;
@@ -684,7 +773,9 @@ export class PlayerController {
     const minHp = preventLethal ? 1 : 0;
     this.hp = Math.max(minHp, this.hp - amount);
     if (this.hp <= 0) {
-      const fromProne = this.state === 'GRABBED' && this.stateTimer >= 2.00;
+      const fromProne =
+        this.state === 'GRABBED' &&
+        (this.grabStyle === 'maul' || (this.grabStyle === 'behead' && this.stateTimer >= 1.60) || this.stateTimer >= 2.00);
       this.pos.y = 0;
       this._die(callbacks, { fromProne });
       return;
@@ -692,7 +783,11 @@ export class PlayerController {
     callbacks.onPlayerDamaged(amount);
   }
 
-  receiveBossAttack({ damage, staminaDrain, parryable, fire = false, knockback = 2.0 }, boss, callbacks) {
+  receiveBossAttack(
+    { damage, staminaDrain, parryable, fire = false, knockback = 2.0, threatPos = null, threatDir = null },
+    boss,
+    callbacks
+  ) {
     if (this.state === 'DEAD' || this.state === 'GRABBED') {
       return this.state;
     }
@@ -720,9 +815,24 @@ export class PlayerController {
       return 'PARRIED';
     }
 
-    const toBoss = new THREE.Vector3().subVectors(boss.pos, this.pos);
+    let toBoss;
+    if (threatDir) {
+      toBoss = new THREE.Vector3(threatDir.x, 0, threatDir.z);
+    } else if (threatPos) {
+      toBoss = new THREE.Vector3(threatPos.x - this.pos.x, 0, threatPos.z - this.pos.z);
+    } else {
+      toBoss = new THREE.Vector3().subVectors(boss.pos, this.pos);
+    }
     toBoss.y = 0;
-    toBoss.normalize();
+    if (toBoss.lengthSq() < 1e-5) {
+      toBoss.subVectors(boss.pos, this.pos);
+      toBoss.y = 0;
+    }
+    if (toBoss.lengthSq() < 1e-5) {
+      toBoss.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    } else {
+      toBoss.normalize();
+    }
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const facingThreat = fwd.dot(toBoss) > -0.15;
 
@@ -845,11 +955,40 @@ export class PlayerController {
     callbacks.onGuardBreak();
   }
 
+  receiveBossParry(boss, callbacks) {
+    if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') return;
+    const away = new THREE.Vector3().subVectors(this.pos, boss.pos);
+    away.y = 0;
+    if (away.lengthSq() < 0.001) away.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    else away.normalize();
+
+    this._beginPoseBlend(0.05);
+    this.state = 'GUARD_BREAK';
+    this.stateTimer = 0;
+    this.stateDuration = 0.94;
+    this.exhaustedTimer = 0.85;
+    this.staminaRegenDelay = 0.85;
+    this.comboStep = 0;
+    this.attackHasHit = true;
+    this.bufferedAction = null;
+    this.guardBreakDir.copy(away);
+    this.rig.flaskMesh.visible = false;
+    this.sound.playParrySuccess();
+
+    const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.75, 1.35, Math.cos(this.yaw) * 0.75));
+    this.vfx.spawnBurst(sparkPos, { count: 36, color: 0x9ceeff, speed: 11.5, life: 0.54, size: 1.2, upBias: 3.2 });
+    this.vfx.spawnBurst(sparkPos, { count: 18, color: 0xffe488, speed: 9.0, life: 0.44, size: 1.0, upBias: 2.6 });
+    this.vfx.spawnRing(this.pos, { color: 0x7be4ff, startScale: 0.4, endScale: 4.8, life: 0.42, y: 1.15 });
+    if (callbacks?.onBossParriedPlayer) callbacks.onBossParriedPlayer();
+  }
+
   _die(callbacks, { fromProne = false } = {}) {
     this.state = 'DEAD';
     this.stateTimer = 0;
     this.deathFallDone = false;
     this.deadProne = Boolean(fromProne);
+    this.deathStartBodyY = this.rig.body.position.y;
+    this.deathStartRotX = this.rig.body.rotation.x;
     this.hp = 0;
     this.rig.flaskMesh.visible = false;
     this.sound.playDeath();
@@ -857,18 +996,21 @@ export class PlayerController {
   }
 
   _animateDeath() {
-    // 2-Stage Dark Souls Ashen Knight Collapse (or prone settle if killed by Grab crash!)
+    // 2-Stage Dark Souls Ashen Knight Collapse (or smooth prone topple/settle if killed by Grab!)
     const r = this.rig;
     const t = this.stateTimer;
     r.parryGlowMat.opacity = 0;
     r.chargeAuraMat.opacity = 0;
 
     if (this.deadProne) {
-      // Already slammed flat on the flagstones by Grab hurl -> stay prone and settle limp!
+      // Smoothly topple/settle limp from exact grab-end posture (zero 1-frame snap for kneeling behead, maul, or hurl!)
       const p = Math.min(1, t / 0.45);
       const e = p * p * (3 - 2 * p);
-      r.body.position.y = 0.34 + (0.24 - 0.34) * e;
-      r.body.rotation.set(-Math.PI / 2 + 0.16, 0, -0.18 * e);
+      const startY = this.deathStartBodyY ?? 0.34;
+      const startRotX = this.deathStartRotX ?? (-Math.PI / 2 + 0.16);
+      const targetRotX = -Math.PI / 2 + 0.16;
+      r.body.position.y = startY + (0.24 - startY) * e;
+      r.body.rotation.set(startRotX + (targetRotX - startRotX) * e, 0, -0.18 * e);
       r.torso.rotation.set(0.08 * e, 0, -0.10 * e);
       r.head.rotation.set(0.18 * e, 0, -0.14 * e);
       r.leftLeg.rotation.x = 0.25 * e;
@@ -1322,7 +1464,75 @@ export class PlayerController {
       }
     } else if (this.state === 'GRABBED') {
       const t = this.stateTimer;
-      if (t < 1.54) {
+      if (this.grabStyle === 'behead') {
+        // Hooked & yanked forward by Malkai's curved scythe (0->0.62s) -> drops onto one knee stunned (0.62->1.60s)
+        // -> decapitation slash blasts knight flat backward (1.60->2.24s) -> scrambles back up (2.24->2.55s)!
+        if (t < 0.62) {
+          const e = t / 0.62;
+          bodyY = 0.92 + (0.62 - 0.92) * e;
+          torsoX = 0.34 * e;
+          r.leftLeg.rotation.x = -0.78 * e;
+          r.rightLeg.rotation.x = 0.84 * e;
+          lShX = -0.38 + (-1.15 - -0.38) * e;
+          lShZ = 0.20 + (0.48 - 0.20) * e;
+          rShX = -0.35 + (-1.05 - -0.35) * e;
+          rShZ = -0.18 + (-0.48 - -0.18) * e;
+        } else if (t < 1.60) {
+          const tremor = Math.sin(t * 22) * 0.04;
+          bodyY = 0.62;
+          torsoX = 0.34 + tremor;
+          r.head.rotation.x = 0.42;
+          r.leftLeg.rotation.x = -0.78;
+          r.rightLeg.rotation.x = 0.84;
+          lShX = -1.15;
+          lShZ = 0.48;
+          rShX = -1.05;
+          rShZ = -0.48;
+        } else if (t < 2.24) {
+          const f = Math.min(1, (t - 1.60) / 0.30);
+          bodyY = 0.62 + (0.34 - 0.62) * f;
+          r.body.rotation.x = (-Math.PI / 2 + 0.16) * f;
+          torsoX = 0.34 * (1 - f) - 0.32 * f;
+          r.leftLeg.rotation.x = -0.78 * (1 - f);
+          r.rightLeg.rotation.x = 0.84 * (1 - f);
+          lShZ = 0.95;
+          rShZ = -0.95;
+        } else {
+          const p = Math.min(1, (t - 2.24) / 0.31);
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.34 + (0.92 - 0.34) * e;
+          r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
+          lShZ = 0.95 * (1 - e) + 0.2 * e;
+          rShZ = -0.95 * (1 - e) - 0.18 * e;
+        }
+      } else if (this.grabStyle === 'maul') {
+        // Pinned low on the floor while Malgrath savagely bites 3 times (0.55s, 1.15s, 1.75s), then flung back!
+        if (t < 1.98) {
+          const jolt = Math.sin(t * 28) * 0.14;
+          bodyY = 0.42;
+          r.body.rotation.x = -Math.PI * 0.42;
+          torsoX = 0.18 + jolt;
+          torsoY = Math.sin(t * 19) * 0.18;
+          lShX = -1.2 + jolt;
+          lShZ = 0.85;
+          rShX = -1.2 - jolt;
+          rShZ = -0.85;
+          r.leftLeg.rotation.x = 0.35 + jolt;
+          r.rightLeg.rotation.x = -0.25 - jolt;
+        } else if (t < 2.30) {
+          bodyY = 0.34;
+          r.body.rotation.x = -Math.PI / 2 + 0.16;
+          lShZ = 0.95;
+          rShZ = -0.95;
+        } else {
+          const p = Math.min(1, (t - 2.30) / 0.25);
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.34 + (0.92 - 0.34) * e;
+          r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
+          lShZ = 0.95 * (1 - e) + 0.2 * e;
+          rShZ = -0.95 * (1 - e) - 0.18 * e;
+        }
+      } else if (t < 1.54) {
         // Suspended helplessly in Ashval's left gauntlet, legs & arms struggling!
         const flail = Math.sin(t * 22);
         bodyY = 0.92;

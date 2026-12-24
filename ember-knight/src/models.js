@@ -497,12 +497,61 @@ export function createBossAshval() {
   rLegMesh.position.y = -0.72;
   rightLeg.add(rLegMesh);
 
+  // Phase 2 Visual Form: Dramatic Ember-Lord Metamorphosis — blazing Cinder Wings, Horned Flame Crown, Cracked Ember Chestplate & Giant Flame-Engulfed Greatsword!
+  const phase2Visuals = new THREE.Group();
+  phase2Visuals.visible = false;
+  const p2FireMat = new THREE.MeshBasicMaterial({
+    color: 0xff6218,
+    transparent: true,
+    opacity: 0.90,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const p2CinderSolid = flatMat(0x2a0f0a, 0.45, 0.65, { emissive: 0xff4408, emissiveIntensity: 1.35 });
+  const p2CrownHalo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.075, 6, 18), p2FireMat);
+  p2CrownHalo.position.set(0, 1.56, -0.22);
+  phase2Visuals.add(p2CrownHalo);
+  // Sweeping Cinder-Flame Wing Blades & Volcanic Shoulder Horns
+  for (const s of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.15, 5), p2CinderSolid);
+    horn.position.set(s * 0.78, 1.24, -0.05);
+    horn.rotation.z = s * -0.45;
+    phase2Visuals.add(horn);
+    for (let k = 0; k < 3; k++) {
+      const wingBlade = new THREE.Mesh(new THREE.ConeGeometry(0.26 - k * 0.03, 2.55 - k * 0.32, 4), p2FireMat);
+      wingBlade.position.set(s * (0.85 + k * 0.48), 1.18 - k * 0.30, -0.38 - k * 0.06);
+      wingBlade.rotation.z = s * (-0.82 - k * 0.28);
+      wingBlade.rotation.x = -0.18;
+      phase2Visuals.add(wingBlade);
+    }
+  }
+  const emberRibs = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), p2FireMat);
+  emberRibs.scale.set(1.15, 1.35, 0.55);
+  emberRibs.position.set(0, 0.58, 0.28);
+  phase2Visuals.add(emberRibs);
+  torso.add(phase2Visuals);
+
+  const p2BladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 3.15), p2FireMat);
+  p2BladeAura.position.z = 1.78;
+  p2BladeAura.visible = false;
+  swordPivot.add(p2BladeAura);
+
+  const applyArmorPhase = (phase) => {
+    obsidianMat.emissive.setHex(phase >= 2 ? 0x6b1a04 : 0x000000);
+    obsidianMat.emissiveIntensity = phase >= 2 ? 0.85 : 0;
+    capeMat.emissive.setHex(phase >= 2 ? 0x8a2206 : 0x000000);
+    capeMat.emissiveIntensity = phase >= 2 ? 0.65 : 0;
+  };
+
   enableShadows(root);
   critSigil.castShadow = false;
   critRing.castShadow = false;
   parryGlint.castShadow = false;
   grabGlow.castShadow = false;
   grabRing.castShadow = false;
+  phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  p2BladeAura.castShadow = false;
 
   return {
     root,
@@ -525,6 +574,9 @@ export function createBossAshval() {
     bladeCoreMat,
     bladeLight,
     emberMat,
+    phase2Visuals,
+    p2BladeAura,
+    applyArmorPhase,
     armorMaterials: [obsidianMat, darkIronMat, bronzeMat, capeMat, emberMat, bladeMat, bladeCoreMat],
     critSigil,
     critRing,
@@ -711,6 +763,329 @@ export function createTrainingDummy() {
     leftShoulder,
     leftLeg,
     rightLeg,
+    critSigil,
+    critRing,
+    critSigilMat,
+    parryGlint,
+    parryGlintMat,
+    chestAnchor: critSigil,
+  };
+}
+
+/**
+ * Articulated Low Poly Boss #2: Veyra, Pale Duelist of the Moon (蒼白劍姬・薇拉)
+ * Slender silver-armored fencer with sweeping pale cloak, moon-tiara half-mask,
+ * long silver Estoc/Rapier (right hand) & curved Moonlit Parrying Saber (left hand).
+ */
+export function createBossVeyra() {
+  const root = new THREE.Group();
+
+  const paleSilverMat = flatMat(0xb8c6db, 0.34, 0.78);
+  const midnightIndigoMat = flatMat(0x272e47, 0.52, 0.56);
+  const cloakMat = flatMat(0xdce6f5, 0.84, 0.08);
+  const trimGoldMat = flatMat(0xc9b48a, 0.32, 0.82);
+  const emberMat = new THREE.MeshStandardMaterial({
+    color: 0x7be6ff,
+    emissive: 0x3ec6ff,
+    emissiveIntensity: 1.7,
+    roughness: 0.25,
+    flatShading: true,
+  });
+  const bladeMat = flatMat(0xe6effa, 0.22, 0.9);
+  const bladeCoreMat = new THREE.MeshStandardMaterial({
+    color: 0x5c7fa3,
+    emissive: 0x5cd6ff,
+    emissiveIntensity: 0.35,
+    roughness: 0.25,
+    metalness: 0.78,
+    flatShading: true,
+  });
+
+  const body = new THREE.Group();
+  body.position.y = 1.30;
+  root.add(body);
+
+  const torso = new THREE.Group();
+  body.add(torso);
+
+  // Slender sculpted silver fencer cuirass & corseted waist
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.26, 0.94, 6), paleSilverMat);
+  chest.position.y = 0.48;
+  chest.scale.set(1.06, 1, 0.78);
+  torso.add(chest);
+
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 6), midnightIndigoMat);
+  collar.position.y = 0.90;
+  torso.add(collar);
+
+  const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.36, 6), midnightIndigoMat);
+  sash.position.y = -0.04;
+  torso.add(sash);
+
+  // Sweeping pale-silver split skirt / front drape
+  const frontDrape = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.92, 0.07), cloakMat);
+  frontDrape.position.set(0, -0.44, 0.22);
+  torso.add(frontDrape);
+
+  // Critical Weakpoint Sigil on Chest
+  const critSigilMat = new THREE.MeshBasicMaterial({
+    color: 0xffdc64,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const critSigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), critSigilMat);
+  critSigil.position.set(0, 0.52, 0.40);
+  torso.add(critSigil);
+
+  const critRing = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.44, 8), critSigilMat);
+  critRing.position.set(0, 0.52, 0.42);
+  torso.add(critRing);
+
+  // Flowing pale silver-white tattered duelist cloak
+  const capePivot = new THREE.Group();
+  capePivot.position.set(0, 0.92, -0.24);
+  torso.add(capePivot);
+
+  const capeMain = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.65, 0.06), cloakMat);
+  capeMain.position.set(0, -0.82, -0.10);
+  capeMain.rotation.x = 0.22;
+  capePivot.add(capeMain);
+
+  // Head: Pale Moon-Tiara Half-Mask + Feathered Plume
+  const head = new THREE.Group();
+  head.position.set(0, 1.04, 0);
+  torso.add(head);
+
+  const helm = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), midnightIndigoMat);
+  helm.scale.set(0.88, 1.08, 0.96);
+  helm.position.y = 0.20;
+  head.add(helm);
+
+  const mask = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.12), paleSilverMat);
+  mask.position.set(0, 0.18, 0.18);
+  head.add(mask);
+
+  // Glowing icy-cyan duelist eyes
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.036, 0.06), emberMat);
+  eyeL.position.set(0.075, 0.21, 0.23);
+  head.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = -0.075;
+  head.add(eyeR);
+
+  // Crescent Moon Tiara & Sweeping Silver Plume
+  const tiaraL = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 4), trimGoldMat);
+  tiaraL.position.set(0.14, 0.46, 0.10);
+  tiaraL.rotation.z = -0.35;
+  head.add(tiaraL);
+  const tiaraR = tiaraL.clone();
+  tiaraR.position.x = -0.14;
+  tiaraR.rotation.z = 0.35;
+  head.add(tiaraR);
+
+  const plume = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.72, 4), cloakMat);
+  plume.position.set(0, 0.44, -0.24);
+  plume.rotation.x = -1.15;
+  head.add(plume);
+
+  // Right Arm (Long Silver Estoc / Rapier)
+  const rightShoulder = new THREE.Group();
+  rightShoulder.position.set(-0.52, 0.86, 0);
+  torso.add(rightShoulder);
+
+  const rPauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.20, 0), paleSilverMat);
+  rightShoulder.add(rPauldron);
+
+  const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.072, 0.80, 5), midnightIndigoMat);
+  rArm.position.y = -0.40;
+  rightShoulder.add(rArm);
+
+  const swordPivot = new THREE.Group();
+  swordPivot.position.set(0, -0.78, 0.08);
+  rightShoulder.add(swordPivot);
+
+  const rapierBasket = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), trimGoldMat);
+  rapierBasket.scale.set(0.9, 0.9, 1.35);
+  rapierBasket.position.z = 0.14;
+  swordPivot.add(rapierBasket);
+
+  const rapierBlade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.036, 2.35), bladeMat);
+  rapierBlade.position.z = 1.36;
+  swordPivot.add(rapierBlade);
+
+  const rapierCore = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.05, 2.22), bladeCoreMat);
+  rapierCore.position.z = 1.34;
+  swordPivot.add(rapierCore);
+
+  const rapierTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 4), bladeMat);
+  rapierTip.rotation.x = Math.PI / 2;
+  rapierTip.position.z = 2.70;
+  swordPivot.add(rapierTip);
+
+  const parryGlintMat = new THREE.MeshBasicMaterial({
+    color: 0xffe488,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const parryGlint = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), parryGlintMat);
+  parryGlint.position.set(0, 0.14, 0.45);
+  swordPivot.add(parryGlint);
+
+  const bladeLight = new THREE.PointLight(0x6ad9ff, 0, 10, 1.8);
+  bladeLight.position.set(0, 0.1, 1.5);
+  swordPivot.add(bladeLight);
+
+  const swordBase = new THREE.Object3D();
+  swordBase.position.set(0, 0, 0.24);
+  swordPivot.add(swordBase);
+
+  const swordTip = new THREE.Object3D();
+  swordTip.position.set(0, 0, 2.86);
+  swordPivot.add(swordTip);
+
+  // Left Arm (Curved Moonlit Parrying Saber / Offhand Dagger)
+  const leftShoulder = new THREE.Group();
+  leftShoulder.position.set(0.52, 0.86, 0);
+  torso.add(leftShoulder);
+
+  const lPauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.20, 0), paleSilverMat);
+  leftShoulder.add(lPauldron);
+
+  const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.072, 0.80, 5), midnightIndigoMat);
+  lArm.position.y = -0.40;
+  leftShoulder.add(lArm);
+
+  const daggerPivot = new THREE.Group();
+  daggerPivot.position.set(0, -0.78, 0.08);
+  leftShoulder.add(daggerPivot);
+
+  const daggerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.08), trimGoldMat);
+  daggerGuard.position.z = 0.12;
+  daggerPivot.add(daggerGuard);
+
+  const daggerBlade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.032, 1.38), bladeMat);
+  daggerBlade.position.z = 0.84;
+  daggerPivot.add(daggerBlade);
+
+  const daggerCore = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.046, 1.28), bladeCoreMat);
+  daggerCore.position.z = 0.84;
+  daggerPivot.add(daggerCore);
+
+  const daggerTipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.30, 4), bladeMat);
+  daggerTipMesh.rotation.x = Math.PI / 2;
+  daggerTipMesh.position.z = 1.66;
+  daggerPivot.add(daggerTipMesh);
+
+  const daggerLight = new THREE.PointLight(0x9b82ff, 0, 8, 1.8);
+  daggerLight.position.set(0, 0.08, 1.0);
+  daggerPivot.add(daggerLight);
+
+  const daggerBase = new THREE.Object3D();
+  daggerBase.position.set(0, 0, 0.18);
+  daggerPivot.add(daggerBase);
+
+  const daggerTip = new THREE.Object3D();
+  daggerTip.position.set(0, 0, 1.78);
+  daggerPivot.add(daggerTip);
+
+  // Slender Armored Boots / Legs
+  const leftLeg = new THREE.Group();
+  leftLeg.position.set(0.18, 0, 0);
+  body.add(leftLeg);
+  const lLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 1.28, 5), paleSilverMat);
+  lLegMesh.position.y = -0.64;
+  leftLeg.add(lLegMesh);
+
+  const rightLeg = new THREE.Group();
+  rightLeg.position.set(-0.18, 0, 0);
+  body.add(rightLeg);
+  const rLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 1.28, 5), paleSilverMat);
+  rLegMesh.position.y = -0.64;
+  rightLeg.add(rLegMesh);
+
+  // Phase 2 Visual Form: Pale Moon Empress — Double Crescent Lunar Crown, Blooming Crystal Wing-Petals & Twin Glowing Moonlight Blades!
+  const phase2Visuals = new THREE.Group();
+  phase2Visuals.visible = false;
+  const p2MoonMat = new THREE.MeshBasicMaterial({
+    color: 0x70e0ff,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const p2CrystalMat = flatMat(0xdbf6ff, 0.18, 0.85, { emissive: 0x4bc8ff, emissiveIntensity: 1.15 });
+  const moonHalo = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.055, 6, 22), p2MoonMat);
+  moonHalo.position.set(0, 1.38, -0.24);
+  phase2Visuals.add(moonHalo);
+  const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.038, 6, 18), p2CrystalMat);
+  innerHalo.position.set(0, 1.38, -0.22);
+  phase2Visuals.add(innerHalo);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const petal = new THREE.Mesh(new THREE.ConeGeometry(0.28 - k * 0.04, 2.45 - k * 0.30, 4), k === 0 ? p2CrystalMat : p2MoonMat);
+      petal.position.set(s * (0.85 + k * 0.45), 1.05 - k * 0.32, -0.30 - k * 0.05);
+      petal.rotation.z = s * (-0.78 - k * 0.32);
+      petal.rotation.x = -0.22;
+      phase2Visuals.add(petal);
+    }
+  }
+  torso.add(phase2Visuals);
+  const p2BladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 2.90), p2MoonMat);
+  p2BladeAura.position.z = 1.62;
+  p2BladeAura.visible = false;
+  swordPivot.add(p2BladeAura);
+
+  const p2OffhandAura = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.75), p2MoonMat);
+  p2OffhandAura.position.z = 0.96;
+  p2OffhandAura.visible = false;
+  daggerPivot.add(p2OffhandAura);
+
+  const applyArmorPhase = (phase) => {
+    paleSilverMat.emissive.setHex(phase >= 2 ? 0x1b6688 : 0x000000);
+    paleSilverMat.emissiveIntensity = phase >= 2 ? 0.72 : 0;
+    cloakMat.emissive.setHex(phase >= 2 ? 0x184c78 : 0x000000);
+    cloakMat.emissiveIntensity = phase >= 2 ? 0.65 : 0;
+  };
+
+  enableShadows(root);
+  critSigil.castShadow = false;
+  critRing.castShadow = false;
+  parryGlint.castShadow = false;
+  phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  p2BladeAura.castShadow = false;
+  p2OffhandAura.castShadow = false;
+
+  return {
+    root,
+    body,
+    torso,
+    head,
+    capePivot,
+    rightShoulder,
+    swordPivot,
+    swordBase,
+    swordTip,
+    leftShoulder,
+    daggerPivot,
+    daggerBase,
+    daggerTip,
+    leftLeg,
+    rightLeg,
+    bladeCoreMat,
+    bladeLight,
+    daggerLight,
+    emberMat,
+    phase2Visuals,
+    p2BladeAura,
+    p2OffhandAura,
+    applyArmorPhase,
+    armorMaterials: [paleSilverMat, midnightIndigoMat, cloakMat, trimGoldMat, emberMat, bladeMat, bladeCoreMat],
     critSigil,
     critRing,
     critSigilMat,

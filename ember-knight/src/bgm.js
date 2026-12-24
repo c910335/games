@@ -21,12 +21,14 @@
  *  - 'SILENT'  : Smooth fade-out
  */
 
+import { EXTRA_BGM_THEMES } from './bgm_themes.js';
+
 const MIDI_TO_HZ = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
 
-function indexEvents(events) {
+function indexEvents(events, stepsPerBar = 16) {
   const map = new Map();
   for (const ev of events) {
-    const idx = ev[0] * 16 + ev[1];
+    const idx = ev[0] * stepsPerBar + ev[1];
     if (!map.has(idx)) map.set(idx, []);
     map.get(idx).push(ev);
   }
@@ -223,10 +225,70 @@ const MELODY_DEFEAT = [
   [7, 0, 50, 8, 0.84], [7, 8, 47, 8, 0.82],
 ];
 
+// ============================================================================
+// VEYRA PHASE 1: "Waltz of the Pale Courtyard" — 108 BPM, 3/4 Waltz (12 steps/bar, 16 bars)
+// E Harmonic Minor: Haunting Gothic Harpsichord + Mournful Solo Strings + Silver Bells
+// ============================================================================
+const VEYRA_CHORDS_P1 = [
+  { root: 40, arp: [52, 55, 59, 64, 59, 55] }, // 0: Em
+  { root: 39, arp: [51, 54, 59, 63, 59, 54] }, // 1: B7/D#
+  { root: 36, arp: [48, 52, 55, 60, 55, 52] }, // 2: C
+  { root: 35, arp: [47, 51, 54, 59, 54, 51] }, // 3: B7
+  { root: 33, arp: [45, 48, 52, 57, 52, 48] }, // 4: Am
+  { root: 36, arp: [48, 52, 57, 60, 57, 52] }, // 5: Am/C
+  { root: 42, arp: [54, 57, 60, 63, 60, 57] }, // 6: F#dim7
+  { root: 35, arp: [47, 51, 54, 57, 54, 51] }, // 7: B7b9
+  { root: 40, arp: [52, 55, 59, 64, 59, 55] }, // 8: Em
+  { root: 43, arp: [55, 59, 62, 67, 62, 59] }, // 9: G
+  { root: 36, arp: [48, 52, 55, 60, 55, 52] }, // 10: Cmaj7
+  { root: 33, arp: [45, 48, 52, 57, 52, 48] }, // 11: Am
+  { root: 41, arp: [53, 57, 60, 64, 60, 57] }, // 12: F (dark Phrygian bII!)
+  { root: 40, arp: [52, 55, 59, 64, 59, 55] }, // 13: Em/E
+  { root: 42, arp: [54, 57, 60, 63, 60, 57] }, // 14: F#dim7
+  { root: 35, arp: [47, 51, 54, 59, 54, 51] }, // 15: B7
+];
+
+// 3/4 Waltz melody (stepsPerBar = 12: beat 1 = 0, beat 2 = 4, beat 3 = 8)
+const VEYRA_MELODY_P1 = [
+  [0, 0, 71, 6, 0.90], [0, 6, 72, 2, 0.84], [0, 8, 71, 4, 0.86],
+  [1, 0, 66, 8, 0.88], [1, 8, 63, 4, 0.84],
+  [2, 0, 64, 8, 0.90], [2, 8, 67, 4, 0.88],
+  [3, 0, 66, 12, 0.92],
+  [4, 0, 72, 6, 0.92], [4, 6, 71, 2, 0.86], [4, 8, 69, 4, 0.88],
+  [5, 0, 64, 8, 0.88], [5, 8, 69, 4, 0.90],
+  [6, 0, 72, 6, 0.94], [6, 6, 69, 2, 0.86], [6, 8, 66, 4, 0.90],
+  [7, 0, 63, 8, 0.92], [7, 8, 66, 4, 0.88],
+  [8, 0, 76, 8, 0.96], [8, 8, 74, 4, 0.90],
+  [9, 0, 71, 8, 0.94], [9, 8, 67, 4, 0.88],
+  [10, 0, 72, 8, 0.94], [10, 8, 71, 4, 0.90],
+  [11, 0, 69, 8, 0.92], [11, 8, 64, 4, 0.86],
+  [12, 0, 65, 8, 0.96], [12, 8, 64, 4, 0.92],
+  [13, 0, 67, 8, 0.92], [13, 8, 64, 4, 0.88],
+  [14, 0, 66, 6, 0.94], [14, 6, 69, 2, 0.88], [14, 8, 66, 4, 0.92],
+  [15, 0, 63, 12, 0.95],
+];
+
+// ============================================================================
+// VEYRA PHASE 2: "Bloodless Moon — Accelerando" — 138 BPM, 3/4 Frantic Waltz (F Harmonic Minor!)
+// Lifts a tense semitone! Virtuosic harpsichord + soaring soprano choir + racing dark strings!
+// ============================================================================
+const VEYRA_CHORDS_P2 = VEYRA_CHORDS_P1.map((c) => ({
+  root: c.root + 1,
+  arp: c.arp.map((n) => n + 1),
+}));
+const VEYRA_MELODY_P2 = VEYRA_MELODY_P1.map(([bar, step, midi, dur, vel]) => [
+  bar,
+  step,
+  midi + 1,
+  dur,
+  Math.min(1.0, vel + 0.06),
+]);
+
 export class BgmEngine {
   constructor(soundEngine) {
     this.sound = soundEngine;
     this.mode = 'SILENT'; // SILENT | TITLE | PHASE1 | PHASE2 | VICTORY | DEFEAT
+    this.bossTheme = 'ashval'; // 'ashval' | 'veyra'
     this.enabled = true;
     this.ducked = false;
 
@@ -248,6 +310,26 @@ export class BgmEngine {
     this.brassP2Map = indexEvents(BRASS_P2);
     this.melodyVictoryMap = indexEvents(MELODY_VICTORY);
     this.melodyDefeatMap = indexEvents(MELODY_DEFEAT);
+    this.veyraP1Map = indexEvents(VEYRA_MELODY_P1, 12);
+    this.veyraP2Map = indexEvents(VEYRA_MELODY_P2, 12);
+
+    this.extraMaps = {};
+    for (const [id, theme] of Object.entries(EXTRA_BGM_THEMES)) {
+      this.extraMaps[id] = {
+        p1Mel: indexEvents(theme.p1.melody, theme.stepsPerBar),
+        p1Brass: indexEvents(theme.p1.brass, theme.stepsPerBar),
+        p2Mel: indexEvents(theme.p2.melody, theme.stepsPerBar),
+        p2Brass: indexEvents(theme.p2.brass, theme.stepsPerBar),
+      };
+    }
+  }
+
+  setBossTheme(themeId) {
+    if (themeId === 'veyra' || EXTRA_BGM_THEMES[themeId]) {
+      this.bossTheme = themeId;
+    } else {
+      this.bossTheme = 'ashval';
+    }
   }
 
   _ensureGraph() {
@@ -326,6 +408,7 @@ export class BgmEngine {
         TITLE: 0.28,
         PHASE1: 0.37,
         PHASE2: 0.42,
+        PHASE3: 0.45,
         VICTORY: 0.34,
         DEFEAT: 0.33,
       };
@@ -379,8 +462,8 @@ export class BgmEngine {
     this.trackWetBus = wetBus;
   }
 
-  setMode(newMode) {
-    if (this.mode === newMode && this.schedulerId) return;
+  setMode(newMode, forceRestart = false) {
+    if (!forceRestart && this.mode === newMode && this.schedulerId) return;
     this.mode = newMode;
 
     if (newMode === 'SILENT') {
@@ -407,7 +490,7 @@ export class BgmEngine {
       this.titleNextTime = ctx.currentTime + 0.08;
     }
 
-    const fadeMap = { TITLE: 0.9, PHASE1: 0.65, PHASE2: 0.35, VICTORY: 1.1, DEFEAT: 1.1 };
+    const fadeMap = { TITLE: 0.9, PHASE1: 0.65, PHASE2: 0.35, PHASE3: 0.30, VICTORY: 1.1, DEFEAT: 1.1 };
     this._updateGain(fadeMap[newMode] ?? 0.6);
 
     if (!this.schedulerId) {
@@ -431,9 +514,24 @@ export class BgmEngine {
       return;
     }
 
+    const isVeyra = this.bossTheme === 'veyra';
+    const extraTheme = EXTRA_BGM_THEMES[this.bossTheme] || null;
     const config = {
-      PHASE1: { bpm: 86, totalSteps: 256 },
-      PHASE2: { bpm: 118, totalSteps: 256 },
+      PHASE1: extraTheme
+        ? { bpm: extraTheme.p1.bpm, totalSteps: extraTheme.p1.totalSteps }
+        : isVeyra
+        ? { bpm: 108, totalSteps: 192 }
+        : { bpm: 86, totalSteps: 256 },
+      PHASE2: extraTheme
+        ? { bpm: extraTheme.p2.bpm, totalSteps: extraTheme.p2.totalSteps }
+        : isVeyra
+        ? { bpm: 138, totalSteps: 192 }
+        : { bpm: 118, totalSteps: 256 },
+      PHASE3: extraTheme
+        ? { bpm: Math.round(extraTheme.p2.bpm * 1.11), totalSteps: extraTheme.p2.totalSteps }
+        : isVeyra
+        ? { bpm: 150, totalSteps: 192 }
+        : { bpm: 130, totalSteps: 256 },
       VICTORY: { bpm: 64, totalSteps: 128 },
       DEFEAT: { bpm: 54, totalSteps: 128 },
     }[this.mode];
@@ -446,9 +544,14 @@ export class BgmEngine {
     }
     while (this.nextStepTime < now + lookahead) {
       if (this.mode === 'PHASE1') {
-        this._schedulePhase1Step(this.currentStep, this.nextStepTime, stepDur);
-      } else if (this.mode === 'PHASE2') {
-        this._schedulePhase2Step(this.currentStep, this.nextStepTime, stepDur);
+        if (extraTheme) this._scheduleExtraThemeStep(this.bossTheme, 1, this.currentStep, this.nextStepTime, stepDur);
+        else if (isVeyra) this._scheduleVeyraPhase1Step(this.currentStep, this.nextStepTime, stepDur);
+        else this._schedulePhase1Step(this.currentStep, this.nextStepTime, stepDur);
+      } else if (this.mode === 'PHASE2' || this.mode === 'PHASE3') {
+        const phaseNum = this.mode === 'PHASE3' ? 3 : 2;
+        if (extraTheme) this._scheduleExtraThemeStep(this.bossTheme, phaseNum, this.currentStep, this.nextStepTime, stepDur);
+        else if (isVeyra) this._scheduleVeyraPhase2Step(this.currentStep, this.nextStepTime, stepDur);
+        else this._schedulePhase2Step(this.currentStep, this.nextStepTime, stepDur);
       } else if (this.mode === 'VICTORY') {
         this._scheduleVictoryStep(this.currentStep, this.nextStepTime, stepDur);
       } else if (this.mode === 'DEFEAT') {
@@ -638,6 +741,195 @@ export class BgmEngine {
         const dur = durSteps * stepDur * 1.08;
         this._playDarkStringsLead(midi, time, dur, vel * 0.16);
         this._playMonasticChoir(midi, time, dur * 1.12, vel * 0.09, false);
+      }
+    }
+  }
+
+  // --- Veyra Track 1: 3/4 Moonlight Gothic Waltz (108 BPM, E Harmonic Minor) ---
+  _scheduleVeyraPhase1Step(stepIdx, time, stepDur) {
+    const bar = Math.floor(stepIdx / 12);
+    const step = stepIdx % 12;
+    const chord = VEYRA_CHORDS_P1[bar];
+
+    // Waltz bass pulse (beat 1 low cello + pipe pedal; beats 2 & 3 soft chord accompaniment)
+    if (step === 0) {
+      this._playDarkCellos(chord.root, time, stepDur * 4.5, 0.22);
+      this._playMonasticChoir(chord.arp[0], time, stepDur * 12.2, 0.06, false);
+      this._playMonasticChoir(chord.arp[2], time, stepDur * 12.2, 0.05, true);
+      if (bar % 4 === 0) {
+        this._playCathedralBell(chord.root + 24, time, 3.4, 0.11);
+      }
+      this._playTimpani(chord.root, time, 0.30);
+    }
+
+    // Cascading Gothic Harpsichord 8th-note waltz arpeggios!
+    if (step % 2 === 0) {
+      const note = chord.arp[(step / 2) % chord.arp.length];
+      this._playHarpsichord(note, time, stepDur * 2.4, step === 0 ? 0.14 : 0.105);
+    }
+
+    // Mournful solo bowed string + ethereal soprano waltz theme
+    const mel = this.veyraP1Map.get(stepIdx);
+    if (mel) {
+      for (const [, , midi, durSteps, vel] of mel) {
+        const dur = durSteps * stepDur * 1.04;
+        this._playDarkStringsLead(midi, time, dur, vel * 0.17);
+        if (bar >= 8) {
+          this._playMonasticChoir(midi, time, dur * 1.1, vel * 0.075, true);
+        }
+      }
+    }
+  }
+
+  // --- Veyra Track 2: 3/4 Bloodless Moon Accelerando (138 BPM, F Harmonic Minor) ---
+  _scheduleVeyraPhase2Step(stepIdx, time, stepDur) {
+    const bar = Math.floor(stepIdx / 12);
+    const step = stepIdx % 12;
+    const chord = VEYRA_CHORDS_P2[bar];
+
+    if (step === 0) {
+      this._playPipeOrgan(chord.root, time, stepDur * 12.2, 0.24);
+      this._playMonasticChoir(chord.arp[0], time, stepDur * 12.2, 0.07, false);
+      this._playMonasticChoir(chord.arp[3], time, stepDur * 12.2, 0.068, true);
+      this._playTimpani(chord.root, time, 0.48);
+      if (bar % 2 === 0) {
+        this._playCathedralBell(chord.root + 24, time, 2.8, 0.15);
+      }
+    }
+    if (step === 4 || step === 8) {
+      this._playWarDrum(time, 0.22);
+      this._playDarkCellos(chord.root + 7, time, stepDur * 2.2, 0.15);
+    }
+
+    // Frantic virtuosic harpsichord waltz runs + octave sparkle on offbeats!
+    if (step % 2 === 0) {
+      const note = chord.arp[(step / 2) % chord.arp.length];
+      this._playHarpsichord(note, time, stepDur * 1.8, step === 0 ? 0.16 : 0.12);
+    } else if (step === 3 || step === 7 || step === 11) {
+      const hi = chord.arp[3] + 12;
+      this._playHarpsichord(hi, time, stepDur * 1.2, 0.075);
+    }
+
+    // Soaring tragic double-octave soprano choir + strings climax
+    const mel = this.veyraP2Map.get(stepIdx);
+    if (mel) {
+      for (const [, , midi, durSteps, vel] of mel) {
+        const dur = durSteps * stepDur * 1.04;
+        this._playDarkStringsLead(midi, time, dur, vel * 0.18);
+        this._playMonasticChoir(midi + 12, time, dur * 1.08, vel * 0.088, true);
+      }
+    }
+  }
+
+  // --- Generic Bespoke Scheduler for Boss Themes #3–#10 (Supports Phase 1, Phase 2, and Phase 3 Overdrive!) ---
+  _scheduleExtraThemeStep(themeId, phaseNum, stepIdx, time, stepDur) {
+    const isPhase2 = phaseNum >= 2;
+    const isPhase3 = phaseNum >= 3;
+    const shift = isPhase3 ? 1 : 0; // Classic dramatic +1 semitone key lift in Phase 3!
+    const theme = EXTRA_BGM_THEMES[themeId];
+    const part = isPhase2 ? theme.p2 : theme.p1;
+    const maps = this.extraMaps[themeId];
+    const spb = theme.stepsPerBar;
+    const bar = Math.floor(stepIdx / spb);
+    const step = stepIdx % spb;
+    const chord = part.chords[bar];
+    const style = theme.style;
+
+    // Bar downbeat foundation: Organ + Choir + Style-specific Bells / Anvil
+    if (step === 0) {
+      const organVol = style === 'sanctum' || style === 'eclipse' ? 0.34 : style === 'frost' ? 0.25 : 0.29;
+      this._playPipeOrgan(chord.root + shift, time, stepDur * (spb + 0.4), isPhase3 ? organVol + 0.07 : isPhase2 ? organVol + 0.04 : organVol);
+      for (let i = 0; i < chord.notes.length; i++) {
+        const isHigh = i >= 2 && (isPhase2 || style === 'sanctum' || style === 'crypt' || style === 'eclipse');
+        this._playMonasticChoir(chord.notes[i] + shift, time, stepDur * (spb + 0.5), isPhase3 ? 0.08 : isPhase2 ? 0.072 : 0.06, isHigh);
+        if (isPhase3 && i === chord.notes.length - 1) {
+          // Apocalyptic Phase 3 upper soprano choir octave doubling!
+          this._playMonasticChoir(chord.notes[i] + shift + 12, time, stepDur * (spb + 0.5), 0.055, true);
+        }
+      }
+      if (style === 'forge') {
+        this._playAnvilCrash(time, isPhase2 ? 0.24 : 0.18);
+        this._playTimpani(chord.root + shift, time, 0.54);
+      } else if (style === 'crypt' || style === 'eclipse' || style === 'sanctum' || isPhase3) {
+        if (bar % 2 === 0 || isPhase2) {
+          this._playCathedralBell(chord.root + shift + (style === 'sanctum' ? 24 : 12), time, 3.2, isPhase3 ? 0.21 : isPhase2 ? 0.17 : 0.14);
+        }
+        if (isPhase3 && bar % 2 === 0) {
+          this._playAnvilCrash(time, 0.17);
+        }
+        this._playTimpani(chord.root + shift, time, isPhase3 ? 0.58 : isPhase2 ? 0.50 : 0.36);
+      } else {
+        this._playTimpani(chord.root + shift, time, isPhase2 ? 0.52 : 0.38);
+      }
+    }
+
+    // Percussion groove tailored to boss archetype
+    if (style === 'forge') {
+      if (step === 8) {
+        this._playAnvilCrash(time, isPhase2 ? 0.22 : 0.16);
+        this._playTimpani(chord.root + shift, time, 0.44);
+      }
+      if (isPhase2 && (step === 4 || step === 12)) this._playWarDrum(time, 0.30);
+    } else if (style === 'beast' || style === 'storm') {
+      if (step === 4 || step === 12) this._playWarDrum(time, isPhase3 ? 0.38 : isPhase2 ? 0.34 : 0.24);
+      if (step === 6 || step === 10 || (isPhase2 && step === 14)) this._playTimpani(chord.root + shift, time, isPhase3 ? 0.38 : 0.32);
+    } else if (style === 'twins' || style === 'crypt') {
+      if (step === 6) this._playTimpani(chord.root + shift + 7, time, isPhase2 ? 0.32 : 0.22);
+      if (isPhase2 && (step === 4 || step === 8)) this._playWarDrum(time, 0.22);
+    } else if (style === 'eclipse' || style === 'sanctum') {
+      if (step === 8) this._playTimpani(chord.root + shift, time, isPhase3 ? 0.48 : isPhase2 ? 0.42 : 0.30);
+      if (isPhase2 && (step === 4 || step === 12)) this._playWarDrum(time, isPhase3 ? 0.34 : 0.28);
+    }
+
+    // Ostinato / Arpeggio layer
+    if (step % 2 === 0) {
+      const idx = (step / 2) % part.ostinato.length;
+      const ostMidi = chord.root + shift + part.ostinato[idx];
+      if (style === 'frost') {
+        this._playCelesta(ostMidi + 24, time, stepDur * 2.8, step === 0 ? 0.14 : 0.10);
+        if (isPhase2) this._playDarkCellos(ostMidi, time, stepDur * 1.6, 0.13);
+      } else if (style === 'twins') {
+        // Interweaving Twin Duet: Luna's crystalline celesta/harpsichord + Nox's dark cello!
+        this._playHarpsichord(ostMidi + 12, time, stepDur * 2.1, 0.11);
+        if (step % 4 === 0) this._playCelesta(ostMidi + 24, time, stepDur * 2.4, 0.10);
+        if (step === 0 || step === 6) this._playDarkCellos(chord.root + shift, time, stepDur * 3.0, 0.16);
+      } else if (style === 'crypt') {
+        this._playCelesta(ostMidi + 12, time, stepDur * 2.2, 0.095);
+        this._playDarkCellos(ostMidi, time, stepDur * 1.8, 0.12);
+      } else {
+        this._playDarkCellos(ostMidi, time, stepDur * (isPhase2 ? 1.2 : 1.8), step % 4 === 0 ? 0.15 : 0.10);
+      }
+    }
+
+    // Lead Melody
+    const melMap = isPhase2 ? maps.p2Mel : maps.p1Mel;
+    const mel = melMap.get(stepIdx);
+    if (mel) {
+      for (const [, , rawMidi, durSteps, vel] of mel) {
+        const midi = rawMidi + shift;
+        const dur = durSteps * stepDur * 1.04;
+        if (style === 'frost') {
+          this._playDarkStringsLead(midi, time, dur, vel * 0.17);
+          this._playCelesta(midi + 12, time, dur * 1.1, vel * 0.12);
+        } else if (style === 'twins') {
+          this._playDarkStringsLead(midi, time, dur, vel * 0.16);
+          this._playMonasticChoir(midi, time, dur * 1.08, vel * 0.085, true);
+        } else if (style === 'sanctum' || style === 'eclipse') {
+          this._playMonasticChoir(midi, time, dur * 1.08, vel * (isPhase3 ? 0.115 : 0.105), true);
+          this._playDarkStringsLead(midi - 12, time, dur, vel * 0.16);
+        } else {
+          this._playDarkStringsLead(midi, time, dur, vel * 0.17);
+          if (isPhase2) this._playMonasticChoir(midi, time, dur * 1.05, vel * (isPhase3 ? 0.105 : 0.085), true);
+        }
+      }
+    }
+
+    // Heavy Brass cues
+    const brassMap = isPhase2 ? maps.p2Brass : maps.p1Brass;
+    const brass = brassMap.get(stepIdx);
+    if (brass) {
+      for (const [, , rawMidi, durSteps, vel] of brass) {
+        this._playDarkBrass(rawMidi + shift, time, durSteps * stepDur * 0.96, vel * (isPhase3 ? 0.28 : isPhase2 ? 0.25 : 0.21));
       }
     }
   }
@@ -991,5 +1283,84 @@ export class BgmEngine {
     gain.connect(this.trackWetBus);
     src.start(time);
     src.stop(time + 0.9);
+  }
+
+  /**
+   * Plucked Baroque / Gothic Harpsichord (crisp metallic attack + dark resonant decay).
+   */
+  _playHarpsichord(midi, time, dur, vol) {
+    if (!this.trackBus) return;
+    const ctx = this.sound.ctx;
+    const freq = MIDI_TO_HZ(midi);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, time);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2.0, time); // 4ft upper string rank
+
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.36;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3400, time);
+    filter.frequency.exponentialRampToValueAtTime(680, time + Math.max(0.18, dur));
+    filter.Q.value = 2.0;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur + 0.08);
+
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.trackBus);
+
+    osc1.start(time);
+    osc2.start(time);
+    const stopAt = time + dur + 0.12;
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+  }
+
+  /**
+   * Crystalline Glacial Celesta / Astral Chime (pure bell-like sine + harmonic overtone).
+   */
+  _playCelesta(midi, time, dur, vol) {
+    if (!this.trackBus) return;
+    const ctx = this.sound.ctx;
+    const freq = MIDI_TO_HZ(midi);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, time);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2.0, time);
+
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.22;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(vol, time + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.35, dur));
+
+    osc1.connect(gain);
+    osc2.connect(g2);
+    g2.connect(gain);
+    gain.connect(this.trackBus);
+
+    osc1.start(time);
+    osc2.start(time);
+    const stopAt = time + Math.max(0.4, dur) + 0.06;
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
   }
 }

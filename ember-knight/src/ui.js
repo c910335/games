@@ -34,9 +34,16 @@ export class HudController {
 
     this.bossHpFill = document.getElementById('boss-hp-fill');
     this.bossHpTrail = document.getElementById('boss-hp-trail');
-    this.bossPoiseFill = document.getElementById('boss-poise-fill');
-    this.bossPoiseTrack = this.bossPoiseFill.parentElement;
+    this.bossHpTrack = this.bossHpFill?.parentElement;
     this.bossDamageCounter = document.getElementById('boss-damage-counter');
+    this.trainingCallout = document.getElementById('training-callout');
+    this.bossNameEl = document.getElementById('boss-name');
+    this.bossSubtitleEl = document.getElementById('boss-subtitle');
+    this.bossRosterList = document.getElementById('boss-roster-list');
+    this.pantheonProgress = document.getElementById('pantheon-progress');
+    this.resetProgressBtn = document.getElementById('reset-progress-btn');
+    this.startBtn = document.getElementById('start-btn');
+    this.nextBossBtn = document.getElementById('next-boss-btn');
 
     this.lockonReticle = document.getElementById('lockon-reticle');
 
@@ -45,6 +52,7 @@ export class HudController {
 
     this.comboDamage = 0;
     this.comboDamageTimer = 0;
+    this.calloutTimer = 0;
     this._projVec = new THREE.Vector3();
   }
 
@@ -52,6 +60,7 @@ export class HudController {
     this.titleScreen.classList.remove('hidden');
     this.hud.classList.add('hidden');
     this.resultScreen.classList.add('hidden');
+    this.clearTrainingCallout();
   }
 
   showGame(isTraining = false) {
@@ -67,14 +76,117 @@ export class HudController {
     this.comboDamageTimer = 0;
     this.bossDamageCounter.textContent = '';
     this.trainingDamageCounter.textContent = '';
+    this.clearTrainingCallout();
   }
 
-  showResult(victory, stats) {
+  showTrainingCallout(text, variant = 'gold') {
+    if (!this.trainingCallout || !this.hud.classList.contains('training-mode')) return;
+    this.trainingCallout.textContent = text;
+    this.trainingCallout.className = `training-callout callout-${variant}`;
+    // Restart subtle pop animation cleanly on rapid chained feedback
+    void this.trainingCallout.offsetWidth;
+    this.calloutTimer = 1.15;
+  }
+
+  clearTrainingCallout() {
+    this.calloutTimer = 0;
+    if (this.trainingCallout) {
+      this.trainingCallout.classList.add('hidden');
+      this.trainingCallout.textContent = '';
+    }
+  }
+
+  setBossHeader(meta) {
+    if (!meta) return;
+    if (this.bossNameEl) this.bossNameEl.textContent = meta.name;
+    if (this.bossSubtitleEl) this.bossSubtitleEl.textContent = meta.subtitle;
+  }
+
+  renderRoster(roster, selectedId, progress, isUnlockedFn, onSelect) {
+    if (!this.bossRosterList) return;
+    const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    this.bossRosterList.innerHTML = '';
+
+    const defeatedCount = progress.defeated.length;
+    if (this.pantheonProgress) {
+      this.pantheonProgress.textContent = `已討伐 ${defeatedCount} / ${roster.length}`;
+    }
+    if (this.resetProgressBtn) {
+      this.resetProgressBtn.classList.toggle('hidden', defeatedCount === 0);
+      if (defeatedCount === 0) {
+        this.resetProgressBtn.classList.remove('confirming');
+        this.resetProgressBtn.textContent = '重置進度';
+      }
+    }
+
+    const visibleRoster = roster.filter((boss) => isUnlockedFn(boss.id, progress));
+    this.bossRosterList.classList.toggle('single-boss', visibleRoster.length <= 1);
+
+    for (const boss of visibleRoster) {
+      const defeated = progress.defeated.includes(boss.id);
+      const selected = boss.id === selectedId;
+      const best = progress.bestTimes[boss.id];
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `boss-card${selected ? ' selected' : ''}`;
+      btn.dataset.bossId = boss.id;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+
+      let statusText = '可挑戰';
+      let statusCls = '';
+      if (defeated) {
+        const m = Math.floor((best || 0) / 60);
+        const s = Math.floor((best || 0) % 60).toString().padStart(2, '0');
+        statusText = typeof best === 'number' ? `已討伐 ${m}:${s}` : '已討伐';
+        statusCls = 'defeated';
+      }
+
+      const top = document.createElement('div');
+      top.className = 'boss-card-top';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'boss-card-name';
+      nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${boss.name}`;
+      const statusSpan = document.createElement('span');
+      statusSpan.className = `boss-card-status ${statusCls}`;
+      statusSpan.textContent = statusText;
+      top.appendChild(nameSpan);
+      top.appendChild(statusSpan);
+
+      const meta = document.createElement('div');
+      meta.className = 'boss-card-meta';
+      // Hide moveset/style spoilers until the player has actually defeated this Boss!
+      meta.textContent = defeated ? `${boss.arenaName}・${boss.styleTag}` : boss.arenaName;
+
+      btn.appendChild(top);
+      btn.appendChild(meta);
+
+      btn.addEventListener('click', () => onSelect(boss.id));
+      this.bossRosterList.appendChild(btn);
+    }
+
+    const active = roster.find((b) => b.id === selectedId) || roster[0];
+    if (this.startBtn && active) {
+      this.startBtn.textContent = `踏入霧門 — 挑戰${active.name.split('・')[0]}`;
+    }
+  }
+
+  showResult(victory, stats, nextBoss = null) {
     this.hud.classList.add('hidden');
     this.resultScreen.classList.remove('hidden');
     this.resultBanner.classList.toggle('victory', victory);
     this.resultEn.textContent = victory ? 'HEIR OF FIRE DESTROYED' : 'YOU DIED';
     this.resultZh.textContent = victory ? '薪 王 已 滅' : '陣　亡';
+
+    if (this.nextBossBtn) {
+      if (victory && nextBoss) {
+        this.nextBossBtn.textContent = `挑戰下一王：${nextBoss.name}`;
+        this.nextBossBtn.classList.remove('hidden');
+      } else {
+        this.nextBossBtn.classList.add('hidden');
+      }
+    }
 
     const mins = Math.floor(stats.time / 60);
     const secs = Math.floor(stats.time % 60).toString().padStart(2, '0');
@@ -110,7 +222,7 @@ export class HudController {
     }, 180);
   }
 
-  update(dt, player, target, camera, lockedOn, isTraining = false) {
+  update(dt, player, target, camera, lockedOn, isTraining = false, lockedTarget = null) {
     // Player HP & Stamina
     const hpPct = (player.hp / player.maxHp) * 100;
     const spPct = (player.stamina / player.maxStamina) * 100;
@@ -127,12 +239,18 @@ export class HudController {
     this.flaskCount.textContent = isTraining ? '∞' : `${player.flasks}`;
     this.flaskBox.classList.toggle('empty', !isTraining && player.flasks <= 0);
 
-    // Lock-on & Guard indicators
+    // Lock-on & Guard indicators (displayed ONLY in Training Grounds; hidden in Boss battles for clean HUD)
+    this.lockonPill.classList.toggle('hidden', !isTraining);
     this.lockonPill.classList.toggle('active', lockedOn);
-    this.lockonText.textContent = lockedOn
-      ? (isTraining ? '已鎖定人偶 (Tab)' : '已鎖定 (Tab)')
-      : '自由視角 (Tab)';
-    this.guardPill.classList.toggle('hidden', !player.isBlocking);
+    this.lockonText.textContent = lockedOn ? '已鎖定人偶 (Tab)' : '自由視角 (Tab)';
+    this.guardPill.classList.toggle('hidden', !isTraining || !player.isBlocking);
+
+    if (this.calloutTimer > 0) {
+      this.calloutTimer -= dt;
+      if (this.calloutTimer <= 0) {
+        this.clearTrainingCallout();
+      }
+    }
 
     if (this.comboDamageTimer > 0) {
       this.comboDamageTimer -= dt;
@@ -146,18 +264,22 @@ export class HudController {
     if (isTraining) {
       this._updateTrainingTelemetry(player);
     } else if (target) {
-      // Boss HP & Poise
-      const bossHpPct = (target.hp / target.maxHp) * 100;
-      const bossPoisePct = (target.poise / target.maxPoise) * 100;
+      // Boss HP only (Poise bar removed for clean Souls immersion)
+      const bossHpPct = Math.max(0, Math.min(100, (target.hp / Math.max(1, target.maxHp)) * 100));
       this.bossHpFill.style.width = `${bossHpPct}%`;
       this.bossHpTrail.style.width = `${bossHpPct}%`;
-      this.bossPoiseFill.style.width = `${bossPoisePct}%`;
-      this.bossPoiseTrack.classList.toggle('staggered', target.state === 'STAGGERED');
+      if (this.bossHpTrack) {
+        const rev = Boolean(target.isReviving);
+        this.bossHpTrack.classList.toggle('refilling', rev);
+        this.bossHpTrack.classList.toggle('phase-2', !rev && target.phase === 2);
+        this.bossHpTrack.classList.toggle('phase-3', !rev && target.phase >= 3);
+      }
     }
 
-    // 3D -> 2D projection for Lock-On Reticle
-    if (target && target.state !== 'DEAD' && player.state !== 'DEAD') {
-      target.rig.chestAnchor.getWorldPosition(this._projVec);
+    // 3D -> 2D projection for Lock-On Reticle (snaps cleanly to Nox OR Luna!)
+    const reticleTarget = lockedTarget || target;
+    if (reticleTarget && target && target.state !== 'DEAD' && player.state !== 'DEAD') {
+      reticleTarget.rig.chestAnchor.getWorldPosition(this._projVec);
       this._projVec.project(camera);
       const inFront = this._projVec.z < 1;
       const sx = (this._projVec.x * 0.5 + 0.5) * window.innerWidth;
