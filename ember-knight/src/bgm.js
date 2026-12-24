@@ -389,10 +389,14 @@ export class BgmEngine {
     return ir;
   }
 
-  toggleEnabled() {
-    this.enabled = !this.enabled;
+  setEnabled(on) {
+    this.enabled = Boolean(on);
     this._updateGain(0.18);
     return this.enabled;
+  }
+
+  toggleEnabled() {
+    return this.setEnabled(!this.enabled);
   }
 
   setVolume(v) {

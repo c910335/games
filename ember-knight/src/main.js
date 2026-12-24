@@ -293,10 +293,6 @@ class EmberKnightGame {
       this.sound.unlock();
       this.selectBoss(id);
     });
-    const bgmBtn = document.getElementById('bgm-btn');
-    if (bgmBtn) bgmBtn.textContent = this.bgm.enabled ? t('bgmOn') : t('bgmOff');
-    const muteBtn = document.getElementById('mute-btn');
-    if (muteBtn) muteBtn.textContent = this.sound.muted ? t('sfxOff') : t('sfxOn');
     const sparringBtn = document.getElementById('sparring-toggle-btn');
     if (sparringBtn) sparringBtn.textContent = this.sparring.getModeLabel();
     if (this.bossRushActive && this.mode === 'PLAYING' && this.hud.bossRushPill) {
@@ -306,7 +302,9 @@ class EmberKnightGame {
 
   _applySettings(persist = true) {
     if (persist) saveSettings(this.settings);
+    this.bgm.setEnabled(this.settings.bgmEnabled);
     this.bgm.setVolume(this.settings.bgmVolume / 100);
+    this.sound.setMuted(!this.settings.sfxEnabled);
     this.sound.setVolume(this.settings.sfxVolume / 100);
     this.hud.reducedFlash = Boolean(this.settings.reducedShake);
     this.hud.setDifficultyLabel(this.settings.difficulty);
@@ -330,7 +328,9 @@ class EmberKnightGame {
       const el = document.getElementById(id);
       if (el) el.checked = Boolean(val);
     };
+    syncCheck('setting-bgm-enabled', this.settings.bgmEnabled);
     syncRange('setting-bgm-vol', 'setting-bgm-vol-val', this.settings.bgmVolume, (v) => `${v}%`);
+    syncCheck('setting-sfx-enabled', this.settings.sfxEnabled);
     syncRange('setting-sfx-vol', 'setting-sfx-vol-val', this.settings.sfxVolume, (v) => `${v}%`);
     syncRange('setting-mouse-sens', 'setting-mouse-sens-val', this.settings.mouseSensitivity, (v) => `${Number(v).toFixed(1)}×`);
     syncCheck('setting-pointer-lock', this.settings.pointerLock);
@@ -444,8 +444,6 @@ class EmberKnightGame {
     const retryBtn = document.getElementById('retry-btn');
     const nextBossBtn = document.getElementById('next-boss-btn');
     const backTitleBtn = document.getElementById('back-title-btn');
-    const bgmBtn = document.getElementById('bgm-btn');
-    const muteBtn = document.getElementById('mute-btn');
     const helpBtn = document.getElementById('help-btn');
     const titleMenuBtn = document.getElementById('title-menu-btn');
     const dialog = document.getElementById('controls-dialog');
@@ -564,19 +562,6 @@ class EmberKnightGame {
       this.returnToTitle();
     });
 
-    bgmBtn.addEventListener('click', () => {
-      this.sound.unlock();
-      const on = this.bgm.toggleEnabled();
-      bgmBtn.textContent = on ? t('bgmOn') : t('bgmOff');
-      bgmBtn.blur();
-    });
-
-    muteBtn.addEventListener('click', () => {
-      const muted = this.sound.toggleMute();
-      muteBtn.textContent = muted ? t('sfxOff') : t('sfxOn');
-      muteBtn.blur();
-    });
-
     // Dialog Tabs (Controls Guide vs Game Settings)
     const tabGuideBtn = document.getElementById('tab-guide-btn');
     const tabSettingsBtn = document.getElementById('tab-settings-btn');
@@ -598,8 +583,18 @@ class EmberKnightGame {
     document.getElementById('setting-language')?.addEventListener('change', (e) => {
       this.setLanguage(e.target.value);
     });
+    document.getElementById('setting-bgm-enabled')?.addEventListener('change', (e) => {
+      this.settings.bgmEnabled = Boolean(e.target.checked);
+      if (this.settings.bgmEnabled) this.sound.unlock();
+      this._applySettings(true);
+    });
     document.getElementById('setting-bgm-vol')?.addEventListener('input', (e) => {
       this.settings.bgmVolume = Number(e.target.value);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-sfx-enabled')?.addEventListener('change', (e) => {
+      this.settings.sfxEnabled = Boolean(e.target.checked);
+      if (this.settings.sfxEnabled) this.sound.unlock();
       this._applySettings(true);
     });
     document.getElementById('setting-sfx-vol')?.addEventListener('input', (e) => {

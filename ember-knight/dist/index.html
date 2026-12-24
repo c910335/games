@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>餘燼騎士 — Low Poly 類魂 Boss 戰</title>
-    <script type="module" crossorigin src="./assets/index-BHw6rYul.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-vendor-8oeyemEb.js">
+    <script type="module" crossorigin src="./assets/index-C10-iSHw.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-vendor-BoAhigjU.js">
     <link rel="stylesheet" crossorigin href="./assets/index-C07ymffl.css">
   </head>
   <body>
@@ -74,8 +74,6 @@
         <div class="top-right-controls">
           <button type="button" id="sparring-toggle-btn" class="hud-btn hidden" title="循環切換演武人偶練習模式">人偶：彈反練習</button>
           <button type="button" id="enter-boss-btn" class="hud-btn gold-btn hidden">踏入霧門（挑戰 Boss）</button>
-          <button type="button" id="bgm-btn" class="hud-btn" title="切換背景音樂">BGM：開</button>
-          <button type="button" id="mute-btn" class="hud-btn" title="切換戰鬥音效">音效：開</button>
           <button
             type="button"
             id="help-btn"
@@ -245,10 +243,22 @@
             </div>
           </div>
           <div class="setting-row">
+            <label id="label-setting-bgm-on" for="setting-bgm-enabled">開啟背景音樂 (BGM)</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-bgm-enabled" checked />
+            </div>
+          </div>
+          <div class="setting-row">
             <label id="label-setting-bgm" for="setting-bgm-vol">背景音樂音量 (BGM)</label>
             <div class="setting-control">
               <input type="range" id="setting-bgm-vol" min="0" max="100" step="5" value="100" />
               <span id="setting-bgm-vol-val" class="setting-val">100%</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-sfx-on" for="setting-sfx-enabled">開啟戰鬥音效 (SFX)</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-sfx-enabled" checked />
             </div>
           </div>
           <div class="setting-row">

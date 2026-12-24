@@ -9,7 +9,9 @@ const SETTINGS_KEY = 'ember_knight_settings_v1';
 
 export const DEFAULT_SETTINGS = {
   lang: 'zh-Hant', // 'zh-Hant' | 'en' | 'ja'
+  bgmEnabled: true,
   bgmVolume: 100,
+  sfxEnabled: true,
   sfxVolume: 85,
   mouseSensitivity: 1.0,
   pointerLock: false,
@@ -248,7 +250,9 @@ export function loadSettings() {
       ...DEFAULT_SETTINGS,
       ...parsed,
       lang: ['zh-Hant', 'en', 'ja'].includes(parsed.lang) ? parsed.lang : DEFAULT_SETTINGS.lang,
+      bgmEnabled: Boolean(parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled),
       bgmVolume: Math.max(0, Math.min(100, Number(parsed.bgmVolume ?? DEFAULT_SETTINGS.bgmVolume))),
+      sfxEnabled: Boolean(parsed.sfxEnabled ?? DEFAULT_SETTINGS.sfxEnabled),
       sfxVolume: Math.max(0, Math.min(100, Number(parsed.sfxVolume ?? DEFAULT_SETTINGS.sfxVolume))),
       mouseSensitivity: Math.max(0.5, Math.min(2.0, Number(parsed.mouseSensitivity ?? DEFAULT_SETTINGS.mouseSensitivity))),
       pointerLock: Boolean(parsed.pointerLock ?? DEFAULT_SETTINGS.pointerLock),

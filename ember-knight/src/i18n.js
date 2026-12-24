@@ -95,10 +95,6 @@ const DICT = {
     lockonFree: '自由視角 (Tab)',
     guardPill: '舉盾防禦',
     enterBossBtn: '踏入霧門（挑戰 Boss）',
-    bgmOn: 'BGM：開',
-    bgmOff: 'BGM：關',
-    sfxOn: '音效：開',
-    sfxOff: '音效：關',
     menuBtn: '選單 / 設定 (Esc)',
     bossRushPill: (cur, total) => `十王連戰 ${cur} / ${total}`,
     introSkipHint: '按任意鍵跳過演出',
@@ -196,7 +192,9 @@ const DICT = {
     dialogResume: '繼續',
     settings: {
       language: '顯示語言 (Language)',
+      bgmEnabled: '開啟背景音樂 (BGM)',
       bgmVol: '背景音樂音量 (BGM)',
+      sfxEnabled: '開啟戰鬥音效 (SFX)',
       sfxVol: '戰鬥音效音量 (SFX)',
       mouseSens: '自由視角滑鼠靈敏度',
       pointerLock: '自由視角鎖定游標 (Pointer Lock)',
@@ -270,10 +268,6 @@ const DICT = {
     lockonFree: 'Free Cam (Tab)',
     guardPill: 'GUARDING',
     enterBossBtn: 'Traverse Fog (Fight Boss)',
-    bgmOn: 'BGM: ON',
-    bgmOff: 'BGM: OFF',
-    sfxOn: 'SFX: ON',
-    sfxOff: 'SFX: OFF',
     menuBtn: 'Menu / Settings (Esc)',
     bossRushPill: (cur, total) => `BOSS RUSH ${cur} / ${total}`,
     introSkipHint: 'Press any key to skip',
@@ -371,7 +365,9 @@ const DICT = {
     dialogResume: 'Resume',
     settings: {
       language: 'Language',
+      bgmEnabled: 'Background Music (BGM)',
       bgmVol: 'Music Volume (BGM)',
+      sfxEnabled: 'Combat Sound Effects (SFX)',
       sfxVol: 'Effects Volume (SFX)',
       mouseSens: 'Free-Cam Mouse Sensitivity',
       pointerLock: 'Free-Cam Pointer Lock',
@@ -445,10 +441,6 @@ const DICT = {
     lockonFree: '自由視点 (Tab)',
     guardPill: '盾ガード中',
     enterBossBtn: '霧をくぐる（ボスへ挑む）',
-    bgmOn: 'BGM：オン',
-    bgmOff: 'BGM：オフ',
-    sfxOn: '効果音：オン',
-    sfxOff: '効果音：オフ',
     menuBtn: 'メニュー / 設定 (Esc)',
     bossRushPill: (cur, total) => `十王連戦 ${cur} / ${total}`,
     introSkipHint: 'いずれかのキーでスキップ',
@@ -546,7 +538,9 @@ const DICT = {
     dialogResume: 'ゲームに戻る',
     settings: {
       language: '表示言語 (Language)',
+      bgmEnabled: 'BGM 有効 (BGM)',
       bgmVol: 'BGM 音量',
+      sfxEnabled: '効果音有効 (SFX)',
       sfxVol: '効果音 音量 (SFX)',
       mouseSens: '自由視点マウス感度',
       pointerLock: '自由視点カーソル固定 (Pointer Lock)',
@@ -696,7 +690,9 @@ export function applyStaticI18n() {
 
   const s = t('settings');
   setText('label-setting-lang', s.language);
+  setText('label-setting-bgm-on', s.bgmEnabled);
   setText('label-setting-bgm', s.bgmVol);
+  setText('label-setting-sfx-on', s.sfxEnabled);
   setText('label-setting-sfx', s.sfxVol);
   setText('label-setting-sens', s.mouseSens);
   setText('label-setting-plock', s.pointerLock);
