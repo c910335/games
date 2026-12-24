@@ -1,0 +1,430 @@
+import * as THREE from 'three';
+
+function lerpAngle(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+/**
+ * Training Grounds Sparring Automaton (演武人偶).
+ * Uses ONE single, rhythmic, zero-damage diagonal cleave with clear golden parry glint
+ * so players can safely practice Blocking, Parrying, Guard Break recovery, and Critical Ripostes.
+ */
+export class SparringController {
+  constructor(rig, vfx, sound, trail) {
+    this.rig = rig;
+    this.vfx = vfx;
+    this.sound = sound;
+    this.trail = trail;
+
+    this.maxPoise = 100;
+    this.homePos = new THREE.Vector3(0, 0, -4.5);
+    this.attackEnabled = true;
+    this.reset();
+  }
+
+  reset() {
+    this.poise = 0;
+    this.poiseDecayDelay = 0;
+    this.state = 'IDLE'; // IDLE | ATTACK | STAGGERED | CRITICAL_VICTIM
+    this.stateTimer = 0;
+    this.attackTimer = 0;
+    this.attackCooldown = 1.1;
+    this.staggerFromParry = false;
+    this.swingFlags = {};
+
+    // Spring-damper hit recoil wobble when struck by player combos
+    this.wobbleX = 0;
+    this.wobbleZ = 0;
+    this.velX = 0;
+    this.velZ = 0;
+
+    this.pos = this.rig.root.position;
+    this.pos.copy(this.homePos);
+    this.yaw = 0;
+    this.rig.root.rotation.set(0, this.yaw, 0);
+
+    this.rig.critSigilMat.opacity = 0;
+    this.rig.parryGlintMat.opacity = 0;
+    this.trail.setColor(0xead6a8, 0.44);
+    this.trail.clear();
+    this._animatePose(0);
+    this.rig.root.updateMatrixWorld(true);
+  }
+
+  setAttackEnabled(enabled) {
+    this.attackEnabled = Boolean(enabled);
+    if (!this.attackEnabled && this.state === 'ATTACK') {
+      this.state = 'IDLE';
+      this.attackTimer = 0;
+      this.swingFlags = {};
+      this.rig.parryGlintMat.opacity = 0;
+      this.trail.clear();
+    }
+    return this.attackEnabled;
+  }
+
+  takeDamage(amount, poiseDamage, callbacks, playerPos = null) {
+    // Recoil spring impulse away from player strike direction
+    if (playerPos) {
+      const dx = this.pos.x - playerPos.x;
+      const dz = this.pos.z - playerPos.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const strength = Math.min(12, 4.5 + poiseDamage * 0.08);
+      this.velX += (dz / len) * strength;
+      this.velZ -= (dx / len) * strength;
+    }
+
+    if (this.state !== 'STAGGERED' && this.state !== 'CRITICAL_VICTIM') {
+      this.poise = Math.min(this.maxPoise, this.poise + poiseDamage);
+      this.poiseDecayDelay = 4.2;
+      if (this.poise >= this.maxPoise) {
+        this.triggerStagger(false, callbacks);
+      }
+    }
+  }
+
+  triggerStagger(fromParry, callbacks) {
+    this.state = 'STAGGERED';
+    this.stateTimer = 0;
+    this.poise = this.maxPoise;
+    this.staggerFromParry = Boolean(fromParry);
+    this.rig.parryGlintMat.opacity = 0;
+
+    if (fromParry) {
+      const bladePos = new THREE.Vector3();
+      this.rig.swordBase.getWorldPosition(bladePos);
+      this.vfx.spawnBurst(bladePos, { count: 24, color: 0xfff0a0, speed: 10, life: 0.48, size: 1.1, upBias: 4.0 });
+      this.sound.playStagger(true);
+    } else {
+      this.sound.playStagger(false);
+      this.vfx.spawnRing(this.pos, { color: 0xffd260, startScale: 0.45, endScale: 4.2, life: 0.42 });
+    }
+    callbacks.onBossStagger(fromParry);
+  }
+
+  enterCriticalVictim() {
+    this.state = 'CRITICAL_VICTIM';
+    this.stateTimer = 0;
+    this.poise = 0;
+    this.rig.critSigilMat.opacity = 0;
+  }
+
+  exitCriticalVictim() {
+    const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    this.pos.addScaledVector(back, 1.0);
+    this.state = 'IDLE';
+    this.stateTimer = 0;
+    this.attackCooldown = 1.45;
+  }
+
+  _showParryGlint(intensity) {
+    this.rig.parryGlintMat.color.setHex(0xffe488);
+    this.rig.parryGlintMat.opacity = Math.min(1, intensity);
+    this.rig.parryGlint.scale.setScalar(0.75 + intensity * 0.7);
+    this.rig.parryGlint.rotation.z += 0.25;
+  }
+
+  _tryBladeSegmentHit(player, callbacks, dt = 0) {
+    const sampleAt = (timeVal) => {
+      const savedT = this.attackTimer;
+      this.attackTimer = timeVal;
+      this.rig.root.rotation.y = this.yaw;
+      this._animatePose(0);
+      this.rig.root.updateMatrixWorld(true);
+      this.attackTimer = savedT;
+
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+      this.rig.swordBase.getWorldPosition(a);
+      this.rig.swordTip.getWorldPosition(b);
+
+      const vx = b.x - a.x;
+      const vz = b.z - a.z;
+      const wx = player.pos.x - a.x;
+      const wz = player.pos.z - a.z;
+      const lenSq = vx * vx + vz * vz;
+      const u = lenSq > 1e-5 ? Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq)) : 0;
+      const closestY = a.y + u * (b.y - a.y);
+      if (closestY > 2.3) return false;
+      const dist = Math.hypot(player.pos.x - (a.x + u * vx), player.pos.z - (a.z + u * vz));
+      return dist <= 0.85;
+    };
+
+    let hit = false;
+    if (dt > 0.02) {
+      hit = sampleAt(Math.max(0, this.attackTimer - dt * 0.5));
+    }
+    if (!hit) hit = sampleAt(this.attackTimer);
+    if (!hit) return false;
+
+    // ZERO HP damage — safe for practicing Block, Parry, Guard Break & Roll i-frames!
+    const result = player.receiveBossAttack(
+      { damage: 0, staminaDrain: 26, parryable: true, fire: false, knockback: 1.8 },
+      this,
+      callbacks
+    );
+    if (result === 'PARRIED') {
+      this.triggerStagger(true, callbacks);
+    }
+    return true;
+  }
+
+  update(dt, player, callbacks) {
+    // Spring-damper recoil wobble when hit by player
+    const k = 72;
+    const damp = 8.0;
+    this.velX += (-k * this.wobbleX - damp * this.velX) * dt;
+    this.velZ += (-k * this.wobbleZ - damp * this.velZ) * dt;
+    this.wobbleX = Math.max(-0.42, Math.min(0.42, this.wobbleX + this.velX * dt));
+    this.wobbleZ = Math.max(-0.42, Math.min(0.42, this.wobbleZ + this.velZ * dt));
+
+    if (this.state !== 'STAGGERED' && this.poise > 0) {
+      if (this.poiseDecayDelay > 0) {
+        this.poiseDecayDelay -= dt;
+      } else {
+        this.poise = Math.max(0, this.poise - 14 * dt);
+      }
+    }
+
+    this.stateTimer += dt;
+    this.rig.parryGlintMat.opacity = 0;
+    let emitTrail = false;
+
+    const toPlayer = new THREE.Vector3().subVectors(player.pos, this.pos);
+    toPlayer.y = 0;
+    const dist = toPlayer.length();
+    const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
+
+    if (this.state === 'IDLE') {
+      this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 6.0));
+      // Gently drift back to home anchor after critical knockback
+      if (this.pos.distanceToSquared(this.homePos) > 0.01) {
+        this.pos.lerp(this.homePos, Math.min(1, dt * 1.6));
+      }
+      if (this.attackCooldown > 0) {
+        this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+      }
+      if (this.attackEnabled && this.attackCooldown <= 0 && dist <= 4.3 && player.state !== 'CRITICAL') {
+        this.state = 'ATTACK';
+        this.attackTimer = 0;
+        this.swingFlags = {};
+      }
+    } else if (this.state === 'ATTACK') {
+      this.attackTimer += dt;
+      const t = this.attackTimer;
+      if (t < 0.50) {
+        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
+      }
+      if (t >= 0.38 && t < 0.64) {
+        this._showParryGlint((t - 0.38) / 0.26);
+      }
+      if (t >= 0.58 && !this.swingFlags.s1) {
+        this.swingFlags.s1 = true;
+        this.sound.playSwing(true, false);
+      }
+      if (t >= 0.58 && t <= 0.82) {
+        emitTrail = true;
+        if (t >= 0.61 && !this.swingFlags.h1) {
+          if (this._tryBladeSegmentHit(player, callbacks, dt)) {
+            this.swingFlags.h1 = true;
+            if (this.state !== 'ATTACK') {
+              this.trail.update(this.rig.swordBase, this.rig.swordTip, false);
+              return;
+            }
+          }
+        }
+      }
+      if (t >= 1.48) {
+        this.state = 'IDLE';
+        this.stateTimer = 0;
+        this.attackCooldown = 1.55;
+      }
+    } else if (this.state === 'STAGGERED') {
+      if (this.staggerFromParry && this.stateTimer < 0.36) {
+        emitTrail = true;
+      }
+      const sigilFade = this.staggerFromParry
+        ? Math.min(1, Math.max(0, (this.stateTimer - 0.30) / 0.24))
+        : Math.min(1, this.stateTimer / 0.2);
+      const pulse = (0.65 + Math.sin(this.stateTimer * 12) * 0.35) * sigilFade;
+      this.rig.critSigilMat.opacity = pulse;
+      this.rig.critSigil.rotation.y += dt * 3.5;
+      this.rig.critRing.scale.setScalar(0.95 + pulse * 0.25);
+
+      const staggerDur = 3.8;
+      if (this.stateTimer >= staggerDur) {
+        this.state = 'IDLE';
+        this.stateTimer = 0;
+        this.poise = 0;
+        this.staggerFromParry = false;
+        this.rig.critSigilMat.opacity = 0;
+        this.attackCooldown = 1.25;
+      }
+    } else if (this.state === 'CRITICAL_VICTIM') {
+      // Driven by PlayerController CRITICAL state
+    }
+
+    this.rig.root.rotation.y = this.yaw;
+    this._animatePose(dt);
+    this.trail.update(this.rig.swordBase, this.rig.swordTip, emitTrail);
+  }
+
+  _animatePose() {
+    const r = this.rig;
+    r.body.position.y = 1.32;
+    r.body.rotation.set(0, 0, 0);
+    r.torso.rotation.set(this.wobbleX, 0, this.wobbleZ);
+    r.head.rotation.set(0, 0, 0);
+    r.leftLeg.rotation.x = 0;
+    r.rightLeg.rotation.x = 0;
+    if (this.state !== 'STAGGERED') {
+      r.critSigilMat.opacity = 0;
+    }
+
+    let rShX = -0.32;
+    let rShY = 0;
+    let rShZ = -0.22;
+    let swX = 0.45;
+    let swY = 0;
+    let swZ = 0;
+    let lShX = -0.25;
+    let lShZ = 0.25;
+
+    if (this.state === 'STAGGERED') {
+      const st = this.stateTimer;
+      if (this.staggerFromParry && st < 0.72) {
+        if (st < 0.40) {
+          // Stage 1: Wooden practice sword violently flung UP & BACK-RIGHT off player's shield!
+          const p = st / 0.40;
+          const whip = 1 - Math.pow(1 - p, 3);
+          r.body.position.y = 1.32 - 0.06 * whip;
+          r.torso.rotation.x = -0.44 * whip;
+          r.torso.rotation.y = -0.88 * whip;
+          r.head.rotation.x = -0.35 * whip;
+          rShX = -0.45 - 2.05 * whip;
+          rShY = -1.10 * whip;
+          rShZ = -1.20 * whip;
+          swX = 0.35 - 0.85 * whip;
+          swZ = -0.58 * whip;
+          lShX = -0.80 * whip;
+          lShZ = 1.10 * whip;
+        } else {
+          // Stage 2: Collapses cleanly onto one knee exposing golden chest sigil
+          const p = (st - 0.40) / 0.32;
+          const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.26 + (0.96 - 1.26) * e;
+          r.torso.rotation.x = -0.44 + (0.24 - -0.44) * e;
+          r.torso.rotation.y = -0.88 * (1 - e);
+          r.head.rotation.x = -0.35 + (0.35 - -0.35) * e;
+          rShX = -2.50 + (-0.15 - -2.50) * e;
+          rShY = -1.10 * (1 - e);
+          rShZ = -1.20 + (-0.75 - -1.20) * e;
+          swX = -0.50 + (1.02 - -0.50) * e;
+          swZ = -0.58 * (1 - e);
+          lShX = -0.80 + (-0.15 - -0.80) * e;
+          lShZ = 1.10 + (0.65 - 1.10) * e;
+          r.leftLeg.rotation.x = -0.75 * e;
+          r.rightLeg.rotation.x = 0.85 * e;
+        }
+      } else {
+        const staggerDur = 3.8;
+        const drop = this.staggerFromParry ? 1 : Math.min(1, st / 0.28);
+        const rise = st > staggerDur - 0.38 ? Math.min(1, (st - (staggerDur - 0.38)) / 0.38) : 0;
+        const kneel = drop * (2 - drop) * (1 - rise * rise * (3 - 2 * rise));
+        r.body.position.y = 1.32 + (0.96 - 1.32) * kneel;
+        r.torso.rotation.x = 0.24 * kneel;
+        r.head.rotation.x = 0.35 * kneel;
+        r.leftLeg.rotation.x = -0.75 * kneel;
+        r.rightLeg.rotation.x = 0.85 * kneel;
+        rShX = -0.32 + (-0.15 - -0.32) * kneel;
+        rShZ = -0.22 + (-0.75 - -0.22) * kneel;
+        swX = 0.45 + (1.02 - 0.45) * kneel;
+        lShX = -0.25 + (-0.15 - -0.25) * kneel;
+        lShZ = 0.25 + (0.65 - 0.25) * kneel;
+      }
+    } else if (this.state === 'CRITICAL_VICTIM') {
+      const t = this.stateTimer;
+      if (t < 0.34) {
+        r.body.position.y = 0.96;
+        r.torso.rotation.x = 0.24;
+        r.head.rotation.x = 0.35;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.15;
+        rShZ = -0.75;
+        lShX = -0.15;
+        lShZ = 0.65;
+      } else if (t < 1.02) {
+        const imp = Math.min(1, (t - 0.34) / 0.16);
+        const e = 1 - Math.pow(1 - imp, 2.5);
+        r.body.position.y = 0.96 + 0.06 * e;
+        r.torso.rotation.x = 0.24 + (-0.08 - 0.24) * e + Math.sin(t * 46) * 0.025;
+        r.head.rotation.x = 0.35 + (-0.45 - 0.35) * e;
+        r.leftLeg.rotation.x = -0.75;
+        r.rightLeg.rotation.x = 0.85;
+        rShX = -0.15 - 0.35 * e;
+        rShZ = -0.75 - 0.30 * e;
+        lShX = -0.15 - 0.45 * e;
+        lShZ = 0.65 + 0.45 * e;
+      } else {
+        const p = Math.min(1, (t - 1.02) / 0.53);
+        const e = p * p * (3 - 2 * p);
+        const jolt = Math.sin(p * Math.PI);
+        r.body.position.y = 1.02 + (1.32 - 1.02) * e;
+        r.torso.rotation.x = -0.08 * (1 - e) - 0.44 * jolt;
+        r.head.rotation.x = -0.45 * (1 - e);
+        r.leftLeg.rotation.x = -0.75 * (1 - e);
+        r.rightLeg.rotation.x = 0.85 * (1 - e);
+        rShX = -0.50 + (-0.32 - -0.50) * e;
+        rShZ = -1.05 + (-0.22 - -1.05) * e;
+        lShX = -0.60 + (-0.25 - -0.60) * e;
+        lShZ = 1.10 + (0.25 - 1.10) * e;
+      }
+    } else if (this.state === 'ATTACK') {
+      const t = this.attackTimer;
+      if (t < 0.58) {
+        // Clear, readable high-right windup!
+        const p = t / 0.58;
+        const e = p * (2 - p);
+        const tX = -0.12 * e;
+        r.torso.rotation.y = -0.82 * e;
+        r.torso.rotation.x = tX;
+        rShX = -0.32 + (-1.92 - -0.32) * e;
+        rShY = -0.45 * e;
+        rShZ = -0.22 + (-0.45 - -0.22) * e;
+        const targetSwX = -(tX + rShX) - 0.28;
+        swX = 0.45 + (targetSwX - 0.45) * e;
+        swZ = -0.35 * e;
+      } else if (t < 0.86) {
+        // Single simple High-Right -> Center Chest -> Low-Left Diagonal Cleave!
+        const p = Math.min(1, (t - 0.58) / 0.22);
+        const e = p * p * (3 - 2 * p);
+        const tX = -0.12 + 0.34 * e;
+        r.torso.rotation.y = -0.82 + 1.80 * e;
+        r.torso.rotation.x = tX;
+        rShX = -1.92 + 1.28 * e;
+        rShY = -0.45 + 1.12 * e;
+        rShZ = -0.45 + 0.84 * e;
+        swX = -(tX + rShX) + (-0.28 + 0.58 * e);
+        swZ = -0.35 + 0.82 * e;
+      } else {
+        // Smooth recovery back to ready combat stance
+        const p = Math.min(1, (t - 0.86) / 0.62);
+        const e = p * p * (3 - 2 * p);
+        r.torso.rotation.y = 0.98 * (1 - e);
+        r.torso.rotation.x = 0.22 * (1 - e);
+        rShX = -0.64 + (-0.32 - -0.64) * e;
+        rShY = 0.67 * (1 - e);
+        rShZ = 0.39 + (-0.22 - 0.39) * e;
+        swX = 0.72 + (0.45 - 0.72) * e;
+        swZ = 0.47 * (1 - e);
+      }
+    }
+
+    r.rightShoulder.rotation.set(rShX, rShY, rShZ);
+    r.swordPivot.rotation.set(swX, swY, swZ);
+    r.leftShoulder.rotation.set(lShX, 0, lShZ);
+  }
+}

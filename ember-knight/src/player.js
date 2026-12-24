@@ -1,0 +1,1416 @@
+import * as THREE from 'three';
+import { ARENA_RADIUS } from './arena.js';
+
+function lerpAngle(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+export class PlayerController {
+  constructor(rig, vfx, sound, trail) {
+    this.rig = rig;
+    this.vfx = vfx;
+    this.sound = sound;
+    this.trail = trail;
+
+    this.maxHp = 1000;
+    this.maxStamina = 100;
+    this.maxFlasks = 3;
+
+    // Single source of truth for Parry timing (animation, glow, and hitbox are 100% locked to these)
+    this.parryStartup = 0.08;
+    this.parryActiveEnd = 0.34;
+    this.parryDuration = 0.56;
+
+    this.reset();
+  }
+
+  reset() {
+    this.hp = this.maxHp;
+    this.stamina = this.maxStamina;
+    this.flasks = this.maxFlasks;
+    this.staminaRegenDelay = 0;
+    this.exhaustedTimer = 0;
+
+    this.state = 'IDLE'; // IDLE | ROLL | LIGHT | HEAVY | PARRY | HEAL | CRITICAL | HITSTUN | GUARD_BREAK | DEAD
+    this.stateTimer = 0;
+    this.stateDuration = 0;
+
+    this.comboStep = 0;
+    this.comboResetTimer = 0;
+    this.attackHasHit = false;
+    this.healApplied = false;
+
+    // Hold-to-charge Heavy Attack tracking
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    this.chargeFullTriggered = false;
+    this.minChargeTime = 0.22;
+    this.maxChargeTime = 0.78;
+
+    this.isBlocking = false;
+    this.isSprinting = false;
+    this.walkCycle = 0;
+
+    // Input buffer for authentic Souls-like responsiveness
+    this.bufferedAction = null;
+    this.bufferTimer = 0;
+
+    // Critical riposte tracking
+    this.critStage1Done = false;
+    this.critStage2Done = false;
+
+    // Physics / transform
+    this.pos = this.rig.root.position;
+    this.pos.set(0, 0, 8.5);
+    this.yaw = Math.PI; // facing -Z toward boss
+    this.rig.root.rotation.set(0, this.yaw, 0);
+    this.rollDir = new THREE.Vector3(0, 0, -1);
+    this.guardBreakDir = new THREE.Vector3(0, 0, 1);
+    this.throwDir = new THREE.Vector3(0, 0, 1);
+    this.throwStartY = 2.0;
+    this.throwReleased = false;
+    this.deathFallDone = false;
+    this.deadProne = false;
+
+    this.rig.body.position.set(0, 0.92, 0);
+    this.rig.body.rotation.set(0, 0, 0);
+    this.rig.torso.rotation.set(0, 0, 0);
+    this.rig.head.rotation.set(0, 0, 0);
+    this.rig.flaskMesh.visible = false;
+    this.rig.parryGlowMat.opacity = 0;
+    this.rig.chargeAuraMat.opacity = 0;
+    this.trail.clear();
+
+    // Continuous pose crossfade state for fluid transitions between hits & states
+    this.curPose = {
+      bodyY: 0.92,
+      torsoX: 0,
+      torsoY: 0,
+      rShX: -0.35,
+      rShY: 0,
+      rShZ: -0.18,
+      swX: 0.25,
+      swY: 0,
+      swZ: 0,
+      lShX: -0.38,
+      lShY: 0.15,
+      lShZ: 0.2,
+      shRotX: 0.25,
+      shRotY: 0.3,
+    };
+    this.blendFrom = { ...this.curPose };
+    this.blendTimer = 1;
+    this.blendDuration = 0.001;
+    this._animatePose(0);
+    this.rig.root.updateMatrixWorld(true);
+  }
+
+  _beginPoseBlend(duration = 0.14) {
+    this.blendFrom = { ...this.curPose };
+    this.blendTimer = 0;
+    this.blendDuration = Math.max(0.001, duration);
+  }
+
+  queueAction(action) {
+    if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') return;
+    this.bufferedAction = action;
+    this.bufferTimer = 0.24;
+  }
+
+  isInvulnerable() {
+    if (this.state === 'CRITICAL') return true;
+    if (this.state === 'ROLL') {
+      return this.stateTimer >= 0.02 && this.stateTimer <= 0.37;
+    }
+    return false;
+  }
+
+  isParryActive() {
+    return (
+      this.state === 'PARRY' &&
+      this.stateTimer >= this.parryStartup &&
+      this.stateTimer <= this.parryActiveEnd
+    );
+  }
+
+  canSpendStamina(cost) {
+    return this.stamina >= 4 && this.exhaustedTimer <= 0;
+  }
+
+  spendStamina(cost, delay = 0.72) {
+    this.stamina = Math.max(0, this.stamina - cost);
+    this.staminaRegenDelay = Math.max(this.staminaRegenDelay, delay);
+    if (this.stamina <= 0.01) {
+      this.exhaustedTimer = 1.0;
+      this.staminaRegenDelay = Math.max(this.staminaRegenDelay, 1.0);
+    }
+  }
+
+  canPerformCritical(boss) {
+    if (!boss || boss.state !== 'STAGGERED') return false;
+    const toPlayer = new THREE.Vector3().subVectors(this.pos, boss.pos);
+    toPlayer.y = 0;
+    const dist = toPlayer.length();
+    if (dist > 3.5) return false;
+
+    // Check player is roughly in front of boss
+    const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+    toPlayer.normalize();
+    return bossFwd.dot(toPlayer) > 0.15;
+  }
+
+  update(dt, input, cameraYaw, boss, callbacks) {
+    if (this.state === 'DEAD') {
+      this.stateTimer += dt;
+      this._animateDeath();
+      this.trail.update(this.rig.swordBase, this.rig.swordTip, false);
+      return;
+    }
+
+    if (this.bufferTimer > 0) {
+      this.bufferTimer -= dt;
+      if (this.bufferTimer <= 0) this.bufferedAction = null;
+    }
+    if (this.comboResetTimer > 0) {
+      this.comboResetTimer -= dt;
+      if (this.comboResetTimer <= 0) this.comboStep = 0;
+    }
+    if (this.exhaustedTimer > 0) {
+      this.exhaustedTimer = Math.max(0, this.exhaustedTimer - dt);
+    }
+
+    // Compute world movement vector from input & camera orientation
+    const moveVec = new THREE.Vector3();
+    const camFwd = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+    const camRight = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+    moveVec.addScaledVector(camFwd, input.moveY);
+    moveVec.addScaledVector(camRight, input.moveX);
+    const hasMove = moveVec.lengthSq() > 0.01;
+    if (hasMove) moveVec.normalize();
+
+    // Try executing buffered actions when allowed
+    const lightCancelRatio = this.comboStep === 3 ? 0.78 : 0.64;
+    const canCancelCombo =
+      (this.state === 'LIGHT' && this.stateTimer >= this.stateDuration * lightCancelRatio) ||
+      (this.state === 'HEAVY' && this.stateTimer >= this.stateDuration * 0.78) ||
+      (this.state === 'PARRY_SUCCESS' && this.stateTimer >= 0.18);
+
+    if (this.bufferedAction && (this.state === 'IDLE' || canCancelCombo)) {
+      const act = this.bufferedAction;
+      if (act === 'ROLL' && this.canSpendStamina(28)) {
+        this._startRoll(hasMove ? moveVec : null, boss);
+        this.bufferedAction = null;
+      } else if (act === 'PARRY' && this.canSpendStamina(18)) {
+        this._startParry(boss);
+        this.bufferedAction = null;
+      } else if (act === 'HEAL' && this.state === 'IDLE' && (this.flasks > 0 || callbacks.isTraining)) {
+        if (this.hp < this.maxHp || callbacks.isTraining) {
+          this._startHeal();
+        }
+        this.bufferedAction = null;
+      } else if (act === 'LIGHT') {
+        if ((this.state === 'IDLE' || this.state === 'PARRY_SUCCESS') && this.canPerformCritical(boss)) {
+          this._startCritical(boss, callbacks);
+          this.bufferedAction = null;
+        } else if (this.canSpendStamina(22)) {
+          this._startLightAttack(boss);
+          this.bufferedAction = null;
+        }
+      } else if (act === 'HEAVY' && this.canSpendStamina(38)) {
+        this._startHeavyCharge();
+        this.bufferedAction = null;
+      }
+    }
+
+    this.stateTimer += dt;
+    this.isBlocking = false;
+    this.isSprinting = false;
+    let emitTrail = false;
+
+    if (this.state === 'IDLE') {
+      this.isBlocking = Boolean(input.block) && this.exhaustedTimer <= 0;
+      const wantSprint = Boolean(input.sprint) && hasMove && !this.isBlocking && this.canSpendStamina(6);
+      this.isSprinting = wantSprint;
+
+      let speed = 5.4;
+      if (this.isBlocking) speed = 3.1;
+      else if (this.isSprinting) {
+        speed = 8.4;
+        this.spendStamina(28 * dt, 0.48);
+      }
+
+      if (hasMove) {
+        this.pos.addScaledVector(moveVec, speed * dt);
+        this.walkCycle += dt * (this.isSprinting ? 14 : this.isBlocking ? 7 : 10);
+      } else {
+        this.walkCycle = 0;
+      }
+
+      // Orientation: face Boss when locked on (unless sprinting freely), else face move dir
+      if (input.lockedOn && boss && !this.isSprinting) {
+        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 14));
+      } else if (hasMove) {
+        const targetYaw = Math.atan2(moveVec.x, moveVec.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 13));
+      }
+    } else if (this.state === 'ROLL') {
+      const t = this.stateTimer / this.stateDuration;
+      const speedCurve = t < 0.72 ? 10.6 * (1 - t * 0.35) : 3.2;
+      this.pos.addScaledVector(this.rollDir, speedCurve * dt);
+
+      // Subtle ghost trail during i-frames
+      if (this.isInvulnerable() && Math.random() < 0.45) {
+        const p = this.pos.clone();
+        p.y += 0.9;
+        this.vfx.spawnBurst(p, { count: 1, color: 0xaad4ff, speed: 1.0, life: 0.2, gravity: 0, size: 0.65, upBias: 0.2 });
+      }
+
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.14);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'LIGHT') {
+      const t = this.stateTimer / this.stateDuration;
+      // Weighty forward step during active slash
+      if (t > 0.20 && t < 0.56) {
+        const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        this.pos.addScaledVector(fwd, (this.comboStep === 3 ? 3.8 : 3.0) * dt);
+      }
+      // Track target during startup when locked on or within close melee range
+      if (t < 0.26 && boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.2)) {
+        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 10));
+      }
+
+      const activeStart = 0.28;
+      const activeEnd = this.comboStep === 3 ? 0.58 : 0.62;
+      const active = t >= activeStart && t <= activeEnd;
+      emitTrail = active;
+      if (active && !this.attackHasHit) {
+        const dmg = this.comboStep === 3 ? 115 : this.comboStep === 2 ? 88 : 80;
+        const poise = this.comboStep === 3 ? 25 : this.comboStep === 2 ? 19 : 17;
+        if (this._checkMeleeHit(boss, 3.05, 0.35, dmg, poise, false, callbacks)) {
+          this.attackHasHit = true;
+        }
+      }
+
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.18);
+        this.state = 'IDLE';
+        this.comboResetTimer = 0.72;
+      }
+    } else if (this.state === 'HEAVY_CHARGE') {
+      this.chargeTime += dt;
+      if (boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.4)) {
+        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 10));
+      }
+
+      this.chargeRatio = Math.max(0, Math.min(1, (this.chargeTime - this.minChargeTime) / (this.maxChargeTime - this.minChargeTime)));
+
+      // Rising golden charge sparkles while holding past tap threshold
+      if (this.chargeTime > this.minChargeTime && Math.random() < 0.35 + this.chargeRatio * 0.4) {
+        const tipPos = new THREE.Vector3();
+        this.rig.swordTip.getWorldPosition(tipPos);
+        this.vfx.spawnBurst(tipPos, {
+          count: 1,
+          color: this.chargeRatio > 0.75 ? 0xfff0a8 : 0xffbe42,
+          speed: 1.6,
+          life: 0.24,
+          gravity: -2.2,
+          size: 0.55 + this.chargeRatio * 0.4,
+          upBias: 1.0,
+        });
+      }
+
+      if (!this.chargeFullTriggered && this.chargeTime >= this.maxChargeTime) {
+        this.chargeFullTriggered = true;
+        this.sound.playChargeFull();
+        const tipPos = new THREE.Vector3();
+        this.rig.swordTip.getWorldPosition(tipPos);
+        this.vfx.spawnBurst(tipPos, { count: 18, color: 0xffe994, speed: 6.5, life: 0.35, gravity: 2, size: 0.95 });
+        this._releaseHeavyAttack();
+      } else if (this.chargeTime >= this.minChargeTime && !input.heavyHeld) {
+        this._releaseHeavyAttack();
+      }
+    } else if (this.state === 'HEAVY') {
+      const t = this.stateTimer / this.stateDuration;
+      const isCharged = this.chargeRatio >= 0.9;
+      if (t < 0.22 && boss && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.4)) {
+        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 11));
+      }
+      if (t >= 0.10 && t <= 0.42) {
+        const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        const lungeSpd = 6.2 + this.chargeRatio * 4.2;
+        this.pos.addScaledVector(fwd, lungeSpd * dt);
+      }
+      const active = t >= 0.14 && t <= 0.48;
+      emitTrail = active;
+      if (active && !this.attackHasHit) {
+        const dmg = Math.round(165 + this.chargeRatio * 150); // 165 (tap) -> 315 (full charge!)
+        const poise = Math.round(44 + this.chargeRatio * 51); // 44 (tap) -> 95 (full charge!)
+        const range = 3.45 + this.chargeRatio * 0.6;
+        if (this._checkMeleeHit(boss, range, 0.32, dmg, poise, true, callbacks, isCharged)) {
+          this.attackHasHit = true;
+          if (isCharged) {
+            this.vfx.spawnRing(boss.pos, { color: 0xffe07d, startScale: 0.4, endScale: 4.8, life: 0.42 });
+          }
+        }
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this.chargeRatio = 0;
+        this._beginPoseBlend(0.18);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'PARRY') {
+      if (boss && this.stateTimer < 0.14 && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.5)) {
+        const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 16));
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.14);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'PARRY_SUCCESS') {
+      // Heroic shield deflection follow-through; allow early movement cancel after 0.22s
+      if (hasMove && this.stateTimer >= 0.22) {
+        this._beginPoseBlend(0.14);
+        this.state = 'IDLE';
+      } else if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.14);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'HEAL') {
+      if (hasMove) {
+        this.pos.addScaledVector(moveVec, 2.0 * dt);
+        this.walkCycle += dt * 5;
+      }
+      if (!this.healApplied && this.stateTimer >= 0.52) {
+        this.healApplied = true;
+        if (!callbacks.isTraining) {
+          this.flasks = Math.max(0, this.flasks - 1);
+        }
+        this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.56));
+        this.sound.playHeal();
+        const p = this.pos.clone();
+        p.y += 1.0;
+        this.vfx.spawnBurst(p, { count: 20, color: 0xffc84a, speed: 4.5, life: 0.65, gravity: -3.5, size: 1.0, upBias: 3.2 });
+        this.vfx.spawnRing(this.pos, { color: 0xffcf56, startScale: 0.4, endScale: 2.8, life: 0.48 });
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this.rig.flaskMesh.visible = false;
+        this._beginPoseBlend(0.14);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'CRITICAL') {
+      emitTrail = (this.stateTimer >= 0.22 && this.stateTimer <= 0.44) || (this.stateTimer >= 0.92 && this.stateTimer <= 1.24);
+      if (!this.critStage1Done && this.stateTimer >= 0.34) {
+        this.critStage1Done = true;
+        this.sound.playCriticalThrust();
+        const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.48, 0));
+        this.vfx.spawnBurst(hitPos, { count: 28, color: 0xffd266, speed: 9.0, life: 0.48, size: 1.15 });
+        this.vfx.spawnBurst(hitPos, { count: 14, color: 0xff4b22, speed: 7.5, life: 0.42, size: 0.95 });
+        callbacks.onCriticalStage1(160);
+      }
+      if (!this.critStage2Done && this.stateTimer >= 1.04) {
+        this.critStage2Done = true;
+        this.sound.playCriticalFinish();
+        const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.52, 0));
+        this.vfx.spawnBurst(hitPos, { count: 48, color: 0xffe488, speed: 12.5, life: 0.72, size: 1.35 });
+        this.vfx.spawnBurst(hitPos, { count: 26, color: 0xff5a22, speed: 10.0, life: 0.58, size: 1.15 });
+        this.vfx.spawnRing(boss.pos, { color: 0xffd566, startScale: 0.6, endScale: 6.8, life: 0.52 });
+        callbacks.onCriticalStage2(340);
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.18);
+        this.state = 'IDLE';
+        callbacks.onCriticalEnd();
+      }
+    } else if (this.state === 'HITSTUN') {
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.12);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'GUARD_BREAK') {
+      // Stumble backward during the initial shield blow-open impact
+      if (this.stateTimer < 0.28) {
+        const push = 4.2 * (1 - this.stateTimer / 0.28);
+        this.pos.addScaledVector(this.guardBreakDir, push * dt);
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.16);
+        this.state = 'IDLE';
+      }
+    } else if (this.state === 'GRABBED') {
+      // Locked in Ashval's gauntlet (0->1.54s), then HURLED in a ballistic arc across the arena (1.54->2.04s),
+      // crashing & skidding along the flagstones (2.04->2.55s)!
+      if (boss && this.stateTimer < 1.54) {
+        boss.rig.root.updateMatrixWorld(true);
+        const handPos = new THREE.Vector3();
+        boss.rig.grabAnchor.getWorldPosition(handPos);
+        this.pos.set(handPos.x, Math.max(0, handPos.y - 1.05), handPos.z);
+        this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+      } else if (this.stateTimer < 2.04) {
+        if (!this.throwReleased && boss) {
+          this.throwReleased = true;
+          this.throwStartY = Math.max(1.2, this.pos.y);
+          this.throwDir.set(Math.sin(boss.yaw), 0, Math.cos(boss.yaw)).normalize();
+        }
+        const f = Math.min(1, (this.stateTimer - 1.54) / 0.50);
+        // Weighty forward hurl (~8.8m flight!) with parabolic apex arc
+        this.pos.addScaledVector(this.throwDir, 17.5 * dt);
+        this.pos.y = this.throwStartY * (1 - f * f) + Math.sin(f * Math.PI) * 1.25;
+        if (Math.random() < 0.65) {
+          const p = this.pos.clone();
+          p.y += 0.8;
+          this.vfx.spawnBurst(p, { count: 1, color: 0xff6b38, speed: 2.0, life: 0.28, gravity: 3, size: 0.75, upBias: 0.4 });
+        }
+      } else {
+        // Crash landing & skidding slide across stone floor!
+        this.pos.y = 0;
+        if (this.stateTimer < 2.28) {
+          const skid = 1 - (this.stateTimer - 2.04) / 0.24;
+          this.pos.addScaledVector(this.throwDir, 6.8 * skid * dt);
+          if (Math.random() < 0.5) {
+            this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.15, 0)), {
+              count: 1,
+              color: 0xc9b99b,
+              speed: 3.0,
+              life: 0.25,
+              gravity: 8,
+              size: 0.65,
+              upBias: 1.4,
+            });
+          }
+        }
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this.pos.y = 0;
+        this._beginPoseBlend(0.18);
+        this.state = 'IDLE';
+      }
+    }
+
+    // Stamina Regeneration (Balanced Souls pacing: drop shield to recover faster)
+    if (this.staminaRegenDelay > 0) {
+      this.staminaRegenDelay -= dt;
+    } else if (this.state === 'IDLE' || this.state === 'HEAL') {
+      const rate = this.isBlocking ? 7.5 : 29;
+      this.stamina = Math.min(this.maxStamina, this.stamina + rate * dt);
+    }
+
+    // Defensive ground lock whenever not actively hoisted/hurled in a Boss Grab
+    if (this.state !== 'GRABBED' && this.pos.y !== 0) {
+      this.pos.y = 0;
+    }
+
+    // Soft collision separation with Boss + Arena Radius clamp
+    if (boss && this.state !== 'CRITICAL' && this.state !== 'GRABBED' && boss.state !== 'DEAD') {
+      const sep = new THREE.Vector3().subVectors(this.pos, boss.pos);
+      sep.y = 0;
+      const d = sep.length();
+      const minSep = 1.48;
+      if (d > 0.001 && d < minSep) {
+        sep.normalize();
+        this.pos.addScaledVector(sep, (minSep - d) * 0.7);
+      }
+    }
+    const rLen = Math.hypot(this.pos.x, this.pos.z);
+    if (rLen > ARENA_RADIUS - 0.8) {
+      const scale = (ARENA_RADIUS - 0.8) / rLen;
+      this.pos.x *= scale;
+      this.pos.z *= scale;
+    }
+
+    this.rig.root.rotation.y = this.yaw;
+    this._animatePose(dt);
+    this.trail.update(this.rig.swordBase, this.rig.swordTip, emitTrail);
+  }
+
+  _startRoll(moveVec, boss) {
+    this.spendStamina(28);
+    this.state = 'ROLL';
+    this.stateTimer = 0;
+    this.stateDuration = 0.54;
+    this.comboStep = 0;
+    this.rig.flaskMesh.visible = false;
+
+    if (moveVec) {
+      this.rollDir.copy(moveVec);
+    } else {
+      // Roll forward in facing direction if no directional input
+      this.rollDir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    }
+    this.yaw = Math.atan2(this.rollDir.x, this.rollDir.z);
+    this.sound.playRoll();
+  }
+
+  _startLightAttack(boss) {
+    this.spendStamina(22);
+    const chainedFromCombo = this.state === 'LIGHT';
+    this.comboStep = (this.comboStep % 3) + 1;
+    this._beginPoseBlend(chainedFromCombo ? 0.13 : 0.12);
+    this.state = 'LIGHT';
+    this.stateTimer = 0;
+    // Deliberate, weighty medieval longsword cadence
+    this.stateDuration = this.comboStep === 3 ? 0.78 : this.comboStep === 2 ? 0.62 : 0.64;
+    this.attackHasHit = false;
+    this.rig.flaskMesh.visible = false;
+    this.trail.setColor(0xdbe9ff, 0.42);
+    this.sound.playSwing(this.comboStep === 3);
+  }
+
+  _startHeavyCharge() {
+    this.spendStamina(14, 0.72);
+    this._beginPoseBlend(0.14);
+    this.comboStep = 0;
+    this.state = 'HEAVY_CHARGE';
+    this.stateTimer = 0;
+    this.stateDuration = this.maxChargeTime;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    this.chargeFullTriggered = false;
+    this.rig.flaskMesh.visible = false;
+    this.sound.playChargeStart();
+  }
+
+  _releaseHeavyAttack() {
+    const extraStamina = Math.round(24 + this.chargeRatio * 10); // total 38 (tap) -> 48 (full charge)
+    this.spendStamina(extraStamina, 0.78);
+    const isCharged = this.chargeRatio >= 0.9;
+    this._beginPoseBlend(0.06);
+    this.state = 'HEAVY';
+    this.stateTimer = 0;
+    this.stateDuration = isCharged ? 0.78 : 0.68;
+    this.attackHasHit = false;
+    this.trail.setColor(isCharged ? 0xffe888 : 0xffd278, isCharged ? 0.78 : 0.56);
+    this.sound.playSwing(true, isCharged);
+  }
+
+  _startParry(boss) {
+    this.spendStamina(18);
+    this._beginPoseBlend(0.06);
+    this.state = 'PARRY';
+    this.stateTimer = 0;
+    this.stateDuration = this.parryDuration;
+    this.comboStep = 0;
+    this.rig.flaskMesh.visible = false;
+    this.sound.playParryAttempt();
+  }
+
+  _startHeal() {
+    this._beginPoseBlend(0.14);
+    this.state = 'HEAL';
+    this.stateTimer = 0;
+    this.stateDuration = 0.96;
+    this.healApplied = false;
+    this.rig.flaskMesh.visible = true;
+  }
+
+  _startCritical(boss, callbacks) {
+    this.state = 'CRITICAL';
+    this.stateTimer = 0;
+    this.stateDuration = 1.55;
+    this.critStage1Done = false;
+    this.critStage2Done = false;
+    this.rig.flaskMesh.visible = false;
+    this.trail.setColor(0xffe07d, 0.72);
+
+    // Position player cleanly in front of the kneeling boss for chest-height impale
+    const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+    this.pos.copy(boss.pos).addScaledVector(bossFwd, 2.22);
+    this.pos.y = 0;
+    this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+
+    callbacks.onCriticalStart();
+  }
+
+  _checkMeleeHit(boss, range, minDot, damage, poiseDamage, isHeavy, callbacks, isCharged = false) {
+    if (!boss || boss.state === 'DEAD') return false;
+    if (Math.abs(boss.pos.y - this.pos.y) > 1.8) return false;
+    const toBoss = new THREE.Vector3().subVectors(boss.pos, this.pos);
+    toBoss.y = 0;
+    const dist = toBoss.length();
+    if (dist > range) return false;
+
+    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    toBoss.normalize();
+    if (fwd.dot(toBoss) < minDot) return false;
+
+    const hitPos = boss.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
+    this.vfx.spawnBurst(hitPos, {
+      count: isCharged ? 32 : isHeavy ? 18 : 11,
+      color: isCharged ? 0xffe985 : isHeavy ? 0xffcb5c : 0xffe4b8,
+      speed: isCharged ? 10.5 : isHeavy ? 7.5 : 5.5,
+      life: isCharged ? 0.52 : 0.34,
+      size: isCharged ? 1.3 : isHeavy ? 1.05 : 0.85,
+    });
+    this.sound.playHit(isHeavy || isCharged);
+    callbacks.onHitBoss(damage, poiseDamage, isHeavy, isCharged);
+    return true;
+  }
+
+  receiveBossGrab(boss, callbacks) {
+    if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') {
+      return false;
+    }
+    if (this.isInvulnerable()) {
+      if (this.state === 'ROLL' && callbacks.onPerfectDodge) {
+        const p = this.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+        this.vfx.spawnBurst(p, { count: 14, color: 0xbde4ff, speed: 4.8, life: 0.32, gravity: 2, size: 0.85, upBias: 1.4 });
+        callbacks.onPerfectDodge();
+      }
+      return false;
+    }
+
+    // Grab pierces BOTH Block and Parry!
+    this.state = 'GRABBED';
+    this.stateTimer = 0;
+    this.stateDuration = 2.55;
+    this.throwReleased = false;
+    this.bufferedAction = null;
+    this.comboStep = 0;
+    this.isBlocking = false;
+    this.rig.flaskMesh.visible = false;
+    return true;
+  }
+
+  applyGrabDamage(amount, preventLethal, callbacks) {
+    if (this.state === 'DEAD') return;
+    const minHp = preventLethal ? 1 : 0;
+    this.hp = Math.max(minHp, this.hp - amount);
+    if (this.hp <= 0) {
+      const fromProne = this.state === 'GRABBED' && this.stateTimer >= 2.00;
+      this.pos.y = 0;
+      this._die(callbacks, { fromProne });
+      return;
+    }
+    callbacks.onPlayerDamaged(amount);
+  }
+
+  receiveBossAttack({ damage, staminaDrain, parryable, fire = false, knockback = 2.0 }, boss, callbacks) {
+    if (this.state === 'DEAD' || this.state === 'GRABBED') {
+      return this.state;
+    }
+    if (this.isInvulnerable()) {
+      if (this.state === 'ROLL' && callbacks.onPerfectDodge) {
+        const p = this.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+        this.vfx.spawnBurst(p, { count: 10, color: 0xbde4ff, speed: 4.2, life: 0.28, gravity: 2, size: 0.75, upBias: 1.2 });
+        callbacks.onPerfectDodge();
+      }
+      return 'EVADED';
+    }
+
+    // 1. Check Perfect Parry!
+    if (parryable && this.isParryActive()) {
+      this.sound.playParrySuccess();
+      const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.85, 1.38, Math.cos(this.yaw) * 0.85));
+      this.vfx.spawnBurst(sparkPos, { count: 42, color: 0xffe27a, speed: 12, life: 0.62, size: 1.25 });
+      this.vfx.spawnRing(this.pos, { color: 0xffe07d, startScale: 0.4, endScale: 5.8, life: 0.44, y: 1.15 });
+      // Enter crisp deflection follow-through pose (cancellable into Riposte/move quickly)
+      this.state = 'PARRY_SUCCESS';
+      this.stateTimer = 0;
+      this.stateDuration = 0.34;
+      this.stamina = Math.min(this.maxStamina, this.stamina + 20); // Adrenaline stamina refund on perfect parry
+      callbacks.onParrySuccess();
+      return 'PARRIED';
+    }
+
+    const toBoss = new THREE.Vector3().subVectors(boss.pos, this.pos);
+    toBoss.y = 0;
+    toBoss.normalize();
+    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const facingThreat = fwd.dot(toBoss) > -0.15;
+
+    // 1b. Check Partial Parry! (Souls-style: hitting an unparryable attack during active parry frames,
+    // or grazing the late edge of a parryable attack -> partial damage reduction, heavier stamina drain than Block!)
+    const isUnparryableActiveHit = !parryable && this.isParryActive();
+    const isLateParryGraze =
+      parryable &&
+      this.state === 'PARRY' &&
+      this.stateTimer > this.parryActiveEnd &&
+      this.stateTimer <= this.parryActiveEnd + 0.09;
+
+    if (facingThreat && (isUnparryableActiveHit || isLateParryGraze)) {
+      const partialDmgRatio = fire ? 0.5 : 0.45;
+      const partialDamage = Math.round(damage * partialDmgRatio);
+      const heavyStaminaDrain = Math.round(staminaDrain * 1.55);
+
+      this.hp = Math.max(0, this.hp - partialDamage);
+      this.stamina = Math.max(0, this.stamina - heavyStaminaDrain);
+      this.staminaRegenDelay = 0.95;
+      this.pos.addScaledVector(toBoss, -knockback * 0.62);
+
+      const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.72, 1.25, Math.cos(this.yaw) * 0.72));
+      this.vfx.spawnBurst(sparkPos, { count: 22, color: 0xff9e44, speed: 8.5, life: 0.38, size: 1.0 });
+
+      if (this.hp <= 0) {
+        this._die(callbacks);
+        return 'KILLED';
+      }
+
+      if (this.stamina <= 0.01) {
+        this._triggerGuardBreak(toBoss, callbacks);
+        return 'GUARD_BREAK';
+      }
+
+      this._beginPoseBlend(0.06);
+      this.state = 'HITSTUN';
+      this.stateTimer = 0;
+      this.stateDuration = 0.32;
+      this.sound.playBlock();
+      this.sound.playPlayerHurt();
+      if (callbacks.onPartialParry) {
+        callbacks.onPartialParry(partialDamage);
+      } else {
+        callbacks.onPlayerDamaged(partialDamage);
+      }
+      return 'PARTIAL_PARRY';
+    }
+
+    // 2. Check Block!
+    if (this.isBlocking && facingThreat) {
+      const chipRatio = fire ? 0.25 : 0.08;
+      const chipDamage = Math.round(damage * chipRatio);
+      this.hp = Math.max(0, this.hp - chipDamage);
+      this.stamina = Math.max(0, this.stamina - staminaDrain);
+      this.staminaRegenDelay = 0.82;
+
+      // Pushback from block
+      this.pos.addScaledVector(toBoss, -knockback * 0.42);
+      const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.65, 1.25, Math.cos(this.yaw) * 0.65));
+      this.vfx.spawnBurst(sparkPos, { count: 16, color: 0xffd278, speed: 7, life: 0.3, size: 0.85 });
+
+      if (this.hp <= 0) {
+        this._die(callbacks);
+        return 'KILLED';
+      }
+
+      if (this.stamina <= 0.01) {
+        this._triggerGuardBreak(toBoss, callbacks);
+        return 'GUARD_BREAK';
+      }
+
+      this.sound.playBlock();
+      callbacks.onBlock(chipDamage);
+      return 'BLOCKED';
+    }
+
+    // 3. Direct Hit
+    this.hp = Math.max(0, this.hp - damage);
+    this.rig.flaskMesh.visible = false;
+    this.pos.addScaledVector(toBoss, -knockback * 0.65);
+
+    const hitPos = this.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+    const hitColor = fire ? 0xff6222 : damage === 0 ? 0xffcf78 : 0xd9262c;
+    this.vfx.spawnBurst(hitPos, { count: damage === 0 ? 14 : 20, color: hitColor, speed: 6.5, life: 0.4, size: 1.0 });
+    this.sound.playPlayerHurt();
+
+    if (this.hp <= 0) {
+      this._die(callbacks);
+      return 'KILLED';
+    }
+
+    this._beginPoseBlend(0.06);
+    this.state = 'HITSTUN';
+    this.stateTimer = 0;
+    this.stateDuration = 0.42;
+    this.comboStep = 0;
+    callbacks.onPlayerDamaged(damage);
+    return 'HIT';
+  }
+
+  _triggerGuardBreak(toBoss, callbacks) {
+    this._beginPoseBlend(0.05);
+    this.state = 'GUARD_BREAK';
+    this.stateTimer = 0;
+    this.stateDuration = 0.96;
+    this.exhaustedTimer = 1.0;
+    this.staminaRegenDelay = 1.0;
+    this.comboStep = 0;
+    this.guardBreakDir.copy(toBoss).multiplyScalar(-1);
+    this.sound.playGuardBreak();
+
+    // Shatter sparks & shock ring bursting directly off the blown-open kite shield!
+    const shieldPos = new THREE.Vector3();
+    this.rig.shieldPivot.getWorldPosition(shieldPos);
+    this.vfx.spawnBurst(shieldPos, { count: 28, color: 0xffb85c, speed: 10, life: 0.48, size: 1.05, upBias: 3.5 });
+    this.vfx.spawnBurst(shieldPos, { count: 16, color: 0x9fd8ff, speed: 8.5, life: 0.42, size: 0.9, upBias: 2.8 });
+    this.vfx.spawnRing(this.pos, { color: 0xff6b52, startScale: 0.35, endScale: 3.4, life: 0.38, y: 1.1 });
+
+    callbacks.onGuardBreak();
+  }
+
+  _die(callbacks, { fromProne = false } = {}) {
+    this.state = 'DEAD';
+    this.stateTimer = 0;
+    this.deathFallDone = false;
+    this.deadProne = Boolean(fromProne);
+    this.hp = 0;
+    this.rig.flaskMesh.visible = false;
+    this.sound.playDeath();
+    callbacks.onPlayerDeath();
+  }
+
+  _animateDeath() {
+    // 2-Stage Dark Souls Ashen Knight Collapse (or prone settle if killed by Grab crash!)
+    const r = this.rig;
+    const t = this.stateTimer;
+    r.parryGlowMat.opacity = 0;
+    r.chargeAuraMat.opacity = 0;
+
+    if (this.deadProne) {
+      // Already slammed flat on the flagstones by Grab hurl -> stay prone and settle limp!
+      const p = Math.min(1, t / 0.45);
+      const e = p * p * (3 - 2 * p);
+      r.body.position.y = 0.34 + (0.24 - 0.34) * e;
+      r.body.rotation.set(-Math.PI / 2 + 0.16, 0, -0.18 * e);
+      r.torso.rotation.set(0.08 * e, 0, -0.10 * e);
+      r.head.rotation.set(0.18 * e, 0, -0.14 * e);
+      r.leftLeg.rotation.x = 0.25 * e;
+      r.rightLeg.rotation.x = -0.15 * e;
+      r.rightShoulder.rotation.set(-0.25, 0, -0.95 - 0.25 * e);
+      r.swordPivot.rotation.set(0.45, 0, -0.25 * e);
+      r.leftShoulder.rotation.set(-0.25, 0.15, 0.95 + 0.25 * e);
+      return;
+    }
+
+    if (t < 0.48) {
+      const p = t / 0.48;
+      const e = p * p * (3 - 2 * p);
+      r.body.position.y = 0.92 + (0.56 - 0.92) * e;
+      r.body.rotation.set(0.12 * e, 0, -0.08 * e);
+      r.torso.rotation.set(0.32 * e, 0.14 * e, 0);
+      r.head.rotation.set(0.42 * e, 0, 0);
+      r.leftLeg.rotation.x = -0.82 * e;
+      r.rightLeg.rotation.x = 0.88 * e;
+      r.rightShoulder.rotation.set(-0.35 + 0.15 * e, 0, -0.18 - 0.35 * e);
+      r.swordPivot.rotation.set(0.25 + 0.72 * e, 0, 0);
+      r.leftShoulder.rotation.set(-0.38 - 0.22 * e, 0.15, 0.2 + 0.32 * e);
+    } else {
+      const p = Math.min(1, (t - 0.48) / 0.57);
+      const e = p * p * (3 - 2 * p);
+      r.body.position.y = 0.56 + (0.28 - 0.56) * e;
+      r.body.rotation.set(0.12 + 0.22 * e, 0, -0.08 - 0.56 * e);
+      r.torso.rotation.set(0.32 + 0.65 * e, 0.14 * (1 - e), -0.35 * e);
+      r.head.rotation.set(0.42 + 0.32 * e, 0, -0.20 * e);
+      r.leftLeg.rotation.x = -0.82 + 0.45 * e;
+      r.rightLeg.rotation.x = 0.88 - 0.45 * e;
+      r.rightShoulder.rotation.set(-0.20 + 0.35 * e, 0, -0.53 - 0.55 * e);
+      r.swordPivot.rotation.set(0.97 - 0.45 * e, 0, -0.35 * e);
+      r.leftShoulder.rotation.set(-0.60 + 0.70 * e, 0.15, 0.52 + 0.62 * e);
+
+      if (!this.deathFallDone && t >= 0.92) {
+        this.deathFallDone = true;
+        this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.12, 0)), {
+          count: 12,
+          color: 0xc2b59c,
+          speed: 3.4,
+          life: 0.4,
+          gravity: 9,
+          size: 0.75,
+          upBias: 1.2,
+        });
+      }
+    }
+  }
+
+  _animatePose(dt) {
+    const r = this.rig;
+    // Reset non-blended overrides
+    r.body.rotation.set(0, 0, 0);
+    r.parryGlowMat.opacity = 0;
+    r.chargeAuraMat.opacity = 0;
+
+    // Target pose (blended smoothly with curPose for continuous transitions!)
+    let bodyY = 0.92;
+    let torsoX = 0;
+    let torsoY = 0;
+    let rShX = -0.35;
+    let rShY = 0;
+    let rShZ = -0.18;
+    let swX = 0.25;
+    let swY = 0;
+    let swZ = 0;
+    let lShX = -0.38;
+    let lShY = 0.15;
+    let lShZ = 0.2;
+    let shRotX = 0.25;
+    let shRotY = 0.3;
+
+    // Leg walk cycle
+    const legSwing = Math.sin(this.walkCycle) * 0.58;
+    r.leftLeg.rotation.x = legSwing;
+    r.rightLeg.rotation.x = -legSwing;
+    r.capePivot.rotation.x = 0.12 + Math.abs(legSwing) * 0.4 + (this.isSprinting ? 0.35 : 0);
+
+    if (this.state === 'IDLE') {
+      if (this.isBlocking) {
+        // Shield raised upright squarely across the knight's chest
+        lShX = -1.18;
+        lShY = -0.62;
+        lShZ = -0.15;
+        shRotX = 1.12;
+        shRotY = -0.28;
+        rShX = -0.52;
+        torsoY = 0.2;
+      } else if (this.isSprinting) {
+        torsoX = 0.25;
+        rShX = 0.45;
+      }
+    } else if (this.state === 'ROLL') {
+      const t = this.stateTimer / this.stateDuration;
+      r.body.rotation.x = t * Math.PI * 2;
+      bodyY = 0.92 - Math.sin(t * Math.PI) * 0.34;
+      r.leftLeg.rotation.x = 0.9;
+      r.rightLeg.rotation.x = 0.9;
+      rShX = -1.1;
+      lShX = -1.1;
+    } else if (this.state === 'LIGHT') {
+      const t = this.stateTimer / this.stateDuration;
+      if (this.comboStep === 1) {
+        // Hit 1: High-Right -> Low-Left Weighty Diagonal Cleave (右上往左下斜劈)
+        if (t < 0.28) {
+          const w = t / 0.28;
+          const e = w * w * (3 - 2 * w);
+          torsoY = -0.56 * e;
+          torsoX = -0.09 * e;
+          rShX = -2.28;
+          rShY = -0.66;
+          rShZ = -0.58;
+          swX = 0.12;
+          swZ = -0.45;
+        } else if (t < 0.62) {
+          const s = (t - 0.28) / 0.34;
+          const e = 1 - Math.pow(1 - s, 2.2);
+          torsoY = -0.56 + 1.16 * e;
+          torsoX = -0.09 + 0.29 * e;
+          rShX = -2.28 + 1.92 * e;
+          rShY = -0.66 + 1.58 * e;
+          rShZ = -0.58 + 1.04 * e;
+          swX = 0.12 + 0.22 * e;
+          swZ = -0.45 + 0.96 * e;
+        } else {
+          // Settled low-left follow-through — feeds directly into Hit 2!
+          const rec = (t - 0.62) / 0.38;
+          const settle = rec * (2 - rec);
+          torsoY = 0.60 - 0.08 * settle;
+          torsoX = 0.20 - 0.04 * settle;
+          rShX = -0.36;
+          rShY = 0.92 - 0.08 * settle;
+          rShZ = 0.46;
+          swX = 0.34;
+          swZ = 0.51;
+        }
+      } else if (this.comboStep === 2) {
+        // Hit 2: High-Left -> Low-Right Diagonal Cleave (承接第 1 擊左側順勢舉高，由左上往右下斜劈！)
+        if (t < 0.28) {
+          const w = t / 0.28;
+          const e = w * w * (3 - 2 * w);
+          torsoY = 0.54 + 0.06 * e;
+          torsoX = 0.14 + (-0.09 - 0.14) * e;
+          rShX = -0.36 + (-2.22 - -0.36) * e;
+          rShY = 0.86 + (0.74 - 0.86) * e;
+          rShZ = 0.46 + (0.58 - 0.46) * e;
+          swX = 0.34 + (0.14 - 0.34) * e;
+          swZ = 0.50;
+        } else if (t < 0.62) {
+          const s = (t - 0.28) / 0.34;
+          const e = 1 - Math.pow(1 - s, 2.2);
+          torsoY = 0.60 - 1.18 * e;
+          torsoX = -0.09 + 0.30 * e;
+          rShX = -2.22 + 1.88 * e;
+          rShY = 0.74 - 1.60 * e;
+          rShZ = 0.58 - 1.06 * e;
+          swX = 0.14 + 0.20 * e;
+          swZ = 0.50 - 1.00 * e;
+        } else {
+          // Settled low-right follow-through — lifts smoothly up right side into Hit 3!
+          const rec = (t - 0.62) / 0.38;
+          const settle = rec * (2 - rec);
+          torsoY = -0.58 + 0.06 * settle;
+          torsoX = 0.21 - 0.05 * settle;
+          rShX = -0.34;
+          rShY = -0.86 + 0.08 * settle;
+          rShZ = -0.48;
+          swX = 0.34;
+          swZ = -0.50;
+        }
+      } else {
+        // Hit 3: Lift smoothly up right side -> Steep Overhead Diagonal Cleave -> Sweep Back to Right Shoulder!
+        if (t < 0.28) {
+          const w = t / 0.28;
+          const e = w * w * (3 - 2 * w);
+          torsoY = -0.52 + 0.12 * e;
+          torsoX = 0.14 + (-0.20 - 0.14) * e;
+          rShX = -0.38 + (-2.70 - -0.38) * e;
+          rShY = -0.78 + 0.44 * e;
+          rShZ = -0.48 + 0.18 * e;
+          swX = 0.32 + (0.10 - 0.32) * e;
+          swZ = -0.48 + 0.18 * e;
+        } else if (t < 0.56) {
+          const s = (t - 0.28) / 0.28;
+          const e = 1 - Math.pow(1 - s, 2.4);
+          torsoY = -0.40 + 0.90 * e;
+          torsoX = -0.20 + 0.52 * e;
+          rShX = -2.70 + 2.48 * e;
+          rShY = -0.34 + 1.02 * e;
+          rShZ = -0.30 + 0.72 * e;
+          swX = 0.10 + 0.32 * e;
+          swZ = -0.30 + 0.76 * e;
+        } else {
+          // Smooth martial recovery arc: draws sword back up across body toward Right Shoulder
+          // so chaining Hit 3 -> Hit 1 feels completely continuous!
+          const rec = (t - 0.56) / 0.44;
+          const e = rec * rec * (3 - 2 * rec);
+          torsoY = 0.50 + (-0.42 - 0.50) * e;
+          torsoX = 0.32 + (-0.05 - 0.32) * e;
+          rShX = -0.22 + (-1.65 - -0.22) * e;
+          rShY = 0.68 + (-0.54 - 0.68) * e;
+          rShZ = 0.42 + (-0.42 - 0.42) * e;
+          swX = 0.42 + (0.16 - 0.42) * e;
+          swZ = 0.46 + (-0.34 - 0.46) * e;
+        }
+      }
+    } else if (this.state === 'HEAVY_CHARGE') {
+      const pull = Math.min(1, this.chargeTime / this.minChargeTime);
+      const extra = this.chargeRatio;
+      bodyY = 0.92 - 0.08 * pull - 0.06 * extra;
+      torsoY = -0.75 * pull - 0.35 * extra;
+      torsoX = -0.1 * extra;
+      rShX = -2.15 * pull - 0.45 * extra + (extra > 0.2 ? Math.sin(this.chargeTime * 48) * 0.03 * extra : 0);
+      rShZ = -0.35 * pull - 0.25 * extra;
+      swX = 0.25 - 0.35 * extra;
+      lShX = -0.65 * pull;
+
+      if (this.chargeTime > 0.14) {
+        r.chargeAuraMat.opacity = Math.min(0.92, 0.18 + extra * 0.74);
+        r.chargeAuraMat.color.setHex(extra > 0.8 ? 0xfff0a0 : 0xffbe42);
+        const s = 0.85 + extra * 0.65 + Math.sin(this.chargeTime * 30) * 0.08;
+        r.chargeAura.scale.set(s, s, 1 + extra * 0.15);
+      }
+    } else if (this.state === 'HEAVY') {
+      const t = this.stateTimer / this.stateDuration;
+      const s = Math.min(1, t / 0.30);
+      const e = 1 - Math.pow(1 - s, 2.3);
+      const rawRec = t > 0.54 ? (t - 0.54) / 0.46 : 0;
+      const re = rawRec * rawRec * (3 - 2 * rawRec);
+      const power = 1 + this.chargeRatio * 0.28;
+      const swingTorsoY = -1.05 + e * 1.85;
+      const swingTorsoX = 0.36 * power * e;
+      const swingRShX = -2.55 + e * 2.95;
+      const swingRShY = -0.40 + e * 1.10;
+      const swingRShZ = -0.55 + e * 0.95;
+      const swingSwZ = -0.40 + e * 0.85;
+      torsoY = swingTorsoY * (1 - re);
+      torsoX = swingTorsoX * (1 - re);
+      rShX = swingRShX + (-0.35 - swingRShX) * re;
+      rShY = swingRShY * (1 - re);
+      rShZ = swingRShZ + (-0.18 - swingRShZ) * re;
+      swZ = swingSwZ * (1 - re);
+      if (this.chargeRatio > 0.2 && t < 0.52) {
+        r.chargeAuraMat.opacity = (1 - t / 0.52) * (0.35 + this.chargeRatio * 0.55);
+      }
+    } else if (this.state === 'PARRY') {
+      const st = this.stateTimer;
+      const start = this.parryStartup;
+      const activeEnd = this.parryActiveEnd;
+      const dur = this.parryDuration;
+
+      if (st < start) {
+        const p = st / start;
+        const ease = p * p;
+        torsoY = -0.34 * ease;
+        lShX = -0.38 + (-1.18 - -0.38) * ease;
+        lShY = 0.15 + (-0.95 - 0.15) * ease;
+        lShZ = 0.2 + (-0.15 - 0.2) * ease;
+        shRotX = 0.25 + (1.12 - 0.25) * ease;
+        shRotY = 0.3 + (-0.55 - 0.3) * ease;
+        r.parryGlowMat.opacity = 0;
+      } else if (st <= activeEnd) {
+        const p = (st - start) / (activeEnd - start);
+        const sweepEase = 1 - Math.pow(1 - p, 2.2);
+        torsoY = -0.34 + sweepEase * 0.96;
+        lShX = -1.18;
+        lShY = -0.95 + sweepEase * 2.05;
+        lShZ = -0.15 + sweepEase * 0.55;
+        shRotX = 1.12;
+        shRotY = -0.55 + sweepEase * 1.15;
+
+        const glowEnvelope = Math.sin(p * Math.PI);
+        r.parryGlowMat.opacity = 0.25 + glowEnvelope * 0.7;
+        r.parryGlow.scale.setScalar(0.85 + glowEnvelope * 0.45);
+      } else {
+        const p = Math.min(1, (st - activeEnd) / (dur - activeEnd));
+        const ease = p * (2 - p);
+        torsoY = 0.62 * (1 - ease);
+        lShX = -1.18 + (-0.38 - -1.18) * ease;
+        lShY = 1.1 + (0.15 - 1.1) * ease;
+        lShZ = 0.4 + (0.2 - 0.4) * ease;
+        shRotX = 1.12 + (0.25 - 1.12) * ease;
+        shRotY = 0.6 + (0.3 - 0.6) * ease;
+        r.parryGlowMat.opacity = 0;
+      }
+    } else if (this.state === 'PARRY_SUCCESS') {
+      const p = Math.min(1, this.stateTimer / this.stateDuration);
+      const snap = 1 - Math.pow(1 - Math.min(1, p / 0.35), 2.5);
+      const easeOut = p > 0.55 ? (p - 0.55) / 0.45 : 0;
+      torsoY = (0.76 * snap) * (1 - easeOut * 0.5);
+      torsoX = -0.08 * snap * (1 - easeOut);
+      lShX = -1.24 * (1 - easeOut * 0.4) - 0.38 * easeOut * 0.4;
+      lShY = (1.35 * snap) * (1 - easeOut * 0.55);
+      lShZ = 0.55 * snap * (1 - easeOut * 0.5);
+      shRotX = 1.15 * (1 - easeOut * 0.45);
+      shRotY = 0.78 * snap * (1 - easeOut * 0.5);
+      rShX = -0.35 - 0.65 * snap * (1 - easeOut * 0.5);
+      rShY = -0.45 * snap * (1 - easeOut * 0.5);
+      r.parryGlowMat.opacity = (1 - p) * 0.9;
+      r.parryGlow.scale.setScalar(1.25 + p * 0.65);
+    } else if (this.state === 'HEAL') {
+      const t = this.stateTimer / this.stateDuration;
+      const lift = Math.sin(Math.min(1, t) * Math.PI);
+      lShX = -0.38 - 1.52 * lift;
+      lShY = 0.15 - 0.60 * lift;
+      shRotX = 0.25 - 0.55 * lift;
+      shRotY = 0.30 + 0.55 * lift;
+      r.head.rotation.x = -0.25 * lift;
+    } else if (this.state === 'CRITICAL') {
+      // 4-Stage Precision Chest Impale:
+      // Total blade pitch = torsoX + rShX + swX. Setting swX = -(torsoX + rShX) - 0.08 keeps blade
+      // aimed horizontally / slightly upward directly through the center of kneeling Ashval's chest!
+      const t = this.stateTimer;
+      if (t < 0.24) {
+        // Stage 1 (0 -> 0.24s): Draw sword back horizontally aimed squarely at Ashval's chest sigil
+        const p = t / 0.24;
+        const e = p * (2 - p);
+        bodyY = 0.94;
+        torsoY = -0.22 * e;
+        torsoX = 0.02 * e;
+        rShX = -0.35 + (-0.65 - -0.35) * e;
+        rShY = 0.14 * e;
+        rShZ = -0.18 + (-0.08 - -0.18) * e;
+        swX = -(torsoX + rShX) - 0.08 * e;
+        lShX = -0.45;
+        lShZ = 0.42 * e;
+        r.body.position.z = -0.42 * e;
+      } else if (t < 0.42) {
+        // Stage 2 (0.24 -> 0.42s): Explosive straight thrust plunging blade horizontally into Ashval's chest!
+        const p = (t - 0.24) / 0.18;
+        const e = 1 - Math.pow(1 - p, 2.8);
+        bodyY = 0.94 + 0.02 * e;
+        torsoY = -0.22 + 0.56 * e; // Brings right shoulder cleanly to center line!
+        torsoX = 0.02 + 0.08 * e;
+        rShX = -0.65 + (-1.78 - -0.65) * e; // Raises arm squarely to chest height (~1.55m)
+        rShY = 0.14 + 0.08 * e;
+        rShZ = -0.08 + 0.06 * e;
+        swX = -(torsoX + rShX) - 0.06;
+        swZ = 0.0;
+        lShX = -0.45 + 0.45 * e;
+        lShZ = 0.42;
+        r.body.position.z = -0.42 + 0.72 * e; // Stops with crossguard pressed right against chest armor
+      } else if (t < 0.92) {
+        // Stage 3 (0.42 -> 0.92s): Blade buried deep in center of chest, twisting under tension!
+        const p = (t - 0.42) / 0.50;
+        const shake = Math.sin(t * 52) * 0.02;
+        bodyY = 0.96;
+        torsoY = 0.34 + 0.05 * p;
+        torsoX = 0.10 + 0.04 * p;
+        rShX = -1.78 - 0.04 * p;
+        rShY = 0.22;
+        rShZ = -0.02;
+        swX = -(torsoX + rShX) - 0.06;
+        swZ = p * 0.55; // Subtle blade twist inside chest!
+        lShX = 0.0;
+        lShZ = 0.45;
+        r.body.position.z = 0.30 + 0.06 * p + shake;
+      } else if (t < 1.24) {
+        // Stage 4 (0.92 -> 1.24s): Violent straight-line yank pulling the blade cleanly back out of the chest!
+        const p = (t - 0.92) / 0.32;
+        const e = 1 - Math.pow(1 - p, 2.4);
+        bodyY = 0.96 - 0.04 * e;
+        torsoY = 0.39 + (-0.20 - 0.39) * e;
+        torsoX = 0.14 + (-0.12 - 0.14) * e;
+        rShX = -1.82 + (-0.52 - -1.82) * e;
+        rShY = 0.22 + (0.04 - 0.22) * e;
+        rShZ = -0.02 + (-0.22 - -0.02) * e;
+        swX = -(torsoX + rShX) - 0.04; // Keeps blade aligned straight along the extraction axis!
+        swZ = 0.55 * (1 - e);
+        lShX = -0.45 * e;
+        lShZ = 0.45;
+        r.body.position.z = 0.36 + (-0.52 - 0.36) * e;
+      } else {
+        // Stage 5 (1.24 -> 1.55s): Smooth settle back into ready combat stance
+        const p = Math.min(1, (t - 1.24) / 0.31);
+        const e = p * p * (3 - 2 * p);
+        bodyY = 0.92;
+        torsoY = -0.20 * (1 - e);
+        torsoX = -0.12 * (1 - e);
+        rShX = -0.52 + (-0.35 - -0.52) * e;
+        rShY = 0.04 * (1 - e);
+        rShZ = -0.22 + (-0.18 - -0.22) * e;
+        swX = 0.60 * (1 - e) + 0.25 * e;
+        lShX = -0.45 + (-0.38 - -0.45) * e;
+        lShZ = 0.45 + (0.20 - 0.45) * e;
+        r.body.position.z = -0.52 * (1 - e);
+      }
+    } else if (this.state === 'HITSTUN') {
+      const t = this.stateTimer / this.stateDuration;
+      const recoil = Math.sin(t * Math.PI);
+      torsoX = -0.42 * recoil;
+      lShX = -0.38 - 0.28 * recoil;
+      lShZ = 0.20 + 0.75 * recoil;
+      rShX = -0.35 - 0.22 * recoil;
+      rShZ = -0.18 - 0.62 * recoil;
+    } else if (this.state === 'GUARD_BREAK') {
+      // Dramatic 3-Stage Souls Guard Break: Shield violently flung wide left -> Staggered wide open -> Pull shield back!
+      const t = this.stateTimer / this.stateDuration;
+      if (t < 0.24) {
+        // Stage 1: Shield arm violently blasted wide open to the far left, chest exposed!
+        const p = t / 0.24;
+        const whip = 1 - Math.pow(1 - p, 3);
+        bodyY = 0.92 - 0.08 * whip;
+        torsoX = -0.44 * whip;
+        torsoY = 0.86 * whip;
+        r.head.rotation.x = -0.34 * whip;
+        lShX = -1.18 + (-1.42 - -1.18) * whip;
+        lShY = -0.62 + (1.68 - -0.62) * whip;
+        lShZ = -0.15 + (1.38 - -0.15) * whip;
+        shRotX = 1.12 + (0.20 - 1.12) * whip;
+        shRotY = -0.28 + (1.32 - -0.28) * whip;
+        rShX = -0.35 + (-0.20 - -0.35) * whip;
+        rShZ = -0.18 + (-1.05 - -0.18) * whip;
+        r.leftLeg.rotation.x = -0.32 * whip;
+        r.rightLeg.rotation.x = 0.38 * whip;
+      } else if (t < 0.68) {
+        // Stage 2: Stunned & swaying wide open with shield flung out to the left
+        const p = (t - 0.24) / 0.44;
+        const sway = Math.sin(p * Math.PI * 3) * 0.06;
+        bodyY = 0.84 + sway * 0.3;
+        torsoX = -0.44 + 0.14 * p + sway;
+        torsoY = 0.86 - 0.12 * p;
+        r.head.rotation.x = -0.34 + 0.16 * p;
+        lShX = -1.42 + 0.22 * p;
+        lShY = 1.68 - 0.18 * p;
+        lShZ = 1.38 - 0.12 * p + sway;
+        shRotX = 0.20;
+        shRotY = 1.32;
+        rShX = -0.20;
+        rShZ = -1.05 + 0.2 * p;
+        r.leftLeg.rotation.x = -0.32 * (1 - p * 0.3);
+        r.rightLeg.rotation.x = 0.38 * (1 - p * 0.3);
+      } else {
+        // Stage 3: Struggling to pull the heavy shield back into combat stance
+        const p = Math.min(1, (t - 0.68) / 0.32);
+        const e = p * p * (3 - 2 * p);
+        bodyY = 0.84 + 0.08 * e;
+        torsoX = -0.30 * (1 - e);
+        torsoY = 0.74 * (1 - e);
+        r.head.rotation.x = -0.18 * (1 - e);
+        lShX = -1.20 + (-0.38 - -1.20) * e;
+        lShY = 1.50 + (0.15 - 1.50) * e;
+        lShZ = 1.26 + (0.20 - 1.26) * e;
+        shRotX = 0.20 + (0.25 - 0.20) * e;
+        shRotY = 1.32 + (0.30 - 1.32) * e;
+        rShX = -0.20 + (-0.35 - -0.20) * e;
+        rShZ = -0.85 + (-0.18 - -0.85) * e;
+        r.leftLeg.rotation.x = -0.22 * (1 - e);
+        r.rightLeg.rotation.x = 0.26 * (1 - e);
+      }
+    } else if (this.state === 'GRABBED') {
+      const t = this.stateTimer;
+      if (t < 1.54) {
+        // Suspended helplessly in Ashval's left gauntlet, legs & arms struggling!
+        const flail = Math.sin(t * 22);
+        bodyY = 0.92;
+        torsoX = -0.25 + flail * 0.08;
+        torsoY = flail * 0.14;
+        r.leftLeg.rotation.x = 0.35 + flail * 0.38;
+        r.rightLeg.rotation.x = 0.35 - flail * 0.38;
+        lShX = -0.8 + flail * 0.25;
+        lShZ = 0.75;
+        rShX = -0.8 - flail * 0.25;
+        rShZ = -0.75;
+      } else if (t < 2.04) {
+        // Hurled head-over-heels backwards through the air!
+        const f = (t - 1.54) / 0.50;
+        bodyY = 0.85;
+        r.body.rotation.x = -f * Math.PI * 1.55;
+        r.leftLeg.rotation.x = 0.7;
+        r.rightLeg.rotation.x = -0.4;
+        lShX = -1.6;
+        lShZ = 1.0;
+        rShX = -1.4;
+        rShZ = -1.0;
+      } else if (t < 2.28) {
+        // Crashed flat & skidding along the stone floor!
+        bodyY = 0.34;
+        r.body.rotation.x = -Math.PI / 2 + 0.16;
+        lShZ = 0.95;
+        rShZ = -0.95;
+      } else {
+        // Scrambling back up to feet
+        const p = Math.min(1, (t - 2.28) / 0.27);
+        const e = p * p * (3 - 2 * p);
+        bodyY = 0.34 + (0.92 - 0.34) * e;
+        r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
+        lShZ = 0.95 * (1 - e) + 0.2 * e;
+        rShZ = -0.95 * (1 - e) - 0.18 * e;
+      }
+    }
+
+    const target = {
+      bodyY,
+      torsoX,
+      torsoY,
+      rShX,
+      rShY,
+      rShZ,
+      swX,
+      swY,
+      swZ,
+      lShX,
+      lShY,
+      lShZ,
+      shRotX,
+      shRotY,
+    };
+
+    // Apply smooth pose crossfading across combo transitions & state changes!
+    if (this.state === 'ROLL' || this.state === 'CRITICAL' || this.state === 'GRABBED') {
+      Object.assign(this.curPose, target);
+    } else if (this.blendTimer < this.blendDuration) {
+      this.blendTimer = Math.min(this.blendDuration, this.blendTimer + dt);
+      const u = this.blendTimer / this.blendDuration;
+      const alpha = u * u * (3 - 2 * u); // smoothstep crossfade
+      for (const k in target) {
+        this.curPose[k] = this.blendFrom[k] + (target[k] - this.blendFrom[k]) * alpha;
+      }
+    } else if (this.state === 'IDLE') {
+      // Smooth continuous damping in IDLE (e.g. raising/lowering shield or sprinting)
+      const damp = 1 - Math.exp(-16 * dt);
+      for (const k in target) {
+        this.curPose[k] += (target[k] - this.curPose[k]) * damp;
+      }
+    } else {
+      Object.assign(this.curPose, target);
+    }
+
+    const p = this.curPose;
+    r.body.position.y = p.bodyY;
+    r.torso.rotation.set(p.torsoX, p.torsoY, 0);
+    r.rightShoulder.rotation.set(p.rShX, p.rShY, p.rShZ);
+    r.swordPivot.rotation.set(p.swX, p.swY, p.swZ);
+    r.leftShoulder.rotation.set(p.lShX, p.lShY, p.lShZ);
+    r.shieldPivot.rotation.set(p.shRotX, p.shRotY, 0);
+    if (this.state !== 'CRITICAL') {
+      r.body.position.z = 0;
+    }
+    if (this.state !== 'HEAL' && this.state !== 'GUARD_BREAK') {
+      r.head.rotation.x = 0;
+    }
+  }
+}
