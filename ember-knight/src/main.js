@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { createArena } from './arena.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createArena, ARENA_RADIUS } from './arena.js';
 import { createPlayerKnight, createBossAshval, createBossVeyra, createTrainingDummy } from './models.js';
 import {
   createBossBrum,
@@ -35,9 +39,14 @@ import {
   getNextPlayableBoss,
   loadProgress,
   markBossDefeated,
+  markBossRushComplete,
+  isBossRushUnlocked,
   resetProgress,
   isBossUnlocked,
+  loadSettings,
+  saveSettings,
 } from './roster.js';
+import { t, setLang, cycleLang, applyStaticI18n } from './i18n.js';
 
 function lerpAngle(a, b, t) {
   let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -83,32 +92,57 @@ class EmberKnightGame {
     this.vfx = new VfxSystem(this.scene);
     this.hud = new HudController();
 
-    // Characters, All 10 Bosses & Practice Automaton
+    // Characters, Lazy-Built Bosses (builds on demand & caches!) & Practice Automaton
     this.playerRig = createPlayerKnight();
-    this.bossRigs = {
-      ashval: createBossAshval(),
-      veyra: createBossVeyra(),
-      brum: createBossBrum(),
-      malkai: createBossMalkai(),
-      kaelvos: createBossKaelvos(),
-      malgrath: createBossMalgrath(),
-      eldr: createBossEldr(),
-      aurelia: createBossAurelia(),
-      nox_luna: createBossNoxLuna(),
-      solaris: createBossSolaris(),
+    this.bossFactories = {
+      ashval: () => {
+        const rig = createBossAshval();
+        return { rig, ctrl: new BossController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      veyra: () => {
+        const rig = createBossVeyra();
+        return { rig, ctrl: new VeyraController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      brum: () => {
+        const rig = createBossBrum();
+        return { rig, ctrl: new BrumController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      malkai: () => {
+        const rig = createBossMalkai();
+        return { rig, ctrl: new MalkaiController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      kaelvos: () => {
+        const rig = createBossKaelvos();
+        return { rig, ctrl: new KaelvosController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      malgrath: () => {
+        const rig = createBossMalgrath();
+        return { rig, ctrl: new MalgrathController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      eldr: () => {
+        const rig = createBossEldr();
+        return { rig, ctrl: new EldrController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      aurelia: () => {
+        const rig = createBossAurelia();
+        return { rig, ctrl: new AureliaController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      nox_luna: () => {
+        const rig = createBossNoxLuna();
+        return { rig, ctrl: new NoxLunaController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
+      solaris: () => {
+        const rig = createBossSolaris();
+        return { rig, ctrl: new SolarisController(rig, this.vfx, this.sound, this.bossTrail) };
+      },
     };
+    this.bossRigs = {};
+    this.bosses = {};
+
     this.dummyRig = createTrainingDummy();
     this.dummyRig.root.position.set(0, 0, -4.5);
     this.dummyRig.root.visible = false;
     this.scene.add(this.playerRig.root);
-    for (const [id, rig] of Object.entries(this.bossRigs)) {
-      rig.root.visible = id === 'ashval';
-      this.scene.add(rig.root);
-      if (rig.luna) {
-        rig.luna.root.visible = false;
-        this.scene.add(rig.luna.root);
-      }
-    }
     this.scene.add(this.dummyRig.root);
 
     this.playerTrail = new SwordTrail(this.scene, 0xdbe9ff, 12);
@@ -116,24 +150,16 @@ class EmberKnightGame {
     this.dummyTrail = new SwordTrail(this.scene, 0xead6a8, 12);
 
     this.player = new PlayerController(this.playerRig, this.vfx, this.sound, this.playerTrail);
-    this.bosses = {
-      ashval: new BossController(this.bossRigs.ashval, this.vfx, this.sound, this.bossTrail),
-      veyra: new VeyraController(this.bossRigs.veyra, this.vfx, this.sound, this.bossTrail),
-      brum: new BrumController(this.bossRigs.brum, this.vfx, this.sound, this.bossTrail),
-      malkai: new MalkaiController(this.bossRigs.malkai, this.vfx, this.sound, this.bossTrail),
-      kaelvos: new KaelvosController(this.bossRigs.kaelvos, this.vfx, this.sound, this.bossTrail),
-      malgrath: new MalgrathController(this.bossRigs.malgrath, this.vfx, this.sound, this.bossTrail),
-      eldr: new EldrController(this.bossRigs.eldr, this.vfx, this.sound, this.bossTrail),
-      aurelia: new AureliaController(this.bossRigs.aurelia, this.vfx, this.sound, this.bossTrail),
-      nox_luna: new NoxLunaController(this.bossRigs.nox_luna, this.vfx, this.sound, this.bossTrail),
-      solaris: new SolarisController(this.bossRigs.solaris, this.vfx, this.sound, this.bossTrail),
-    };
     this.selectedBossId = 'ashval';
+    this._ensureBoss('ashval');
     this.boss = this.bosses.ashval;
     this.bossRig = this.bossRigs.ashval;
     this.sparring = new SparringController(this.dummyRig, this.vfx, this.sound, this.dummyTrail);
     this.trainingDummy = this.sparring;
     this.progress = loadProgress();
+    this.settings = loadSettings();
+    this.composer = null;
+    this.bloomPass = null;
 
     // Game State
     this.mode = 'TITLE'; // TITLE | PLAYING | RESULT
@@ -146,6 +172,15 @@ class EmberKnightGame {
     this.elapsed = 0;
     this.resultDelayTimer = 0;
     this.pendingVictory = null;
+    this.introTimer = 0;
+    this.introDuration = 1.6;
+    this._prevFlasks = 3;
+
+    // Ten Lords Boss Rush State
+    this.bossRushActive = false;
+    this.bossRushIndex = 0;
+    this.bossRushFlasks = 3;
+    this.bossRushStats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0, flasksUsed: 0 };
 
     // Camera state
     this.camYaw = 0;
@@ -154,23 +189,164 @@ class EmberKnightGame {
     this.camCurrentLook = new THREE.Vector3(0, 1.5, 0);
 
     // Combat stats
-    this.stats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0 };
+    this.stats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0, flasksUsed: 0 };
 
     // Input state
     this.keys = new Set();
     this.mouseRightDown = false;
     this.prevPadButtons = [];
     this.padRollHoldTime = 0;
+    this.padSuppressRollUntilRelease = false;
     this.padNavCooldown = 0;
     this.padRightStickSwitchLatch = false;
     this.lastWheelSwitchMs = 0;
 
+    setLang(this.settings.lang);
     this._bindEvents();
     this._bindUI();
+    this._applySettings(false);
     this.returnToTitle();
+    this._refreshLocalizedUI();
 
     this.lastTime = performance.now();
-    requestAnimationFrame((t) => this._loop(t));
+    requestAnimationFrame((tNow) => this._loop(tNow));
+  }
+
+  _ensureComposer() {
+    if (this.composer) return this.composer;
+    const composer = new EffectComposer(this.renderer);
+    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    composer.setSize(window.innerWidth, window.innerHeight);
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.30,
+      0.42,
+      0.85
+    );
+    composer.addPass(this.bloomPass);
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+    return composer;
+  }
+
+  _renderFrame() {
+    if (this.settings.bloom) {
+      this._ensureComposer().render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  _rumble(strong = 0.5, weak = 0.3, durationMs = 120) {
+    if (!this.settings.gamepadRumble) return;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pad = pads[0];
+    const act = pad?.vibrationActuator;
+    if (!act || typeof act.playEffect !== 'function') return;
+    try {
+      const p = act.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: durationMs,
+        strongMagnitude: Math.max(0, Math.min(1, strong)),
+        weakMagnitude: Math.max(0, Math.min(1, weak)),
+      });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      // Ignore unsupported gamepad haptics
+    }
+  }
+
+  _addShake(amount) {
+    const mult = this.settings.reducedShake ? 0.25 : 1.0;
+    this.shakeIntensity = Math.max(this.shakeIntensity, amount * mult);
+  }
+
+  _exitPointerLock() {
+    if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+      try {
+        document.exitPointerLock();
+      } catch {
+        // Ignore pointer lock exit errors
+      }
+    }
+  }
+
+  skipIntro() {
+    if (this.introTimer > 0) {
+      this.introTimer = 0;
+      this.hud.setIntroHintVisible(false);
+    }
+  }
+
+  setLanguage(lang) {
+    this.settings.lang = setLang(lang);
+    saveSettings(this.settings);
+    this._refreshLocalizedUI();
+  }
+
+  _refreshLocalizedUI() {
+    applyStaticI18n();
+    this.hud.setDifficultyLabel(this.settings.difficulty);
+    this.hud.setBossHeader(getBossMeta(this.selectedBossId));
+    this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
+      this.sound.unlock();
+      this.selectBoss(id);
+    });
+    const bgmBtn = document.getElementById('bgm-btn');
+    if (bgmBtn) bgmBtn.textContent = this.bgm.enabled ? t('bgmOn') : t('bgmOff');
+    const muteBtn = document.getElementById('mute-btn');
+    if (muteBtn) muteBtn.textContent = this.sound.muted ? t('sfxOff') : t('sfxOn');
+    const sparringBtn = document.getElementById('sparring-toggle-btn');
+    if (sparringBtn) sparringBtn.textContent = this.sparring.getModeLabel();
+    if (this.bossRushActive && this.mode === 'PLAYING' && this.hud.bossRushPill) {
+      this.hud.bossRushPill.textContent = t('bossRushPill', this.bossRushIndex + 1, BOSS_ROSTER.length);
+    }
+  }
+
+  _applySettings(persist = true) {
+    if (persist) saveSettings(this.settings);
+    this.bgm.setVolume(this.settings.bgmVolume / 100);
+    this.sound.setVolume(this.settings.sfxVolume / 100);
+    this.hud.reducedFlash = Boolean(this.settings.reducedShake);
+    this.hud.setDifficultyLabel(this.settings.difficulty);
+    if (!this.settings.pointerLock) this._exitPointerLock();
+
+    const syncRange = (id, valId, val, fmt) => {
+      const el = document.getElementById(id);
+      const out = document.getElementById(valId);
+      if (el) el.value = String(val);
+      if (out) out.textContent = fmt(val);
+    };
+    const syncCheck = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(val);
+    };
+    syncRange('setting-bgm-vol', 'setting-bgm-vol-val', this.settings.bgmVolume, (v) => `${v}%`);
+    syncRange('setting-sfx-vol', 'setting-sfx-vol-val', this.settings.sfxVolume, (v) => `${v}%`);
+    syncRange('setting-mouse-sens', 'setting-mouse-sens-val', this.settings.mouseSensitivity, (v) => `${Number(v).toFixed(1)}×`);
+    syncCheck('setting-pointer-lock', this.settings.pointerLock);
+    syncCheck('setting-bloom', this.settings.bloom);
+    syncCheck('setting-reduced-shake', this.settings.reducedShake);
+    syncCheck('setting-rumble', this.settings.gamepadRumble);
+    const langSel = document.getElementById('setting-language');
+    if (langSel) langSel.value = this.settings.lang;
+  }
+
+  _ensureBoss(bossId) {
+    if (!this.bossFactories[bossId]) return null;
+    if (!this.bosses[bossId]) {
+      const { rig, ctrl } = this.bossFactories[bossId]();
+      rig.root.visible = false;
+      this.scene.add(rig.root);
+      if (rig.luna) {
+        rig.luna.root.visible = false;
+        this.scene.add(rig.luna.root);
+      }
+      this.bossRigs[bossId] = rig;
+      this.bosses[bossId] = ctrl;
+    }
+    return this.bosses[bossId];
   }
 
   _syncBossVisibility(activeId) {
@@ -184,8 +360,9 @@ class EmberKnightGame {
   }
 
   selectBoss(bossId, { force = false } = {}) {
-    if (!this.bosses[bossId]) return false;
+    if (!this.bossFactories[bossId]) return false;
     if (!force && !isBossUnlocked(bossId, this.progress)) return false;
+    this._ensureBoss(bossId);
     this.selectedBossId = bossId;
     this.boss = this.bosses[bossId];
     this.bossRig = this.boss.rig;
@@ -206,20 +383,23 @@ class EmberKnightGame {
   returnToTitle() {
     this.mode = 'TITLE';
     this.isTraining = false;
+    this.bossRushActive = false;
     this.paused = false;
     this.lockTargetIndex = 0;
     this.pendingVictory = null;
     this.hitstopTimer = 0;
     this.shakeIntensity = 0;
     this.resultDelayTimer = 0;
+    this.introTimer = 0;
     this.keys.clear();
     this.mouseRightDown = false;
+    this._exitPointerLock();
     this._syncGamepadEdges();
     clearTimeout(this._resetConfirmTimer);
     const resetBtn = document.getElementById('reset-progress-btn');
     if (resetBtn) {
       resetBtn.classList.remove('confirming');
-      resetBtn.textContent = '重置進度';
+      resetBtn.textContent = t('resetProgress');
     }
     this.vfx.clearAll();
     this.bossTrail.clear();
@@ -243,7 +423,10 @@ class EmberKnightGame {
 
   _bindUI() {
     const startBtn = document.getElementById('start-btn');
+    const bossRushBtn = document.getElementById('boss-rush-btn');
     const trainingBtn = document.getElementById('training-btn');
+    const difficultyToggleBtn = document.getElementById('difficulty-toggle-btn');
+    const langToggleBtn = document.getElementById('lang-toggle-btn');
     const resetProgressBtn = document.getElementById('reset-progress-btn');
     const enterBossBtn = document.getElementById('enter-boss-btn');
     const sparringToggleBtn = document.getElementById('sparring-toggle-btn');
@@ -253,13 +436,13 @@ class EmberKnightGame {
     const bgmBtn = document.getElementById('bgm-btn');
     const muteBtn = document.getElementById('mute-btn');
     const helpBtn = document.getElementById('help-btn');
+    const titleMenuBtn = document.getElementById('title-menu-btn');
     const dialog = document.getElementById('controls-dialog');
 
     // Start subtle fog-gate cathedral drone on first interaction while on Title Screen
-    // (Skip if the user clicked directly on Start/Training so Title chords don't overlap Phase 1!)
     const wakeTitleBgm = (e) => {
       window.removeEventListener('pointerdown', wakeTitleBgm);
-      if (e.target && e.target.closest('#start-btn, #training-btn')) return;
+      if (e.target && e.target.closest('#start-btn, #boss-rush-btn, #training-btn')) return;
       if (this.mode === 'TITLE') {
         this.sound.unlock();
         this.bgm.setMode('TITLE');
@@ -269,13 +452,42 @@ class EmberKnightGame {
 
     startBtn.addEventListener('click', () => {
       this.sound.unlock();
+      this.bossRushActive = false;
       this.startMatch();
     });
+
+    if (bossRushBtn) {
+      bossRushBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        if (isBossRushUnlocked(this.progress)) {
+          this.startBossRush();
+        }
+      });
+    }
 
     trainingBtn.addEventListener('click', () => {
       this.sound.unlock();
       this.startTraining();
     });
+
+    if (difficultyToggleBtn) {
+      difficultyToggleBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.settings.difficulty = this.settings.difficulty === 'hard' ? 'normal' : 'hard';
+        this._applySettings(true);
+        difficultyToggleBtn.blur();
+      });
+    }
+
+    if (langToggleBtn) {
+      langToggleBtn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.settings.lang = cycleLang();
+        saveSettings(this.settings);
+        this._refreshLocalizedUI();
+        langToggleBtn.blur();
+      });
+    }
 
     this._resetConfirmTimer = null;
     if (resetProgressBtn) {
@@ -283,17 +495,17 @@ class EmberKnightGame {
         this.sound.unlock();
         if (!resetProgressBtn.classList.contains('confirming')) {
           resetProgressBtn.classList.add('confirming');
-          resetProgressBtn.textContent = '確認重置？';
+          resetProgressBtn.textContent = t('resetConfirm');
           clearTimeout(this._resetConfirmTimer);
           this._resetConfirmTimer = setTimeout(() => {
             resetProgressBtn.classList.remove('confirming');
-            resetProgressBtn.textContent = '重置進度';
+            resetProgressBtn.textContent = t('resetProgress');
           }, 3500);
           return;
         }
         clearTimeout(this._resetConfirmTimer);
         resetProgressBtn.classList.remove('confirming');
-        resetProgressBtn.textContent = '重置進度';
+        resetProgressBtn.textContent = t('resetProgress');
         this.progress = resetProgress();
         this.selectedBossId = 'ashval';
         this.selectBoss('ashval');
@@ -304,23 +516,32 @@ class EmberKnightGame {
     enterBossBtn.addEventListener('click', () => {
       this.sound.unlock();
       enterBossBtn.blur();
+      this.bossRushActive = false;
       this.startMatch();
     });
 
     sparringToggleBtn.addEventListener('click', () => {
       this.sound.unlock();
-      const on = this.sparring.setAttackEnabled(!this.sparring.attackEnabled);
-      sparringToggleBtn.textContent = on ? '人偶攻擊：開' : '人偶攻擊：關';
+      this.sparring.cycleMode();
+      sparringToggleBtn.textContent = this.sparring.getModeLabel();
       sparringToggleBtn.blur();
     });
 
     retryBtn.addEventListener('click', () => {
       this.sound.unlock();
-      this.startMatch(this.selectedBossId);
+      if (this.bossRushActive) {
+        this.startBossRush();
+      } else {
+        this.startMatch(this.selectedBossId);
+      }
     });
 
     nextBossBtn.addEventListener('click', () => {
       this.sound.unlock();
+      if (this.bossRushActive) {
+        this._advanceBossRush();
+        return;
+      }
       const next = getNextPlayableBoss(this.selectedBossId);
       if (next && isBossUnlocked(next.id, this.progress)) {
         this.startMatch(next.id);
@@ -335,28 +556,91 @@ class EmberKnightGame {
     bgmBtn.addEventListener('click', () => {
       this.sound.unlock();
       const on = this.bgm.toggleEnabled();
-      bgmBtn.textContent = on ? 'BGM：開' : 'BGM：關';
+      bgmBtn.textContent = on ? t('bgmOn') : t('bgmOff');
       bgmBtn.blur();
     });
 
     muteBtn.addEventListener('click', () => {
       const muted = this.sound.toggleMute();
-      muteBtn.textContent = muted ? '音效：關' : '音效：開';
+      muteBtn.textContent = muted ? t('sfxOff') : t('sfxOn');
       muteBtn.blur();
     });
 
+    // Dialog Tabs (Controls Guide vs Game Settings)
+    const tabGuideBtn = document.getElementById('tab-guide-btn');
+    const tabSettingsBtn = document.getElementById('tab-settings-btn');
+    const panelGuide = document.getElementById('panel-guide');
+    const panelSettings = document.getElementById('panel-settings');
+    const switchDialogTab = (tab) => {
+      const isSettings = tab === 'settings';
+      tabGuideBtn?.classList.toggle('active', !isSettings);
+      tabSettingsBtn?.classList.toggle('active', isSettings);
+      tabGuideBtn?.setAttribute('aria-selected', isSettings ? 'false' : 'true');
+      tabSettingsBtn?.setAttribute('aria-selected', isSettings ? 'true' : 'false');
+      panelGuide?.classList.toggle('hidden', isSettings);
+      panelSettings?.classList.toggle('hidden', !isSettings);
+    };
+    tabGuideBtn?.addEventListener('click', () => switchDialogTab('guide'));
+    tabSettingsBtn?.addEventListener('click', () => switchDialogTab('settings'));
+
+    // Settings Controls Listeners
+    document.getElementById('setting-language')?.addEventListener('change', (e) => {
+      this.setLanguage(e.target.value);
+    });
+    document.getElementById('setting-bgm-vol')?.addEventListener('input', (e) => {
+      this.settings.bgmVolume = Number(e.target.value);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-sfx-vol')?.addEventListener('input', (e) => {
+      this.settings.sfxVolume = Number(e.target.value);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-mouse-sens')?.addEventListener('input', (e) => {
+      this.settings.mouseSensitivity = Number(e.target.value);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-pointer-lock')?.addEventListener('change', (e) => {
+      this.settings.pointerLock = Boolean(e.target.checked);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-bloom')?.addEventListener('change', (e) => {
+      this.settings.bloom = Boolean(e.target.checked);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-reduced-shake')?.addEventListener('change', (e) => {
+      this.settings.reducedShake = Boolean(e.target.checked);
+      this._applySettings(true);
+    });
+    document.getElementById('setting-rumble')?.addEventListener('change', (e) => {
+      this.settings.gamepadRumble = Boolean(e.target.checked);
+      this._applySettings(true);
+    });
+
+    // Pause automatically while modal dialog is open & hide in-combat-only actions on Title Screen
+    const syncDialogButtons = () => {
+      const onTitle = this.mode === 'TITLE';
+      document.getElementById('dialog-title-btn')?.classList.toggle('hidden', onTitle);
+      document.getElementById('dialog-restart-btn')?.classList.toggle('hidden', onTitle);
+    };
+    this._openMenuDialog = () => {
+      syncDialogButtons();
+      if (!dialog.open) dialog.showModal();
+    };
+    helpBtn.addEventListener('click', syncDialogButtons, { capture: true });
+    titleMenuBtn?.addEventListener('click', syncDialogButtons, { capture: true });
+
     // Ensure fallback when Invoker Commands aren't natively supported
     if (!('commandForElement' in HTMLButtonElement.prototype)) {
-      helpBtn.addEventListener('click', () => {
-        if (!dialog.open) dialog.showModal();
-      });
+      helpBtn.addEventListener('click', () => this._openMenuDialog());
+      titleMenuBtn?.addEventListener('click', () => this._openMenuDialog());
     }
 
-    // Pause automatically while modal dialog is open
     const syncPauseFromDialog = () => {
       this.paused = dialog.open;
       this.bgm.setDucked(dialog.open);
+      syncDialogButtons();
       if (dialog.open) {
+        this._exitPointerLock();
         dialog.scrollTop = 0;
         requestAnimationFrame(() => {
           dialog.scrollTop = 0;
@@ -371,14 +655,17 @@ class EmberKnightGame {
       dialog.returnValue = '';
       this.paused = false;
       this.bgm.setDucked(false);
+      // Sync gamepad edges & suppress B/Circle release so closing Menu with B NEVER triggers a roll!
+      this._syncGamepadEdges();
       // Blur invoker button after native focus restoration so Enter during gameplay doesn't re-open modal
       queueMicrotask(() => {
-        if (document.activeElement === helpBtn) {
-          helpBtn.blur();
+        if (document.activeElement === helpBtn || document.activeElement === titleMenuBtn) {
+          document.activeElement.blur();
         }
       });
       if (action === 'restart') {
         if (this.isTraining) this.startTraining();
+        else if (this.bossRushActive) this.startBossRush();
         else this.startMatch(this.selectedBossId);
       } else if (action === 'training') {
         this.startTraining();
@@ -393,6 +680,10 @@ class EmberKnightGame {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      if (this.composer) {
+        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.composer.setSize(window.innerWidth, window.innerHeight);
+      }
     });
 
     // Prevent context menu so right-click blocking feels seamless
@@ -403,11 +694,11 @@ class EmberKnightGame {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
 
-      if (code === 'Escape' && this.mode === 'PLAYING') {
+      if (code === 'Escape' && (this.mode === 'PLAYING' || this.mode === 'TITLE')) {
         const dialog = document.getElementById('controls-dialog');
-        if (!dialog.open) {
+        if (dialog && !dialog.open) {
           e.preventDefault();
-          dialog.showModal();
+          this._openMenuDialog();
         }
         return;
       }
@@ -415,9 +706,14 @@ class EmberKnightGame {
       if (this.mode !== 'PLAYING' || this.paused) return;
       this.sound.unlock();
 
+      if (this.introTimer > 0) {
+        this.skipIntro();
+      }
+
       if (code === 'Tab') {
         e.preventDefault();
         this.lockedOn = !this.lockedOn;
+        if (this.lockedOn) this._exitPointerLock();
         return;
       }
 
@@ -477,11 +773,23 @@ class EmberKnightGame {
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.mode !== 'PLAYING' || this.paused) return;
       this.sound.unlock();
+      if (this.introTimer > 0) {
+        this.skipIntro();
+        return;
+      }
+      if (this.settings.pointerLock && !this.lockedOn && document.pointerLockElement !== this.canvas) {
+        try {
+          this.canvas.requestPointerLock?.();
+        } catch {
+          // Ignore pointer lock rejection
+        }
+      }
       if (e.button === 0) {
         this.player.queueAction('LIGHT');
       } else if (e.button === 1) {
         e.preventDefault();
         this.lockedOn = !this.lockedOn;
+        if (this.lockedOn) this._exitPointerLock();
       } else if (e.button === 2) {
         this.mouseRightDown = true;
       }
@@ -493,10 +801,10 @@ class EmberKnightGame {
       }
     });
 
-    // Subtle free-camera orbit with mouse movement when unlocked
+    // Free-camera orbit with mouse movement when unlocked (scaled by mouseSensitivity!)
     window.addEventListener('mousemove', (e) => {
       if (this.mode === 'PLAYING' && !this.paused && !this.lockedOn) {
-        this.camYaw -= e.movementX * 0.0045;
+        this.camYaw -= e.movementX * 0.0045 * this.settings.mouseSensitivity;
       }
     });
 
@@ -542,12 +850,35 @@ class EmberKnightGame {
     const pad = pads[0];
     this.prevPadButtons = pad ? pad.buttons.map((b) => Boolean(b?.pressed)) : [];
     this.padRollHoldTime = 0;
+    this.padSuppressRollUntilRelease = Boolean(pad?.buttons[1]?.pressed);
   }
 
-  startMatch(bossId = this.selectedBossId) {
-    if (bossId && this.bosses[bossId]) {
+  startBossRush() {
+    this.bossRushActive = true;
+    this.bossRushIndex = 0;
+    this.bossRushFlasks = this.player.maxFlasks;
+    this.bossRushStats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0, flasksUsed: 0 };
+    this.startMatch(BOSS_ROSTER[0].id, { keepBossRush: true, initialFlasks: this.bossRushFlasks });
+  }
+
+  _advanceBossRush() {
+    if (!this.bossRushActive) return;
+    this.bossRushIndex += 1;
+    if (this.bossRushIndex >= BOSS_ROSTER.length) {
+      this.bossRushActive = false;
+      this.returnToTitle();
+      return;
+    }
+    const nextMeta = BOSS_ROSTER[this.bossRushIndex];
+    this.startMatch(nextMeta.id, { keepBossRush: true, initialFlasks: this.bossRushFlasks });
+  }
+
+  startMatch(bossId = this.selectedBossId, { keepBossRush = false, initialFlasks = null, skipIntro = false } = {}) {
+    if (!keepBossRush) this.bossRushActive = false;
+    if (bossId && this.bossFactories[bossId]) {
       this.selectedBossId = bossId;
     }
+    this._ensureBoss(this.selectedBossId);
     this.boss = this.bosses[this.selectedBossId];
     this.bossRig = this.boss.rig;
     const meta = getBossMeta(this.selectedBossId);
@@ -561,16 +892,18 @@ class EmberKnightGame {
     this.shakeIntensity = 0;
     this.resultDelayTimer = 0;
     this.pendingVictory = null;
+    this.introTimer = skipIntro ? 0 : this.introDuration;
     this.keys.clear();
     this.mouseRightDown = false;
+    this._exitPointerLock();
     this._syncGamepadEdges();
     clearTimeout(this._resetConfirmTimer);
     const resetBtn = document.getElementById('reset-progress-btn');
     if (resetBtn) {
       resetBtn.classList.remove('confirming');
-      resetBtn.textContent = '重置進度';
+      resetBtn.textContent = t('resetProgress');
     }
-    this.stats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0 };
+    this.stats = { time: 0, parries: 0, criticals: 0, perfectDodges: 0, hitsTaken: 0, flasksUsed: 0 };
 
     this.vfx.clearAll();
     this.arena.setTheme(meta.arenaTheme);
@@ -579,12 +912,24 @@ class EmberKnightGame {
     this.dummyTrail.clear();
     this.bossTrail.clear();
     this.player.reset();
+    if (typeof initialFlasks === 'number') {
+      this.player.flasks = Math.max(0, Math.min(this.player.maxFlasks, initialFlasks));
+    }
+    this._prevFlasks = this.player.flasks;
+
+    // Apply Hard Mode (Pure Boss HP Multiplier Only: ×1.6!) and Material Audio Profile
+    this.boss.setHpMultiplier?.(this.settings.difficulty === 'hard' ? 1.6 : 1.0);
     this.boss.reset();
+    this.sound.setBossProfile(meta.soundProfile);
     this._syncBossVisibility(this.selectedBossId);
     this.camYaw = 0;
 
     this.hud.setBossHeader(meta);
-    this.hud.showGame(false);
+    this.hud.showGame(false, {
+      bossRushIndex: this.bossRushActive ? this.bossRushIndex : -1,
+      bossRushTotal: BOSS_ROSTER.length,
+    });
+    this.hud.setIntroHintVisible(this.introTimer > 0);
     this.bgm.setBossTheme(meta.bgmTheme);
     this.bgm.setMode('PHASE1', true);
   }
@@ -592,6 +937,7 @@ class EmberKnightGame {
   startTraining() {
     this.mode = 'PLAYING';
     this.isTraining = true;
+    this.bossRushActive = false;
     this.paused = false;
     this.lockedOn = true;
     this.lockTargetIndex = 0;
@@ -599,14 +945,16 @@ class EmberKnightGame {
     this.shakeIntensity = 0;
     this.resultDelayTimer = 0;
     this.pendingVictory = null;
+    this.introTimer = 0;
     this.keys.clear();
     this.mouseRightDown = false;
+    this._exitPointerLock();
     this._syncGamepadEdges();
     clearTimeout(this._resetConfirmTimer);
     const resetBtn = document.getElementById('reset-progress-btn');
     if (resetBtn) {
       resetBtn.classList.remove('confirming');
-      resetBtn.textContent = '重置進度';
+      resetBtn.textContent = t('resetProgress');
     }
 
     this.vfx.clearAll();
@@ -616,17 +964,20 @@ class EmberKnightGame {
     this.bossTrail.clear();
     this.dummyRig.root.visible = true;
     this.sparring.reset();
+    this.sound.setBossProfile('steel');
 
     const sparringToggleBtn = document.getElementById('sparring-toggle-btn');
     if (sparringToggleBtn) {
-      sparringToggleBtn.textContent = this.sparring.attackEnabled ? '人偶攻擊：開' : '人偶攻擊：關';
+      sparringToggleBtn.textContent = this.sparring.getModeLabel();
     }
 
     this.player.reset();
+    this._prevFlasks = this.player.flasks;
     this.player.pos.set(0, 0, 1.0);
     this.camYaw = 0;
 
     this.hud.showGame(true);
+    this.hud.setIntroHintVisible(false);
     this.bgm.setMode('TITLE');
   }
 
@@ -677,11 +1028,21 @@ class EmberKnightGame {
       const edgeDown = (idx) => pressed(idx) && !this.prevPadButtons[idx];
       const edgeUp = (idx) => !pressed(idx) && Boolean(this.prevPadButtons[idx]);
 
+      if (this.introTimer > 0 && pad.buttons.some((b, i) => Boolean(b?.pressed) && !this.prevPadButtons[i])) {
+        this.skipIntro();
+      }
+
       if (pressed(4)) block = true; // LB / L1 Block
       if (pressed(7)) heavyHeld = true; // RT / R2 Hold to charge heavy
 
       // Authentic Souls B/Circle: hold >= 0.22s sprints smoothly with NO unwanted roll; quick tap-release (<0.28s) rolls!
-      if (pressed(1)) {
+      // Suppress B/Circle completely until released if it was held while closing a menu or starting a match!
+      if (this.padSuppressRollUntilRelease) {
+        if (!pressed(1)) {
+          this.padSuppressRollUntilRelease = false;
+        }
+        this.padRollHoldTime = 0;
+      } else if (pressed(1)) {
         this.padRollHoldTime += dt;
         if (this.padRollHoldTime >= 0.22) {
           sprint = true;
@@ -701,8 +1062,7 @@ class EmberKnightGame {
       if (edgeDown(14) || edgeDown(15)) this.switchLockTarget(); // D-Pad Left/Right switches Twin target
       if (edgeDown(9)) {
         // Start / Options opens Pause/Controls modal!
-        const dialog = document.getElementById('controls-dialog');
-        if (dialog && !dialog.open) dialog.showModal();
+        this._openMenuDialog();
       }
       if (this.isTraining && edgeDown(8)) {
         // Select / Back toggles Sparring Automaton in Training Grounds
@@ -743,28 +1103,120 @@ class EmberKnightGame {
 
     const dialog = document.getElementById('controls-dialog');
 
-    // 1. Pause / Controls <dialog> open
+    // 1. Pause / Controls & Settings <dialog> open
     if (dialog && dialog.open) {
-      const btns = [...dialog.querySelectorAll('.dialog-actions button')].filter((b) => !b.classList.contains('hidden'));
-      let idx = btns.indexOf(document.activeElement);
-      if (idx < 0) idx = btns.length - 1;
-      if (navLeft || navUp) {
-        idx = (idx - 1 + btns.length) % btns.length;
-        btns[idx]?.focus();
-      } else if (navRight || navDown) {
-        idx = (idx + 1) % btns.length;
-        btns[idx]?.focus();
+      const tabGuideBtn = document.getElementById('tab-guide-btn');
+      const tabSettingsBtn = document.getElementById('tab-settings-btn');
+      const panelSettings = document.getElementById('panel-settings');
+
+      // Right-stick vertical smoothly scrolls the dialog (handy for reading long guides!)
+      const ry = pad.axes[3] ?? 0;
+      if (Math.abs(ry) > 0.22) {
+        dialog.scrollTop += ry * 420 * dt;
       }
+
+      const focusEl = (el) => {
+        if (!el) return;
+        el.focus();
+        el.scrollIntoView({ block: 'nearest' });
+      };
+
+      // LB (4) / RB (5) switches between Guide & Settings tabs from anywhere in the dialog!
+      if (edgeDown(4) || edgeDown(5)) {
+        const wasSettings = !panelSettings?.classList.contains('hidden');
+        if (wasSettings) {
+          tabGuideBtn?.click();
+          focusEl(tabGuideBtn);
+        } else {
+          tabSettingsBtn?.click();
+          focusEl(dialog.querySelector('#panel-settings select, #panel-settings input'));
+        }
+        this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
+        return;
+      }
+
+      const settingsOpen = !panelSettings?.classList.contains('hidden');
+      const tabBtns = [tabGuideBtn, tabSettingsBtn].filter(Boolean);
+      const settingsControls = settingsOpen
+        ? [...dialog.querySelectorAll('#panel-settings select, #panel-settings input')]
+        : [];
+      const actionBtns = [...dialog.querySelectorAll('.dialog-actions button')].filter(
+        (b) => !b.classList.contains('hidden')
+      );
+
+      // Vertical focus order: active tab -> (all settings rows if Settings tab open) -> bottom action buttons
+      const activeTabBtn = settingsOpen ? tabSettingsBtn : tabGuideBtn;
+      const verticalTrack = [activeTabBtn, ...settingsControls, ...actionBtns].filter(Boolean);
+
+      let cur = document.activeElement;
+      if (!cur || !dialog.contains(cur)) {
+        cur = settingsOpen ? (settingsControls[0] || actionBtns[actionBtns.length - 1]) : actionBtns[actionBtns.length - 1];
+        focusEl(cur);
+      }
+
+      const isTab = tabBtns.includes(cur);
+      const isAction = actionBtns.includes(cur);
+
+      if (cur && cur.tagName === 'INPUT' && cur.type === 'range' && (navLeft || navRight)) {
+        const step = Number(cur.step) || 1;
+        const min = Number(cur.min);
+        const max = Number(cur.max);
+        const nextVal = Math.max(min, Math.min(max, Number(cur.value) + (navRight ? step : -step)));
+        cur.value = String(Number(nextVal.toFixed(2)));
+        cur.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (cur && cur.tagName === 'SELECT' && (navLeft || navRight)) {
+        const opts = [...cur.options];
+        const nextOpt = (cur.selectedIndex + (navRight ? 1 : -1) + opts.length) % opts.length;
+        cur.selectedIndex = nextOpt;
+        cur.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (cur && cur.tagName === 'INPUT' && cur.type === 'checkbox' && (navLeft || navRight)) {
+        cur.checked = !cur.checked;
+        cur.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (isTab && (navLeft || navRight)) {
+        const nextTab = cur === tabGuideBtn ? tabSettingsBtn : tabGuideBtn;
+        nextTab?.click();
+        focusEl(nextTab);
+      } else if (isAction && (navLeft || navRight)) {
+        const bIdx = actionBtns.indexOf(cur);
+        focusEl(actionBtns[(bIdx + (navRight ? 1 : -1) + actionBtns.length) % actionBtns.length]);
+      } else if (navUp || navDown) {
+        let vIdx = verticalTrack.indexOf(cur);
+        if (vIdx < 0) vIdx = isTab ? 0 : verticalTrack.length - 1;
+        if (isAction && navUp) {
+          // Jump cleanly from any bottom button to the last setting (or active tab on Guide)
+          vIdx = settingsControls.length > 0 ? 1 + settingsControls.length - 1 : 0;
+        } else if (isAction && navDown) {
+          vIdx = 0;
+        } else {
+          vIdx = (vIdx + (navDown ? 1 : -1) + verticalTrack.length) % verticalTrack.length;
+        }
+        focusEl(verticalTrack[vIdx]);
+      }
+
       if (edgeDown(0)) {
-        btns[idx]?.click();
+        const active = document.activeElement;
+        if (active && active.tagName === 'INPUT' && active.type === 'checkbox') {
+          active.checked = !active.checked;
+          active.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (active && active.tagName === 'SELECT') {
+          const opts = [...active.options];
+          active.selectedIndex = (active.selectedIndex + 1) % opts.length;
+          active.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (active === tabSettingsBtn) {
+          tabSettingsBtn.click();
+          focusEl(dialog.querySelector('#panel-settings select, #panel-settings input'));
+        } else if (active && active.tagName === 'BUTTON') {
+          active.click();
+        }
       } else if (edgeDown(1) || edgeDown(9)) {
+        if (pressed(1)) this.padSuppressRollUntilRelease = true;
         dialog.close('resume');
       }
       this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
       return;
     }
 
-    // 2. Title Screen (Ten Lords Pantheon Roster + Start / Training)
+    // 2. Title Screen (Ten Lords Pantheon Roster + Start / Training / Menu)
     if (this.mode === 'TITLE') {
       const unlocked = BOSS_ROSTER.filter((b) => isBossUnlocked(b.id, this.progress));
       if (didNav && unlocked.length > 0) {
@@ -779,9 +1231,12 @@ class EmberKnightGame {
         const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[curIdx].id}"]`);
         selCard?.scrollIntoView({ block: 'nearest' });
       }
-      if (edgeDown(0) || edgeDown(9)) {
+      if (edgeDown(0)) {
         this.sound.unlock();
         this.startMatch();
+      } else if (edgeDown(9)) {
+        // Start / Options opens Menu & Settings directly from Title Screen!
+        this._openMenuDialog();
       } else if (edgeDown(3)) {
         this.sound.unlock();
         this.startTraining();
@@ -822,6 +1277,7 @@ class EmberKnightGame {
   }
 
   _callbacks() {
+    const callouts = t('callouts');
     return {
       isTraining: this.isTraining,
       onHitBoss: (damage, poiseDamage, isHeavy, isCharged = false, hitPartner = false) => {
@@ -830,7 +1286,7 @@ class EmberKnightGame {
         const cbs = this._callbacks();
         if (this.isTraining) {
           this.sparring.takeDamage(damage, poiseDamage, cbs, this.player.pos);
-          if (isCharged) this.hud.showTrainingCallout('滿蓄力重擊！', 'gold');
+          if (isCharged) this.hud.showTrainingCallout(callouts.chargedHeavy, 'gold');
         } else {
           const prevParryFlag = this.boss._parriedPlayerThisHit;
           this.boss._parriedPlayerThisHit = false;
@@ -851,77 +1307,100 @@ class EmberKnightGame {
         }
         if (parriedByBoss) {
           this.hitstopTimer = 0.14;
-          this.shakeIntensity = Math.max(this.shakeIntensity, 0.48);
+          this._addShake(0.48);
+          this._rumble(0.85, 0.65, 220);
           this.hud.flashParry();
           return;
         }
         this.hud.addBossDamageNumber(displayedDamage);
         this.hitstopTimer = isCharged ? 0.11 : isHeavy ? 0.065 : 0.032;
-        this.shakeIntensity = Math.max(this.shakeIntensity, isCharged ? 0.48 : isHeavy ? 0.28 : 0.12);
+        this._addShake(isCharged ? 0.48 : isHeavy ? 0.28 : 0.12);
+        if (isCharged) this._rumble(0.75, 0.5, 160);
+        else if (isHeavy) this._rumble(0.42, 0.25, 90);
       },
       onBossParriedPlayer: () => {
         this.hitstopTimer = 0.14;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.48);
+        this._addShake(0.48);
+        this._rumble(0.85, 0.65, 220);
         this.hud.flashParry();
       },
       onBossStagger: (fromParry) => {
         if (this.isTraining && !fromParry) {
-          this.hud.showTrainingCallout('失衡破防！可按左鍵致命一擊', 'gold');
+          this.hud.showTrainingCallout(callouts.staggered, 'gold');
         }
         this.hitstopTimer = fromParry ? 0.15 : 0.1;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+        this._addShake(0.42);
+        this._rumble(0.75, 0.55, 180);
       },
       onParrySuccess: () => {
         if (this.isTraining) {
-          this.hud.showTrainingCallout('格擋成功！', 'gold');
+          this.hud.showTrainingCallout(callouts.parrySuccess, 'gold');
         } else {
           this.stats.parries += 1;
         }
+        this._rumble(0.85, 0.7, 175);
         this.hud.flashParry();
       },
       onPerfectDodge: () => {
         if (this.isTraining) {
-          this.hud.showTrainingCallout('完美閃避！', 'cyan');
+          this.hud.showTrainingCallout(callouts.perfectDodge, 'cyan');
         } else {
           this.stats.perfectDodges += 1;
         }
       },
+      onTrainingGrabCaught: () => {
+        if (this.isTraining) {
+          this.hud.showTrainingCallout(callouts.grabCaught, 'danger');
+        }
+        this._addShake(0.32);
+        this._rumble(0.65, 0.45, 160);
+      },
       onBlock: () => {
         this.hitstopTimer = 0.04;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.22);
+        this._addShake(0.22);
+        this._rumble(0.38, 0.3, 85);
       },
       onPartialParry: (dmg = 0) => {
         if (this.isTraining) {
-          this.hud.showTrainingCallout('勉強格擋', 'danger');
+          this.hud.showTrainingCallout(callouts.partialParry, 'danger');
         } else {
           this.stats.hitsTaken += 1;
         }
         this.hitstopTimer = 0.065;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.34);
+        this._addShake(0.34);
+        this._rumble(0.6, 0.45, 140);
         if (dmg > 0) this.hud.flashDamage();
       },
       onGuardBreak: () => {
         if (this.isTraining) {
-          this.hud.showTrainingCallout('防禦崩潰！', 'danger');
+          this.hud.showTrainingCallout(callouts.guardBreak, 'danger');
         }
         this.hitstopTimer = 0.09;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.45);
+        this._addShake(0.45);
+        this._rumble(0.9, 0.6, 260);
         this.hud.flashDamage();
       },
       onPlayerDamaged: (dmg = 0) => {
         if (!this.isTraining) this.stats.hitsTaken += 1;
         this.hitstopTimer = 0.055;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.28);
+        this._addShake(0.28);
+        this._rumble(0.55, 0.4, 130);
         if (dmg > 0) this.hud.flashDamage();
+      },
+      onStatusProc: (_type, _dmg) => {
+        this._addShake(0.52);
+        this._rumble(0.9, 0.7, 260);
+        this.hud.flashDamage();
       },
       onBossGrabCatch: () => {
         this.hitstopTimer = 0.07;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.42);
+        this._addShake(0.42);
+        this._rumble(0.75, 0.5, 220);
         this.hud.flashDamage();
       },
       onCriticalStart: () => {
         if (this.isTraining) {
-          this.hud.showTrainingCallout('致命一擊！', 'gold');
+          this.hud.showTrainingCallout(callouts.critical, 'gold');
         } else {
           this.stats.criticals += 1;
         }
@@ -937,7 +1416,8 @@ class EmberKnightGame {
         }
         this.hud.addBossDamageNumber(dmg);
         this.hitstopTimer = 0.08;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.34);
+        this._addShake(0.34);
+        this._rumble(0.7, 0.45, 160);
       },
       onCriticalStage2: (dmg) => {
         if (this.isTraining) {
@@ -948,7 +1428,8 @@ class EmberKnightGame {
           this.hud.addBossDamageNumber(dmg);
         }
         this.hitstopTimer = 0.14;
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.6);
+        this._addShake(0.6);
+        this._rumble(1.0, 0.8, 280);
         this.hud.flashParry();
       },
       onCriticalEnd: () => {
@@ -964,37 +1445,65 @@ class EmberKnightGame {
       onPhaseChange: (phase) => {
         this.arena.setPhase(phase);
         this.bgm.setMode(phase >= 3 ? 'PHASE3' : 'PHASE2', true);
-        this.shakeIntensity = Math.max(this.shakeIntensity, phase >= 3 ? 0.50 : 0.35);
+        this._addShake(phase >= 3 ? 0.50 : 0.35);
+        this._rumble(0.85, 0.55, 320);
       },
       onPhase2Start: () => {
         this.arena.setPhase(2);
         this.bgm.setMode('PHASE2', true);
-        this.shakeIntensity = Math.max(this.shakeIntensity, 0.35);
+        this._addShake(0.35);
+        this._rumble(0.75, 0.45, 280);
       },
       onCameraShake: (amount) => {
-        this.shakeIntensity = Math.max(this.shakeIntensity, amount);
+        this._addShake(amount);
+        if (amount >= 0.45) this._rumble(Math.min(1, amount), amount * 0.6, 150);
       },
       onPlayerDeath: () => {
         if (this.pendingVictory !== null) return;
         this.bgm.setMode('SILENT');
         this.pendingVictory = false;
         this.resultDelayTimer = 1.65;
+        this._rumble(0.95, 0.5, 420);
       },
       onBossDeath: () => {
         if (this.pendingVictory !== null) return;
         this.bgm.setMode('SILENT');
         this.pendingVictory = true;
         this.resultDelayTimer = 2.45;
+        this._rumble(0.8, 0.6, 360);
       },
     };
   }
 
   _updateCamera(dt) {
     if (this.mode === 'TITLE') {
-      // Dramatic circling vista of the Low Poly Colosseum & Ashval
+      // Dramatic circling vista of the Low Poly Colosseum & Boss
       const angle = this.elapsed * 0.22;
       this.camera.position.set(Math.sin(angle) * 14.5, 5.2, Math.cos(angle) * 14.5 - 2.0);
       this.camera.lookAt(0, 2.2, -3.5);
+      return;
+    }
+
+    // Skippable 1.6s Fog-Gate Boss Intro Sweep: low heroic Boss reveal -> behind the Knight!
+    if (this.introTimer > 0 && !this.isTraining && this.boss) {
+      const p = 1 - Math.max(0, this.introTimer) / this.introDuration;
+      const e = p * p * (3 - 2 * p);
+      const scaleH = Math.min(2.4, this.boss.rigScale ?? 1.0);
+      const startPos = new THREE.Vector3(this.boss.pos.x + 3.4, 1.9 + scaleH * 0.7, this.boss.pos.z + 5.6);
+      const endPos = new THREE.Vector3(this.player.pos.x + 0.7, this.boss.cameraHeight || 3.9, this.player.pos.z + (this.boss.cameraDist || 7.8));
+      const startLook = new THREE.Vector3(this.boss.pos.x, 1.8 * scaleH, this.boss.pos.z);
+      const endLook = new THREE.Vector3().lerpVectors(this.player.pos, this.boss.pos, 0.42);
+      endLook.y += this.boss.cameraLookY || 1.75;
+
+      this.camCurrentPos.lerpVectors(startPos, endPos, e);
+      this.camCurrentLook.lerpVectors(startLook, endLook, e);
+      const introFov = 42 + 8 * e;
+      if (Math.abs(this.camera.fov - introFov) > 0.05) {
+        this.camera.fov = introFov;
+        this.camera.updateProjectionMatrix();
+      }
+      this.camera.position.copy(this.camCurrentPos);
+      this.camera.lookAt(this.camCurrentLook);
       return;
     }
 
@@ -1036,6 +1545,17 @@ class EmberKnightGame {
       this.player.pos.y + targetHeight,
       this.player.pos.z + Math.cos(this.camYaw) * targetDist + rightZ * shoulderOffset
     );
+
+    // Elastic Arena-Edge Camera Clamp: prevents perimeter wall-jamming against Giant Bosses!
+    const camR = Math.hypot(desiredPos.x, desiredPos.z);
+    const maxCamR = ARENA_RADIUS + 2.0;
+    if (camR > maxCamR) {
+      const overflow = camR - maxCamR;
+      const s = maxCamR / camR;
+      desiredPos.x *= s;
+      desiredPos.z *= s;
+      desiredPos.y += Math.min(2.6, overflow * 0.42);
+    }
 
     const desiredLook = new THREE.Vector3();
     if (isCrit && critTarget) {
@@ -1092,85 +1612,114 @@ class EmberKnightGame {
 
     if (this.paused) {
       this._pollMenuGamepad(rawDt);
-      this.renderer.render(this.scene, this.camera);
+      this._renderFrame();
       return;
     }
 
     this.elapsed += rawDt;
 
     if (this.mode === 'PLAYING') {
-      if (!this.isTraining && this.pendingVictory === null) {
-        this.stats.time += rawDt;
-      }
-
       const activeTarget = this.isTraining ? this.trainingDummy : this.boss;
       const lockedTarget = this.getLockedTarget();
 
-      // Hitstop freeze frames for crunchy impact feel
-      if (this.hitstopTimer > 0) {
-        this.hitstopTimer -= rawDt;
+      // Auto-skip intro if a script/test directly forces boss out of neutral
+      if (this.introTimer > 0 && !this.isTraining && this.boss && this.boss.state !== 'NEUTRAL') {
+        this.skipIntro();
+      }
+
+      if (this.introTimer > 0 && !this.isTraining) {
+        this._readInput(rawDt); // Polls gamepad for instant skip
+        this.introTimer = Math.max(0, this.introTimer - rawDt);
+        if (this.introTimer <= 0) this.hud.setIntroHintVisible(false);
+        this.vfx.update(rawDt, null);
       } else {
-        const input = this._readInput(rawDt);
-        const cbs = this._callbacks();
-        this.player.update(rawDt, input, this.camYaw, activeTarget, cbs, lockedTarget);
-        if (this.isTraining) {
-          this.sparring.update(rawDt, this.player, cbs);
-          this.vfx.update(rawDt, null);
+        if (!this.isTraining && this.pendingVictory === null) {
+          this.stats.time += rawDt;
+        }
+
+        // Hitstop freeze frames for crunchy impact feel
+        if (this.hitstopTimer > 0) {
+          this.hitstopTimer -= rawDt;
         } else {
-          this.boss.update(rawDt, this.player, cbs);
-          this.vfx.update(
-            rawDt,
-            (proj) => {
-              if (this.pendingVictory !== null) return false;
-              // Exact oriented-box (OBB) collision matching the 3.4m x 0.55m flame wall!
-              const dx = this.player.pos.x - proj.group.position.x;
-              const dz = this.player.pos.z - proj.group.position.z;
-              const along = dx * proj.dir.x + dz * proj.dir.z;
-              const across = dx * -proj.dir.z + dz * proj.dir.x;
-              if (Math.abs(along) < proj.halfDepth && Math.abs(across) < proj.halfWidth) {
-                this.player.receiveBossAttack(
-                  {
-                    damage: proj.damage,
-                    staminaDrain: 35,
-                    parryable: false,
-                    fire: true,
-                    knockback: 3.0,
-                    threatDir: { x: -proj.dir.x, z: -proj.dir.z },
-                  },
-                  this.boss,
-                  cbs
-                );
-                return true;
-              }
-              return false;
-            },
-            () => {
-              this.sound.playGroundSlam(true);
-              this.shakeIntensity = Math.max(this.shakeIntensity, 0.44);
-            },
-            (fw) => {
-              if (this.pendingVictory !== null) return false;
-              for (const pl of fw.pillars) {
-                const d = Math.hypot(this.player.pos.x - pl.x, this.player.pos.z - pl.z);
-                if (d <= fw.pillarRadius) {
+          const input = this._readInput(rawDt);
+          const cbs = this._callbacks();
+          this.player.update(rawDt, input, this.camYaw, activeTarget, cbs, lockedTarget);
+          if (this.player.flasks < this._prevFlasks) {
+            this.stats.flasksUsed += this._prevFlasks - this.player.flasks;
+          }
+          this._prevFlasks = this.player.flasks;
+
+          if (this.isTraining) {
+            this.sparring.update(rawDt, this.player, cbs);
+            this.vfx.update(rawDt, null);
+          } else {
+            this.boss.update(rawDt, this.player, cbs);
+            this.vfx.update(
+              rawDt,
+              (proj) => {
+                if (this.pendingVictory !== null) return false;
+                // Exact oriented-box (OBB) collision matching the 3.4m x 0.55m flame wall!
+                const dx = this.player.pos.x - proj.group.position.x;
+                const dz = this.player.pos.z - proj.group.position.z;
+                const along = dx * proj.dir.x + dz * proj.dir.z;
+                const across = dx * -proj.dir.z + dz * proj.dir.x;
+                if (Math.abs(along) < proj.halfDepth && Math.abs(across) < proj.halfWidth) {
                   this.player.receiveBossAttack(
                     {
-                      damage: fw.damage,
-                      staminaDrain: 44,
+                      damage: proj.damage,
+                      staminaDrain: 35,
                       parryable: false,
-                      fire: true,
-                      knockback: 3.4,
-                      threatPos: { x: pl.x, z: pl.z },
+                      fire: !proj.frost,
+                      knockback: 3.0,
+                      threatDir: { x: -proj.dir.x, z: -proj.dir.z },
+                      bleed: proj.bleed || 0,
+                      frost: proj.frost || 0,
                     },
                     this.boss,
                     cbs
                   );
                   return true;
                 }
+                return false;
+              },
+              () => {
+                this.sound.playGroundSlam(true);
+                this._addShake(0.44);
+                this._rumble(0.55, 0.35, 130);
+              },
+              (fw) => {
+                if (this.pendingVictory !== null) return false;
+                for (const pl of fw.pillars) {
+                  const d = Math.hypot(this.player.pos.x - pl.x, this.player.pos.z - pl.z);
+                  if (d <= fw.pillarRadius) {
+                    this.player.receiveBossAttack(
+                      {
+                        damage: fw.damage,
+                        staminaDrain: 44,
+                        parryable: false,
+                        fire: !fw.frost && !fw.bleed,
+                        knockback: 3.4,
+                        threatPos: { x: pl.x, z: pl.z },
+                        bleed: fw.bleed || 0,
+                        frost: fw.frost || 0,
+                      },
+                      this.boss,
+                      cbs
+                    );
+                    return true;
+                  }
+                }
+                return false;
+              },
+              (hp) => {
+                if (this.pendingVictory !== null) return;
+                const d = Math.hypot(this.player.pos.x - hp.x, this.player.pos.z - hp.z);
+                if (d <= hp.radius) {
+                  this.player.applyHazardDamage(hp.damage, cbs);
+                }
               }
-              return false;
-            }
-          );
+            );
+          }
         }
       }
 
@@ -1178,12 +1727,45 @@ class EmberKnightGame {
         this.resultDelayTimer -= rawDt;
         if (this.resultDelayTimer <= 0) {
           this.mode = 'RESULT';
+          this._exitPointerLock();
           let nextBoss = null;
+          let rushOpts = null;
+          let displayStats = this.stats;
+
           if (this.pendingVictory) {
-            this.progress = markBossDefeated(this.selectedBossId, this.stats.time);
-            nextBoss = getNextPlayableBoss(this.selectedBossId);
+            const noHit = this.stats.hitsTaken === 0;
+            const noFlask = this.stats.flasksUsed === 0;
+            this.progress = markBossDefeated(this.selectedBossId, this.stats.time, { noHit, noFlask });
+
+            if (this.bossRushActive) {
+              this.bossRushStats.time += this.stats.time;
+              this.bossRushStats.parries += this.stats.parries;
+              this.bossRushStats.criticals += this.stats.criticals;
+              this.bossRushStats.perfectDodges += this.stats.perfectDodges;
+              this.bossRushStats.hitsTaken += this.stats.hitsTaken;
+              this.bossRushStats.flasksUsed += this.stats.flasksUsed;
+              this.bossRushFlasks = Math.min(this.player.maxFlasks, this.player.flasks + 2);
+
+              const completed = this.bossRushIndex >= BOSS_ROSTER.length - 1;
+              if (completed) {
+                this.progress = markBossRushComplete(this.bossRushStats.time, {
+                  noHit: this.bossRushStats.hitsTaken === 0,
+                });
+                displayStats = this.bossRushStats;
+                this.bossRushActive = false;
+                rushOpts = { active: false, completed: true, index: BOSS_ROSTER.length - 1, total: BOSS_ROSTER.length };
+              } else {
+                nextBoss = BOSS_ROSTER[this.bossRushIndex + 1];
+                rushOpts = { active: true, completed: false, index: this.bossRushIndex, total: BOSS_ROSTER.length };
+              }
+            } else {
+              nextBoss = getNextPlayableBoss(this.selectedBossId);
+            }
+          } else if (this.bossRushActive) {
+            rushOpts = { active: true, completed: false, index: this.bossRushIndex, total: BOSS_ROSTER.length };
           }
-          this.hud.showResult(this.pendingVictory, this.stats, nextBoss);
+
+          this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts);
           this._syncGamepadEdges();
           this.bgm.setMode(this.pendingVictory ? 'VICTORY' : 'DEFEAT');
         }
@@ -1198,7 +1780,7 @@ class EmberKnightGame {
       this.arena.update(rawDt, this.elapsed);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this._renderFrame();
   }
 }
 

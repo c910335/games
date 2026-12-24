@@ -290,6 +290,7 @@ export class BgmEngine {
     this.mode = 'SILENT'; // SILENT | TITLE | PHASE1 | PHASE2 | VICTORY | DEFEAT
     this.bossTheme = 'ashval'; // 'ashval' | 'veyra'
     this.enabled = true;
+    this.volume = 1.0;
     this.ducked = false;
 
     this.masterGain = null;
@@ -347,7 +348,8 @@ export class BgmEngine {
       comp.connect(ctx.destination);
 
       this.masterGain = ctx.createGain();
-      this.masterGain.gain.value = this.enabled ? 0.38 : 0.0001;
+      this.masterGain.gain.value =
+        this.enabled && this.volume > 0.001 ? Math.max(0.0001, 0.38 * this.volume) : 0.0001;
       this.masterGain.connect(comp);
 
       // Massive 3.6-second cavernous Gothic Cathedral Convolver Reverb
@@ -393,6 +395,11 @@ export class BgmEngine {
     return this.enabled;
   }
 
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    this._updateGain(0.12);
+  }
+
   setDucked(ducked) {
     this.ducked = ducked;
     this._updateGain(0.25);
@@ -403,7 +410,7 @@ export class BgmEngine {
     const ctx = this.sound.ctx;
     const now = ctx.currentTime;
     let target = 0.0001;
-    if (this.enabled && this.mode !== 'SILENT') {
+    if (this.enabled && this.volume > 0.001 && this.mode !== 'SILENT') {
       const levels = {
         TITLE: 0.28,
         PHASE1: 0.37,
@@ -412,8 +419,8 @@ export class BgmEngine {
         VICTORY: 0.34,
         DEFEAT: 0.33,
       };
-      const base = levels[this.mode] ?? 0.36;
-      target = this.ducked ? base * 0.35 : base;
+      const base = (levels[this.mode] ?? 0.36) * this.volume;
+      target = Math.max(0.0001, this.ducked ? base * 0.35 : base);
     }
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);

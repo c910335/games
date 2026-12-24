@@ -477,13 +477,13 @@ export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
   }
 
   return {
-    forge: buildForge(),
-    crypt: buildCrypt(),
-    storm: buildStormAltar(),
-    bloodmoon: buildBloodmoonForest(),
-    frost: buildFrostThrone(),
-    sanctum: buildDawnSanctum(),
-    astral: buildAstralLake(),
-    eclipse: buildEclipseSummit(),
+    forge: buildForge,
+    crypt: buildCrypt,
+    storm: buildStormAltar,
+    bloodmoon: buildBloodmoonForest,
+    frost: buildFrostThrone,
+    sanctum: buildDawnSanctum,
+    astral: buildAstralLake,
+    eclipse: buildEclipseSummit,
   };
 }

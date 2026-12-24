@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>餘燼騎士 — Low Poly 類魂 Boss 戰</title>
-    <script type="module" crossorigin src="./assets/index-DuYfI8Ld.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-vendor-COLIvAVo.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BxmDUxC8.css">
+    <script type="module" crossorigin src="./assets/index-Dt_nErjb.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-vendor-BvnGS8Rx.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CqedmUQZ.css">
   </head>
   <body>
     <div id="game-root">
@@ -38,10 +38,24 @@
             </div>
           </div>
 
+          <!-- Status Effect Buildup Bars (Zero clutter: strictly hidden whenever <= 0) -->
+          <div id="status-bleed-row" class="status-gauge-row hidden">
+            <span id="status-bleed-label" class="status-gauge-label bleed-label">出血</span>
+            <div class="bar-track status-track">
+              <div id="status-bleed-fill" class="bar-fill bleed-fill"></div>
+            </div>
+          </div>
+          <div id="status-frost-row" class="status-gauge-row hidden">
+            <span id="status-frost-label" class="status-gauge-label frost-label">凍傷</span>
+            <div class="bar-track status-track">
+              <div id="status-frost-fill" class="bar-fill frost-fill"></div>
+            </div>
+          </div>
+
           <div class="player-subrow">
-            <div class="flask-box" id="flask-box" title="按 R 飲用原素瓶">
+            <div class="flask-box" id="flask-box" title="R">
               <span class="flask-icon" aria-hidden="true">◆</span>
-              <span class="flask-name">原素瓶</span>
+              <span id="flask-name-label" class="flask-name">原素瓶</span>
               <span id="flask-count" class="flask-count">3</span>
               <kbd>R</kbd>
             </div>
@@ -53,9 +67,12 @@
           </div>
         </section>
 
+        <!-- Top-Center: Subtle Boss Rush Progress Pill (ONLY during Ten Lords Boss Rush) -->
+        <div id="boss-rush-pill" class="boss-rush-pill hidden" aria-live="polite">十王連戰 1 / 10</div>
+
         <!-- Top-Right: Quick Help Button -->
         <div class="top-right-controls">
-          <button type="button" id="sparring-toggle-btn" class="hud-btn hidden" title="切換演武人偶是否揮刀">人偶攻擊：開</button>
+          <button type="button" id="sparring-toggle-btn" class="hud-btn hidden" title="循環切換演武人偶練習模式">人偶：彈反練習</button>
           <button type="button" id="enter-boss-btn" class="hud-btn gold-btn hidden">踏入霧門（挑戰 Boss）</button>
           <button type="button" id="bgm-btn" class="hud-btn" title="切換背景音樂">BGM：開</button>
           <button type="button" id="mute-btn" class="hud-btn" title="切換戰鬥音效">音效：開</button>
@@ -66,14 +83,20 @@
             command="show-modal"
             commandfor="controls-dialog"
           >
-            操作說明 (Esc)
+            選單 / 設定 (Esc)
           </button>
         </div>
 
-        <!-- 3D Projected Lock-On Marker -->
+        <!-- 3D Projected Lock-On / Golden Execution Marker -->
         <div id="lockon-reticle" class="lockon-reticle hidden" aria-hidden="true">
           <div class="reticle-core"></div>
         </div>
+
+        <!-- Off-Screen Threat Directional Arc (airborne flyers / off-screen casters only) -->
+        <div id="threat-arc" class="threat-arc hidden" aria-hidden="true"></div>
+
+        <!-- Fog-Gate Boss Intro Skip Prompt (only during 1.6s intro sweep) -->
+        <div id="intro-skip-hint" class="intro-skip-hint hidden" aria-hidden="true">按任意鍵跳過演出</div>
 
         <!-- Training Grounds Combat Callout (ONLY shown in Training Grounds; never in Boss battles) -->
         <div id="training-callout" class="training-callout hidden" aria-live="polite"></div>
@@ -97,8 +120,8 @@
         <section id="training-hud" class="training-hud hidden" aria-label="演武場練習狀態">
           <div class="training-header">
             <div class="boss-title-group">
-              <span class="boss-name">演武場・實戰對練</span>
-              <span class="boss-subtitle">TRAINING GROUNDS — 靠近演武人偶練習防禦、彈反與致命一擊（無傷害）</span>
+              <span id="training-title-name" class="boss-name">演武場・實戰對練</span>
+              <span id="training-title-subtitle" class="boss-subtitle">TRAINING GROUNDS — 靠近演武人偶練習防禦、彈反、閃避抓技與致命一擊（無傷害）</span>
             </div>
             <span id="training-damage-counter" class="boss-damage-counter"></span>
           </div>
@@ -106,7 +129,7 @@
             <span id="training-action-label" class="training-badge">待機 IDLE</span>
             <span id="training-window-badge" class="training-window">準備就緒</span>
             <div class="training-charge-wrap">
-              <span class="poise-label">蓄力 CHARGE</span>
+              <span id="training-charge-label" class="poise-label">蓄力 CHARGE</span>
               <div class="training-charge-track">
                 <div id="training-charge-fill" class="bar-fill training-charge-fill"></div>
               </div>
@@ -115,7 +138,7 @@
         </section>
 
         <!-- Bottom-Right: Compact Controls Strip -->
-        <aside class="keybind-strip" aria-label="快捷鍵提示">
+        <aside id="keybind-strip" class="keybind-strip" aria-label="快捷鍵提示">
           <span><kbd>WASD</kbd> 移動</span>
           <span><kbd>Space</kbd> 翻滾</span>
           <span><kbd>Shift</kbd> 衝刺</span>
@@ -130,14 +153,17 @@
       <!-- Title / Fog Gate Overlay -->
       <div id="title-screen" class="overlay-screen">
         <div class="title-card">
-          <p class="eyebrow">LOW POLY SOULS-LIKE • TEN LORDS PANTHEON</p>
-          <h1 class="game-title">餘燼騎士</h1>
-          <p class="game-subtitle">EMBER KNIGHT — PANTHEON OF THE TEN LORDS</p>
+          <p id="title-eyebrow" class="eyebrow">LOW POLY SOULS-LIKE • TEN LORDS PANTHEON</p>
+          <h1 id="game-title-heading" class="game-title">餘燼騎士</h1>
+          <p id="game-subtitle-text" class="game-subtitle">EMBER KNIGHT — PANTHEON OF THE TEN LORDS</p>
           <div class="title-divider"></div>
 
           <div class="pantheon-header">
-            <span class="pantheon-title">十王殿堂（依序擊敗解鎖）</span>
+            <span id="pantheon-title-text" class="pantheon-title">十王殿堂（依序擊敗解鎖）</span>
             <div class="pantheon-header-right">
+              <button type="button" id="lang-toggle-btn" class="difficulty-btn" title="Switch Language / 切換語言 / 言語切替">◈ 正體中文</button>
+              <button type="button" id="difficulty-toggle-btn" class="difficulty-btn" title="切換標準模式與苦難模式（Boss 血量 ×1.6）">難度：標準</button>
+              <button type="button" id="title-menu-btn" class="difficulty-btn" command="show-modal" commandfor="controls-dialog">說明 / 設定</button>
               <span id="pantheon-progress" class="pantheon-progress">已討伐 0 / 10</span>
               <button type="button" id="reset-progress-btn" class="reset-progress-btn hidden">重置進度</button>
             </div>
@@ -148,11 +174,14 @@
             <button type="button" id="start-btn" class="souls-btn" autofocus>
               踏入霧門 — 挑戰餘燼騎士
             </button>
+            <button type="button" id="boss-rush-btn" class="souls-btn rush-btn hidden" title="連續討伐十王（每場恢復 2 瓶原素瓶）">
+              十王連戰
+            </button>
             <button type="button" id="training-btn" class="souls-btn secondary-btn">
               演武場 — 自由試動作
             </button>
           </div>
-          <p class="hint-line">WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 彈反・R 喝水（支援手把）</p>
+          <p id="title-hint-line" class="hint-line">WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 彈反・R 喝水（支援手把）</p>
         </div>
       </div>
 
@@ -170,50 +199,95 @@
         </div>
       </div>
 
-      <!-- Native Modal Dialog for Pause & Controls -->
+      <!-- Native Modal Dialog for Pause, Controls & Settings -->
       <dialog id="controls-dialog" aria-labelledby="controls-dialog-title" closedby="any">
-        <h1 id="controls-dialog-title">戰鬥指南與操作說明</h1>
-        <p class="dialog-lead">遊戲已暫停。熟悉下列機制可大幅提升勝率：</p>
+        <div class="dialog-header-row">
+          <div>
+            <h1 id="controls-dialog-title">戰鬥指南與遊戲設定</h1>
+            <p id="controls-dialog-lead" class="dialog-lead">遊戲已暫停。可查閱操作攻略或即時調整語言、音量與畫面：</p>
+          </div>
+          <div class="dialog-tabs" role="tablist" aria-label="選單分頁">
+            <button type="button" id="tab-guide-btn" class="dialog-tab active" role="tab" aria-selected="true" aria-controls="panel-guide">操作與攻略</button>
+            <button type="button" id="tab-settings-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-settings">遊戲設定</button>
+          </div>
+        </div>
 
-        <div class="dialog-grid">
+        <div id="panel-guide" class="dialog-grid" role="tabpanel" aria-labelledby="tab-guide-btn">
           <div class="dialog-section">
-            <h2>鍵盤 / 滑鼠操作</h2>
-            <ul>
+            <h2 id="guide-kb-title">鍵盤 / 滑鼠操作</h2>
+            <ul id="guide-kb-list">
               <li><kbd>W A S D</kbd>：角色移動（鎖定時繞圈移動）</li>
-              <li><kbd>Space</kbd>：翻滾閃避（內含無敵幀，消耗精力）</li>
-              <li><kbd>Shift</kbd>：按住衝刺（快速拉開或貼近）</li>
-              <li><kbd>滑鼠左鍵</kbd> 或 <kbd>J</kbd>：輕攻擊（三段連擊；Boss 失衡時於正面按下觸發<strong>致命一擊</strong>）</li>
-              <li><kbd>E</kbd> 或 <kbd>K</kbd>：重攻擊（短按普通重擊；<strong>按住蓄力</strong>至劍身閃光可使出滿蓄力重擊）</li>
-              <li><kbd>滑鼠右鍵</kbd> 或 <kbd>L</kbd>：按住舉盾防禦（減傷並消耗精力，精力歸零會破防）</li>
-              <li><kbd>F</kbd> 或 <kbd>Q</kbd>：盾牌彈反（攻擊命中前瞬間彈開，直接使 Boss 失衡）</li>
-              <li><kbd>R</kbd>：飲用原素瓶（每場 3 瓶，飲用時移動變慢）</li>
-              <li><kbd>Tab</kbd> 或 <kbd>中鍵</kbd>：鎖定 / 解除鎖定；雙子戰可用 <kbd>C</kbd> / <kbd>滾輪</kbd> 切換目標</li>
             </ul>
           </div>
           <div class="dialog-section">
-            <h2>手把操作（Xbox / PlayStation）</h2>
-            <ul>
-              <li><kbd>左搖桿</kbd>：角色移動（<kbd>右搖桿</kbd> 自由視角旋轉，雙子鎖定時左右撥動切換目標）</li>
-              <li><kbd>B</kbd> / <kbd>○</kbd>：<strong>輕按放開翻滾</strong>、<strong>按住衝刺</strong>（類魂操作，衝刺不會誤翻）</li>
-              <li><kbd>RB</kbd> / <kbd>R1</kbd>：輕攻擊（三段連擊；Boss 失衡時於正面按下發動<strong>致命一擊</strong>）</li>
-              <li><kbd>RT</kbd> / <kbd>R2</kbd>：重攻擊（短按普通重擊；<strong>按住蓄力</strong>發動滿蓄力重擊）</li>
-              <li><kbd>LB</kbd> / <kbd>L1</kbd>：按住舉盾防禦</li>
-              <li><kbd>LT</kbd> / <kbd>L2</kbd>：盾牌彈反</li>
-              <li><kbd>X</kbd> / <kbd>□</kbd>：飲用原素瓶</li>
-              <li><kbd>R3</kbd>：鎖定 / 解除鎖定；<kbd>十字鍵左右</kbd>：雙子戰切換目標</li>
-              <li><kbd>Start</kbd> / <kbd>Options</kbd>：暫停與開啟指南；<kbd>Select</kbd>：演武場切換人偶攻擊</li>
-              <li><strong>選單導覽</strong>：十字鍵／左搖桿選擇、<kbd>A</kbd>/<kbd>✕</kbd> 確認、<kbd>B</kbd>/<kbd>○</kbd> 返回、<kbd>Y</kbd>/<kbd>△</kbd> 進入演武場</li>
+            <h2 id="guide-pad-title">手把操作（Xbox / PlayStation）</h2>
+            <ul id="guide-pad-list">
+              <li><kbd>左搖桿</kbd>：角色移動</li>
             </ul>
           </div>
           <div class="dialog-section dialog-section--full">
-            <h2>Boss 攻略要點</h2>
-            <ul>
-              <li><strong>彈反與紅光辨識</strong>：Boss 劍鋒出現<strong>金色閃光</strong>並開始揮斬的瞬間按 <kbd>F</kbd> / <kbd>LT</kbd> 完美彈反；出現<strong>紅色閃光</strong>代表不可彈反（硬彈會觸發<strong>勉強格擋</strong>：僅部分減傷並消耗 1.55 倍精力，極易破防，建議翻滾躲避）。</li>
-              <li><strong>擒拿抓技（無視防禦／彈反）</strong>：Boss 護手或鐮刀亮起<strong>紫紅暗焰</strong>並俯身突進時，舉盾與彈反皆完全無效，必須用<strong>翻滾無敵幀</strong>躲開，閃過後會有絕佳輸出空檔！</li>
-              <li><strong>架勢與致命一擊</strong>：持續以重攻擊、蓄力重擊或彈反累積 Boss 的隱藏架勢失衡值，打滿後 Boss 會跪地失衡並露出金色處決印記，衝到正面（巨型 Boss 為頭部）按輕攻處決！</li>
-              <li><strong>舉盾與彈反強敵（艾爾德）</strong>：敵方舉盾時連砍輕攻會觸發盾衝反擊，建議用<strong>重攻擊破盾</strong>或繞背；敵方進入金色<strong>盾反架勢</strong>時請勿正面輕攻，改用<strong>滿蓄力重擊（無法被彈反）</strong>破架、繞背或等待架勢結束。</li>
-              <li><strong>韌性與多階段復活</strong>：輕量 Boss（薇拉、莫爾凱、諾克斯）平時可被打斷硬直，重裝／巨型 Boss 則需靠彈反或重擊破防；部分強敵一條血歸零後將觸發復活回滿血，終盤強敵更擁有<strong>第三階段</strong>終極覺醒！</li>
+            <h2 id="guide-boss-title">Boss 攻略要點</h2>
+            <ul id="guide-boss-list">
+              <li><strong>彈反與紅光辨識</strong></li>
             </ul>
+          </div>
+        </div>
+
+        <div id="panel-settings" class="settings-panel hidden" role="tabpanel" aria-labelledby="tab-settings-btn">
+          <div class="setting-row">
+            <label id="label-setting-lang" for="setting-language">顯示語言 (Language)</label>
+            <div class="setting-control">
+              <select id="setting-language" class="setting-select">
+                <option value="zh-Hant">正體中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-bgm" for="setting-bgm-vol">背景音樂音量 (BGM)</label>
+            <div class="setting-control">
+              <input type="range" id="setting-bgm-vol" min="0" max="100" step="5" value="100" />
+              <span id="setting-bgm-vol-val" class="setting-val">100%</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-sfx" for="setting-sfx-vol">戰鬥音效音量 (SFX)</label>
+            <div class="setting-control">
+              <input type="range" id="setting-sfx-vol" min="0" max="100" step="5" value="85" />
+              <span id="setting-sfx-vol-val" class="setting-val">85%</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-sens" for="setting-mouse-sens">自由視角滑鼠靈敏度</label>
+            <div class="setting-control">
+              <input type="range" id="setting-mouse-sens" min="0.5" max="2.0" step="0.1" value="1.0" />
+              <span id="setting-mouse-sens-val" class="setting-val">1.0×</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-plock" for="setting-pointer-lock">自由視角鎖定游標 (Pointer Lock)</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-pointer-lock" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-bloom" for="setting-bloom">輝光後製特效 (Bloom)</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-bloom" checked />
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-shake" for="setting-reduced-shake">減緩畫面震動與全螢幕閃光</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-reduced-shake" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <label id="label-setting-rumble" for="setting-rumble">手把震動回饋 (Haptics)</label>
+            <div class="setting-control">
+              <input type="checkbox" id="setting-rumble" checked />
+            </div>
           </div>
         </div>
 
@@ -221,7 +295,7 @@
           <button type="submit" value="title" id="dialog-title-btn" class="hud-btn">返回十王殿堂</button>
           <button type="submit" value="training" id="dialog-training-btn" class="hud-btn">前往演武場練習</button>
           <button type="submit" value="restart" id="dialog-restart-btn" class="hud-btn danger-btn">重新開始</button>
-          <button type="submit" value="resume" class="souls-btn small-btn" autofocus>繼續</button>
+          <button type="submit" value="resume" id="dialog-resume-btn" class="souls-btn small-btn" autofocus>繼續</button>
         </form>
       </dialog>
     </div>

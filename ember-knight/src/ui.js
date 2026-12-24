@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { t, getBossLocalized } from './i18n.js';
 
 export class HudController {
   constructor() {
@@ -46,24 +47,40 @@ export class HudController {
     this.nextBossBtn = document.getElementById('next-boss-btn');
 
     this.lockonReticle = document.getElementById('lockon-reticle');
+    this.threatArc = document.getElementById('threat-arc');
+    this.bossRushPill = document.getElementById('boss-rush-pill');
+    this.introSkipHint = document.getElementById('intro-skip-hint');
+    this.bossRushBtn = document.getElementById('boss-rush-btn');
+    this.difficultyToggleBtn = document.getElementById('difficulty-toggle-btn');
+
+    this.bleedRow = document.getElementById('status-bleed-row');
+    this.bleedFill = document.getElementById('status-bleed-fill');
+    this.frostRow = document.getElementById('status-frost-row');
+    this.frostLabel = document.getElementById('status-frost-label');
+    this.frostFill = document.getElementById('status-frost-fill');
 
     this.damageFlash = document.getElementById('damage-flash');
     this.parryFlash = document.getElementById('parry-flash');
+    this.reducedFlash = false;
 
     this.comboDamage = 0;
     this.comboDamageTimer = 0;
     this.calloutTimer = 0;
     this._projVec = new THREE.Vector3();
+    this._threatVec = new THREE.Vector3();
   }
 
   showTitle() {
     this.titleScreen.classList.remove('hidden');
     this.hud.classList.add('hidden');
     this.resultScreen.classList.add('hidden');
+    this.bossRushPill?.classList.add('hidden');
+    this.introSkipHint?.classList.add('hidden');
+    this.threatArc?.classList.add('hidden');
     this.clearTrainingCallout();
   }
 
-  showGame(isTraining = false) {
+  showGame(isTraining = false, { bossRushIndex = -1, bossRushTotal = 10 } = {}) {
     this.titleScreen.classList.add('hidden');
     this.resultScreen.classList.add('hidden');
     this.hud.classList.remove('hidden');
@@ -72,11 +89,30 @@ export class HudController {
     this.trainingHud.classList.toggle('hidden', !isTraining);
     this.sparringToggleBtn.classList.toggle('hidden', !isTraining);
     this.enterBossBtn.classList.toggle('hidden', !isTraining);
+    if (this.bossRushPill) {
+      if (!isTraining && bossRushIndex >= 0) {
+        this.bossRushPill.textContent = t('bossRushPill', bossRushIndex + 1, bossRushTotal);
+        this.bossRushPill.classList.remove('hidden');
+      } else {
+        this.bossRushPill.classList.add('hidden');
+      }
+    }
     this.comboDamage = 0;
     this.comboDamageTimer = 0;
     this.bossDamageCounter.textContent = '';
     this.trainingDamageCounter.textContent = '';
     this.clearTrainingCallout();
+  }
+
+  setIntroHintVisible(visible) {
+    this.introSkipHint?.classList.toggle('hidden', !visible);
+  }
+
+  setDifficultyLabel(difficulty) {
+    if (!this.difficultyToggleBtn) return;
+    const hard = difficulty === 'hard';
+    this.difficultyToggleBtn.textContent = hard ? t('diffHard') : t('diffNormal');
+    this.difficultyToggleBtn.classList.toggle('hard-mode', hard);
   }
 
   showTrainingCallout(text, variant = 'gold') {
@@ -98,7 +134,8 @@ export class HudController {
 
   setBossHeader(meta) {
     if (!meta) return;
-    if (this.bossNameEl) this.bossNameEl.textContent = meta.name;
+    const loc = getBossLocalized(meta.id, meta);
+    if (this.bossNameEl) this.bossNameEl.textContent = loc.name;
     if (this.bossSubtitleEl) this.bossSubtitleEl.textContent = meta.subtitle;
   }
 
@@ -109,13 +146,27 @@ export class HudController {
 
     const defeatedCount = progress.defeated.length;
     if (this.pantheonProgress) {
-      this.pantheonProgress.textContent = `已討伐 ${defeatedCount} / ${roster.length}`;
+      this.pantheonProgress.textContent = t('progressCount', defeatedCount, roster.length);
     }
     if (this.resetProgressBtn) {
       this.resetProgressBtn.classList.toggle('hidden', defeatedCount === 0);
       if (defeatedCount === 0) {
         this.resetProgressBtn.classList.remove('confirming');
-        this.resetProgressBtn.textContent = '重置進度';
+        this.resetProgressBtn.textContent = t('resetProgress');
+      } else if (!this.resetProgressBtn.classList.contains('confirming')) {
+        this.resetProgressBtn.textContent = t('resetProgress');
+      }
+    }
+
+    if (this.bossRushBtn) {
+      const rushUnlocked = defeatedCount >= roster.length;
+      this.bossRushBtn.classList.toggle('hidden', !rushUnlocked);
+      if (rushUnlocked && typeof progress.bossRushBest === 'number') {
+        const rm = Math.floor(progress.bossRushBest / 60);
+        const rs = Math.floor(progress.bossRushBest % 60).toString().padStart(2, '0');
+        this.bossRushBtn.textContent = t('bossRushBtnBest', progress.bossRushNoHit, `${rm}:${rs}`);
+      } else {
+        this.bossRushBtn.textContent = t('bossRushBtn');
       }
     }
 
@@ -126,6 +177,9 @@ export class HudController {
       const defeated = progress.defeated.includes(boss.id);
       const selected = boss.id === selectedId;
       const best = progress.bestTimes[boss.id];
+      const hasNoHit = Array.isArray(progress.noHit) && progress.noHit.includes(boss.id);
+      const hasNoFlask = Array.isArray(progress.noFlask) && progress.noFlask.includes(boss.id);
+      const loc = getBossLocalized(boss.id, boss);
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -134,12 +188,12 @@ export class HudController {
       btn.setAttribute('role', 'option');
       btn.setAttribute('aria-selected', selected ? 'true' : 'false');
 
-      let statusText = '可挑戰';
+      let statusText = t('statusChallenge');
       let statusCls = '';
       if (defeated) {
         const m = Math.floor((best || 0) / 60);
         const s = Math.floor((best || 0) % 60).toString().padStart(2, '0');
-        statusText = typeof best === 'number' ? `已討伐 ${m}:${s}` : '已討伐';
+        statusText = typeof best === 'number' ? t('statusDefeatedTime', `${m}:${s}`) : t('statusDefeated');
         statusCls = 'defeated';
       }
 
@@ -147,7 +201,14 @@ export class HudController {
       top.className = 'boss-card-top';
       const nameSpan = document.createElement('span');
       nameSpan.className = 'boss-card-name';
-      nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${boss.name}`;
+      nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${loc.name}`;
+      if (hasNoHit || hasNoFlask) {
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'boss-badges';
+        badgeSpan.title = [hasNoHit ? t('badgeNoHit') : '', hasNoFlask ? t('badgeNoFlask') : ''].filter(Boolean).join(' • ');
+        badgeSpan.textContent = `${hasNoHit ? '✦' : ''}${hasNoFlask ? '◆' : ''}`;
+        nameSpan.appendChild(badgeSpan);
+      }
       const statusSpan = document.createElement('span');
       statusSpan.className = `boss-card-status ${statusCls}`;
       statusSpan.textContent = statusText;
@@ -157,7 +218,7 @@ export class HudController {
       const meta = document.createElement('div');
       meta.className = 'boss-card-meta';
       // Hide moveset/style spoilers until the player has actually defeated this Boss!
-      meta.textContent = defeated ? `${boss.arenaName}・${boss.styleTag}` : boss.arenaName;
+      meta.textContent = defeated ? `${loc.arenaName}・${loc.styleTag}` : loc.arenaName;
 
       btn.appendChild(top);
       btn.appendChild(meta);
@@ -168,20 +229,40 @@ export class HudController {
 
     const active = roster.find((b) => b.id === selectedId) || roster[0];
     if (this.startBtn && active) {
-      this.startBtn.textContent = `踏入霧門 — 挑戰${active.name.split('・')[0]}`;
+      const loc = getBossLocalized(active.id, active);
+      this.startBtn.textContent = t('startBtnBoss', loc.shortName);
     }
   }
 
-  showResult(victory, stats, nextBoss = null) {
+  showResult(victory, stats, nextBoss = null, rushOpts = null) {
     this.hud.classList.add('hidden');
     this.resultScreen.classList.remove('hidden');
     this.resultBanner.classList.toggle('victory', victory);
-    this.resultEn.textContent = victory ? 'HEIR OF FIRE DESTROYED' : 'YOU DIED';
-    this.resultZh.textContent = victory ? '薪 王 已 滅' : '陣　亡';
+
+    if (rushOpts?.completed) {
+      this.resultEn.textContent = 'PANTHEON CONQUERED';
+      this.resultZh.textContent = t('resultRushCompleteZh');
+    } else if (rushOpts?.active && victory) {
+      this.resultEn.textContent = `BOSS RUSH ${rushOpts.index + 1} / ${rushOpts.total}`;
+      this.resultZh.textContent = t('resultVictoryZh');
+    } else {
+      this.resultEn.textContent = victory ? 'HEIR OF FIRE DESTROYED' : 'YOU DIED';
+      this.resultZh.textContent = victory ? t('resultVictoryZh') : t('resultDefeatZh');
+    }
+
+    const retryBtn = document.getElementById('retry-btn');
+    if (retryBtn) {
+      const hideMidRushRetry = Boolean(rushOpts?.active && victory);
+      retryBtn.classList.toggle('hidden', hideMidRushRetry);
+      retryBtn.textContent = rushOpts?.active && !victory ? t('retryRushBtn') : t('retryBtn');
+    }
 
     if (this.nextBossBtn) {
       if (victory && nextBoss) {
-        this.nextBossBtn.textContent = `挑戰下一王：${nextBoss.name}`;
+        const nextLoc = getBossLocalized(nextBoss.id, nextBoss);
+        this.nextBossBtn.textContent = rushOpts?.active
+          ? t('resultNextRush', rushOpts.index + 2, rushOpts.total, nextLoc.name)
+          : t('resultNextBoss', nextLoc.name);
         this.nextBossBtn.classList.remove('hidden');
       } else {
         this.nextBossBtn.classList.add('hidden');
@@ -190,12 +271,18 @@ export class HudController {
 
     const mins = Math.floor(stats.time / 60);
     const secs = Math.floor(stats.time % 60).toString().padStart(2, '0');
+    const badges = [];
+    if (victory && stats.hitsTaken === 0) badges.push(`<span class="prestige-pill">✦ ${t('badgeNoHit')}</span>`);
+    if (victory && (stats.flasksUsed ?? 0) === 0 && !rushOpts?.active) {
+      badges.push(`<span class="prestige-pill">◆ ${t('badgeNoFlask')}</span>`);
+    }
     this.resultStats.innerHTML = `
-      <span class="stat-item">戰鬥時間<strong>${mins}:${secs}</strong></span>
-      <span class="stat-item">成功彈反<strong>${stats.parries} 次</strong></span>
-      <span class="stat-item">致命一擊<strong>${stats.criticals} 次</strong></span>
-      <span class="stat-item">完美閃避<strong>${stats.perfectDodges} 次</strong></span>
-      <span class="stat-item">受擊次數<strong>${stats.hitsTaken} 次</strong></span>
+      <span class="stat-item">${t('statTime')}<strong>${mins}:${secs}</strong></span>
+      <span class="stat-item">${t('statParries')}<strong>${t('statCount', stats.parries)}</strong></span>
+      <span class="stat-item">${t('statCriticals')}<strong>${t('statCount', stats.criticals)}</strong></span>
+      <span class="stat-item">${t('statDodges')}<strong>${t('statCount', stats.perfectDodges)}</strong></span>
+      <span class="stat-item">${t('statHits')}<strong>${t('statCount', stats.hitsTaken)}</strong></span>
+      ${badges.join('')}
     `;
   }
 
@@ -203,10 +290,11 @@ export class HudController {
     this.comboDamage += dmg;
     this.comboDamageTimer = 2.4;
     this.bossDamageCounter.textContent = `${this.comboDamage}`;
-    this.trainingDamageCounter.textContent = `傷害 ${this.comboDamage}`;
+    this.trainingDamageCounter.textContent = t('trainingDamage', this.comboDamage);
   }
 
   flashDamage() {
+    if (this.reducedFlash) return;
     this.damageFlash.style.opacity = '1';
     clearTimeout(this._dmgFlashTimeout);
     this._dmgFlashTimeout = setTimeout(() => {
@@ -215,6 +303,7 @@ export class HudController {
   }
 
   flashParry() {
+    if (this.reducedFlash) return;
     this.parryFlash.style.opacity = '1';
     clearTimeout(this._parryFlashTimeout);
     this._parryFlashTimeout = setTimeout(() => {
@@ -235,6 +324,27 @@ export class HudController {
     this.playerSpTrail.style.width = `${spPct}%`;
     this.playerSpTrack.classList.toggle('exhausted', player.exhaustedTimer > 0);
 
+    // Status Effect Gauges (strictly hidden whenever 0!)
+    if (this.bleedRow && this.bleedFill) {
+      const showBleed = player.bleedBuildup > 0.5;
+      this.bleedRow.classList.toggle('hidden', !showBleed);
+      if (showBleed) this.bleedFill.style.width = `${Math.min(100, player.bleedBuildup)}%`;
+    }
+    if (this.frostRow && this.frostFill) {
+      const chilled = player.frostDebuffTimer > 0;
+      const showFrost = chilled || player.frostBuildup > 0.5;
+      this.frostRow.classList.toggle('hidden', !showFrost);
+      this.frostRow.classList.toggle('chilled', chilled);
+      if (showFrost) {
+        this.frostFill.style.width = chilled
+          ? `${Math.min(100, (player.frostDebuffTimer / 6.0) * 100)}%`
+          : `${Math.min(100, player.frostBuildup)}%`;
+        if (this.frostLabel) {
+          this.frostLabel.textContent = chilled ? t('frostChilledLabel') : t('frostLabel');
+        }
+      }
+    }
+
     // Estus Flask
     this.flaskCount.textContent = isTraining ? '∞' : `${player.flasks}`;
     this.flaskBox.classList.toggle('empty', !isTraining && player.flasks <= 0);
@@ -242,7 +352,7 @@ export class HudController {
     // Lock-on & Guard indicators (displayed ONLY in Training Grounds; hidden in Boss battles for clean HUD)
     this.lockonPill.classList.toggle('hidden', !isTraining);
     this.lockonPill.classList.toggle('active', lockedOn);
-    this.lockonText.textContent = lockedOn ? '已鎖定人偶 (Tab)' : '自由視角 (Tab)';
+    this.lockonText.textContent = lockedOn ? t('lockonDummy') : t('lockonFree');
     this.guardPill.classList.toggle('hidden', !isTraining || !player.isBlocking);
 
     if (this.calloutTimer > 0) {
@@ -276,87 +386,162 @@ export class HudController {
       }
     }
 
-    // 3D -> 2D projection for Lock-On Reticle (snaps cleanly to Nox OR Luna!)
-    const reticleTarget = lockedTarget || target;
+    // 3D -> 2D projection for Lock-On Reticle + Zero-Clutter Golden Execution Ring!
+    const critReady = Boolean(target && player.canPerformCritical(target));
+    const reticleTarget = critReady ? target : (lockedTarget || target);
     if (reticleTarget && target && target.state !== 'DEAD' && player.state !== 'DEAD') {
-      reticleTarget.rig.chestAnchor.getWorldPosition(this._projVec);
+      const anchor =
+        critReady && reticleTarget.staggerStyle === 'giant_prone' && reticleTarget.rig?.critSigil
+          ? reticleTarget.rig.critSigil
+          : reticleTarget.rig.chestAnchor;
+      anchor.getWorldPosition(this._projVec);
       this._projVec.project(camera);
       const inFront = this._projVec.z < 1;
       const sx = (this._projVec.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-this._projVec.y * 0.5 + 0.5) * window.innerHeight;
 
-      if (lockedOn && inFront) {
+      if ((lockedOn || critReady) && inFront) {
         this.lockonReticle.classList.remove('hidden');
+        this.lockonReticle.classList.toggle('crit-ready', critReady);
         this.lockonReticle.style.left = `${sx}px`;
         this.lockonReticle.style.top = `${sy}px`;
       } else {
         this.lockonReticle.classList.add('hidden');
+        this.lockonReticle.classList.remove('crit-ready');
       }
     } else {
       this.lockonReticle.classList.add('hidden');
+      this.lockonReticle.classList.remove('crit-ready');
     }
+
+    // Minimalist Off-Screen Threat Direction Arc (Luna casting / airborne flyers when outside view!)
+    this._updateOffscreenThreatArc(target, camera, isTraining, player);
+  }
+
+  _updateOffscreenThreatArc(target, camera, isTraining, player) {
+    if (!this.threatArc) return;
+    if (isTraining || !target || target.state === 'DEAD' || player.state === 'DEAD') {
+      this.threatArc.classList.add('hidden');
+      return;
+    }
+
+    let threatWorldPos = null;
+    let colorCls = '';
+    if (
+      target.partner &&
+      target.lunaCastState &&
+      target.lunaCastState !== 'ORBIT' &&
+      target.lunaCastState !== 'RECOIL'
+    ) {
+      threatWorldPos = target.partner.pos;
+      colorCls = 'threat-violet';
+    } else if (target.pos && target.pos.y > 1.5) {
+      threatWorldPos = target.pos;
+      colorCls = 'threat-gold';
+    }
+
+    if (!threatWorldPos) {
+      this.threatArc.classList.add('hidden');
+      return;
+    }
+
+    this._threatVec.set(threatWorldPos.x, threatWorldPos.y + 1.4, threatWorldPos.z);
+    this._threatVec.project(camera);
+    const behind = this._threatVec.z > 1;
+    let nx = this._threatVec.x;
+    let ny = this._threatVec.y;
+    const offscreen = behind || Math.abs(nx) > 0.92 || Math.abs(ny) > 0.92;
+    if (!offscreen) {
+      this.threatArc.classList.add('hidden');
+      return;
+    }
+
+    if (behind) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const ang = Math.atan2(ny, nx);
+    const rx = window.innerWidth * 0.42;
+    const ry = window.innerHeight * 0.40;
+    const sx = window.innerWidth * 0.5 + Math.cos(ang) * rx;
+    const sy = window.innerHeight * 0.5 - Math.sin(ang) * ry;
+    const deg = (-ang * 180) / Math.PI + 90;
+
+    this.threatArc.className = `threat-arc ${colorCls}`;
+    this.threatArc.style.left = `${sx}px`;
+    this.threatArc.style.top = `${sy}px`;
+    this.threatArc.style.transform = `translate(-50%, -50%) rotate(${deg.toFixed(1)}deg)`;
   }
 
   _updateTrainingTelemetry(player) {
-    let label = '待機 IDLE';
-    let winText = '準備就緒';
+    const tt = t('trainingTelemetry');
+    let label = tt.idle;
+    let winText = tt.ready;
     let winClass = 'training-window';
 
     if (player.state === 'IDLE') {
       if (player.isBlocking) {
-        label = '舉盾防禦 BLOCK';
-        winText = '防禦減傷中';
+        label = tt.block;
+        winText = tt.blockWin;
       } else if (player.isSprinting) {
-        label = '衝刺 SPRINT';
-        winText = '消耗精力中';
+        label = tt.sprint;
+        winText = tt.sprintWin;
       }
     } else if (player.state === 'ROLL') {
-      label = '翻滾 ROLL';
+      label = tt.roll;
       if (player.isInvulnerable()) {
-        winText = '無敵幀 ACTIVE';
+        winText = tt.rollIframe;
         winClass = 'training-window active-iframe';
       } else {
-        winText = '收招硬直';
+        winText = tt.rollRec;
       }
+    } else if (player.state === 'ROLL_ATTACK') {
+      label = tt.rollAtk;
+      winText = tt.rollAtkWin;
+      winClass = 'training-window active-charge';
+    } else if (player.state === 'RUN_ATTACK') {
+      label = tt.runAtk;
+      winText = tt.runAtkWin;
+      winClass = 'training-window active-charge';
     } else if (player.state === 'LIGHT') {
-      label = `輕攻擊 ${player.comboStep}/3 斜劈`;
-      winText = '揮砍判定';
+      label = tt.light(player.comboStep);
+      winText = tt.lightWin;
     } else if (player.state === 'HEAVY_CHARGE') {
       const pct = Math.round(player.chargeRatio * 100);
-      label = `蓄力重擊 ${pct}%`;
-      winText = pct >= 85 ? '即將滿蓄力！' : '蓄力聚氣中';
+      label = tt.charge(pct);
+      winText = pct >= 85 ? tt.chargeNear : tt.chargeHold;
       winClass = 'training-window active-charge';
     } else if (player.state === 'HEAVY') {
-      label = player.chargeRatio >= 0.9 ? '滿蓄力重擊！' : '重攻擊 HEAVY';
-      winText = player.chargeRatio >= 0.9 ? '超高削韌' : '重斬判定';
+      label = player.chargeRatio >= 0.9 ? tt.heavyFull : tt.heavy;
+      winText = player.chargeRatio >= 0.9 ? tt.heavyFullWin : tt.heavyWin;
       if (player.chargeRatio >= 0.9) winClass = 'training-window active-charge';
     } else if (player.state === 'PARRY') {
-      label = '盾牌格擋 PARRY';
+      label = tt.parry;
       if (player.isParryActive()) {
-        winText = '彈反有效幀！';
+        winText = tt.parryActive;
         winClass = 'training-window active-parry';
       } else if (player.stateTimer < player.parryStartup) {
-        winText = '前搖收盾';
+        winText = tt.parryStart;
       } else {
-        winText = '後搖收招';
+        winText = tt.parryRec;
       }
     } else if (player.state === 'PARRY_SUCCESS') {
-      label = '完美彈反！';
-      winText = '可接致命一擊';
+      label = tt.parrySuccess;
+      winText = tt.parryRiposte;
       winClass = 'training-window active-parry';
     } else if (player.state === 'GUARD_BREAK') {
-      label = '防禦崩潰';
-      winText = '精力歸零破防';
+      label = tt.guardBreak;
+      winText = tt.guardBreakWin;
     } else if (player.state === 'CRITICAL') {
-      label = '致命一擊';
-      winText = '處決演武人偶';
+      label = tt.critical;
+      winText = tt.criticalWin;
       winClass = 'training-window active-charge';
     } else if (player.state === 'HITSTUN') {
-      label = '受擊硬直';
-      winText = '演武場無傷害';
+      label = tt.hitstun;
+      winText = tt.hitstunWin;
     } else if (player.state === 'HEAL') {
-      label = '飲用原素瓶';
-      winText = '練習動作';
+      label = tt.heal;
+      winText = tt.healWin;
     }
 
     this.trainingActionLabel.textContent = label;

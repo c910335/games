@@ -24,9 +24,16 @@ export class BossController {
     this.sound = sound;
     this.trail = trail;
 
-    this.maxHp = 1800;
+    this.baseMaxHp = 1800;
+    this.hpMultiplier = 1.0;
+    this.maxHp = this.baseMaxHp;
     this.maxPoise = 100;
     this.reset();
+  }
+
+  setHpMultiplier(mult = 1.0) {
+    this.hpMultiplier = Math.max(0.5, Number(mult) || 1.0);
+    this.maxHp = Math.round(this.baseMaxHp * this.hpMultiplier);
   }
 
   reset() {

@@ -51,7 +51,17 @@ export class PlayerController {
 
     this.isBlocking = false;
     this.isSprinting = false;
+    this.sprintMomentumTimer = 0;
+    this.postRollWindow = 0;
     this.walkCycle = 0;
+
+    // Status Effects: Bleed (Malgrath) & Frostbite (Eldr)
+    this.bleedBuildup = 0;
+    this.bleedImmunity = 0;
+    this.bleedDecayDelay = 0;
+    this.frostBuildup = 0;
+    this.frostDebuffTimer = 0;
+    this.frostDecayDelay = 0;
 
     // Input buffer for authentic Souls-like responsiveness
     this.bufferedAction = null;
@@ -117,7 +127,8 @@ export class PlayerController {
   queueAction(action) {
     if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') return;
     this.bufferedAction = action;
-    this.bufferTimer = 0.24;
+    // Allow buffering Roll Attack cleanly from anywhere inside a roll!
+    this.bufferTimer = this.state === 'ROLL' && action === 'LIGHT' ? 0.42 : 0.24;
   }
 
   isInvulnerable() {
@@ -190,6 +201,40 @@ export class PlayerController {
     if (this.exhaustedTimer > 0) {
       this.exhaustedTimer = Math.max(0, this.exhaustedTimer - dt);
     }
+    if (this.sprintMomentumTimer > 0) {
+      this.sprintMomentumTimer = Math.max(0, this.sprintMomentumTimer - dt);
+    }
+    if (this.postRollWindow > 0) {
+      this.postRollWindow = Math.max(0, this.postRollWindow - dt);
+    }
+
+    // Status Effect timers & decay
+    if (this.bleedImmunity > 0) this.bleedImmunity = Math.max(0, this.bleedImmunity - dt);
+    if (this.bleedDecayDelay > 0) {
+      this.bleedDecayDelay -= dt;
+    } else if (this.bleedBuildup > 0) {
+      this.bleedBuildup = Math.max(0, this.bleedBuildup - 8.5 * dt);
+    }
+
+    if (this.frostDebuffTimer > 0) {
+      this.frostDebuffTimer = Math.max(0, this.frostDebuffTimer - dt);
+      if (Math.random() < 0.22) {
+        this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.7)), {
+          count: 1,
+          color: 0x8beeff,
+          speed: 1.2,
+          life: 0.3,
+          gravity: 0.6,
+          size: 0.62,
+          upBias: 0.2,
+        });
+      }
+    }
+    if (this.frostDecayDelay > 0) {
+      this.frostDecayDelay -= dt;
+    } else if (this.frostBuildup > 0) {
+      this.frostBuildup = Math.max(0, this.frostBuildup - 8.0 * dt);
+    }
 
     // Compute world movement vector from input & camera orientation
     const moveVec = new THREE.Vector3();
@@ -204,10 +249,19 @@ export class PlayerController {
     const lightCancelRatio = this.comboStep === 3 ? 0.78 : 0.64;
     const canCancelCombo =
       (this.state === 'LIGHT' && this.stateTimer >= this.stateDuration * lightCancelRatio) ||
+      (this.state === 'ROLL_ATTACK' && this.stateTimer >= this.stateDuration * 0.72) ||
+      (this.state === 'RUN_ATTACK' && this.stateTimer >= this.stateDuration * 0.74) ||
       (this.state === 'HEAVY' && this.stateTimer >= this.stateDuration * 0.78) ||
       (this.state === 'PARRY_SUCCESS' && this.stateTimer >= 0.18);
+    const canRollAttack =
+      this.state === 'ROLL' &&
+      this.stateTimer >= this.stateDuration * 0.62 &&
+      this.bufferedAction === 'LIGHT';
 
-    if (this.bufferedAction && (this.state === 'IDLE' || canCancelCombo)) {
+    if (canRollAttack && this.canSpendStamina(20)) {
+      this._startRollAttack(aimTarget);
+      this.bufferedAction = null;
+    } else if (this.bufferedAction && (this.state === 'IDLE' || canCancelCombo)) {
       const act = this.bufferedAction;
       if (act === 'ROLL' && this.canSpendStamina(28)) {
         this._startRoll(hasMove ? moveVec : null, boss);
@@ -223,6 +277,12 @@ export class PlayerController {
       } else if (act === 'LIGHT') {
         if ((this.state === 'IDLE' || this.state === 'PARRY_SUCCESS') && this.canPerformCritical(boss)) {
           this._startCritical(boss, callbacks);
+          this.bufferedAction = null;
+        } else if (this.state === 'IDLE' && this.postRollWindow > 0 && this.canSpendStamina(20)) {
+          this._startRollAttack(aimTarget);
+          this.bufferedAction = null;
+        } else if (this.state === 'IDLE' && (this.isSprinting || this.sprintMomentumTimer > 0) && this.canSpendStamina(24)) {
+          this._startRunAttack(aimTarget);
           this.bufferedAction = null;
         } else if (this.canSpendStamina(22)) {
           this._startLightAttack(boss);
@@ -247,8 +307,9 @@ export class PlayerController {
       let speed = 5.4;
       if (this.isBlocking) speed = 3.1;
       else if (this.isSprinting) {
-        speed = 8.4;
-        this.spendStamina(28 * dt, 0.48);
+        speed = 9.5;
+        this.sprintMomentumTimer = 0.18;
+        this.spendStamina(17.5 * dt, 0.38);
       }
 
       if (hasMove) {
@@ -280,7 +341,55 @@ export class PlayerController {
 
       if (this.stateTimer >= this.stateDuration) {
         this._beginPoseBlend(0.14);
+        this.postRollWindow = 0.16;
         this.state = 'IDLE';
+      }
+    } else if (this.state === 'ROLL_ATTACK') {
+      // Classic Dark Souls Roll-Poke Thrust (翻滾突刺): swift low forward stab!
+      const t = this.stateTimer / this.stateDuration;
+      if (t < 0.24 && aimTarget && (input.lockedOn || this.pos.distanceTo(aimTarget.pos) < 5.0 + (boss?.meleeHitRadiusBonus ?? 0))) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 15));
+      }
+      if (t >= 0.08 && t <= 0.44) {
+        const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        this.pos.addScaledVector(fwd, 6.4 * dt);
+      }
+      const active = t >= 0.16 && t <= 0.50;
+      emitTrail = active;
+      if (active && !this.attackHasHit) {
+        if (this._checkMeleeHit(boss, 3.45, 0.30, 96, 22, false, callbacks)) {
+          this.attackHasHit = true;
+        }
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.15);
+        this.state = 'IDLE';
+        this.comboResetTimer = 0.72;
+      }
+    } else if (this.state === 'RUN_ATTACK') {
+      // Classic Dark Souls Running Lunge Slash (衝刺突進斬): carries forward sprint momentum!
+      const t = this.stateTimer / this.stateDuration;
+      if (t < 0.22 && aimTarget && (input.lockedOn || this.pos.distanceTo(aimTarget.pos) < 5.4 + (boss?.meleeHitRadiusBonus ?? 0))) {
+        const targetYaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
+        this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 13));
+      }
+      if (t >= 0.04 && t <= 0.48) {
+        const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        const speedDecel = 1 - Math.max(0, (t - 0.15) / 0.45) * 0.45;
+        this.pos.addScaledVector(fwd, 9.6 * speedDecel * dt);
+      }
+      const active = t >= 0.18 && t <= 0.54;
+      emitTrail = active;
+      if (active && !this.attackHasHit) {
+        if (this._checkMeleeHit(boss, 3.55, 0.30, 108, 26, false, callbacks)) {
+          this.attackHasHit = true;
+        }
+      }
+      if (this.stateTimer >= this.stateDuration) {
+        this._beginPoseBlend(0.16);
+        this.state = 'IDLE';
+        this.comboResetTimer = 0.72;
       }
     } else if (this.state === 'LIGHT') {
       const t = this.stateTimer / this.stateDuration;
@@ -566,11 +675,12 @@ export class PlayerController {
       }
     }
 
-    // Stamina Regeneration (Balanced Souls pacing: drop shield to recover faster)
+    // Stamina Regeneration (Balanced Souls pacing; Frostbite slows regen by 40%!)
     if (this.staminaRegenDelay > 0) {
       this.staminaRegenDelay -= dt;
     } else if (this.state === 'IDLE' || this.state === 'HEAL') {
-      const rate = this.isBlocking ? 7.5 : 29;
+      const frostMult = this.frostDebuffTimer > 0 ? 0.60 : 1.0;
+      const rate = (this.isBlocking ? 7.5 : 29) * frostMult;
       this.stamina = Math.min(this.maxStamina, this.stamina + rate * dt);
     }
 
@@ -631,7 +741,7 @@ export class PlayerController {
 
   _startLightAttack(boss) {
     this.spendStamina(22);
-    const chainedFromCombo = this.state === 'LIGHT';
+    const chainedFromCombo = this.state === 'LIGHT' || this.state === 'ROLL_ATTACK' || this.state === 'RUN_ATTACK';
     this.comboStep = (this.comboStep % 3) + 1;
     this._beginPoseBlend(chainedFromCombo ? 0.13 : 0.12);
     this.state = 'LIGHT';
@@ -642,6 +752,40 @@ export class PlayerController {
     this.rig.flaskMesh.visible = false;
     this.trail.setColor(0xdbe9ff, 0.42);
     this.sound.playSwing(this.comboStep === 3);
+  }
+
+  _startRollAttack(aimTarget) {
+    this.spendStamina(20, 0.64);
+    this._beginPoseBlend(0.08);
+    this.comboStep = 1; // Chaining R1 after Roll Attack flows cleanly into Combo Hit 2!
+    this.postRollWindow = 0;
+    this.state = 'ROLL_ATTACK';
+    this.stateTimer = 0;
+    this.stateDuration = 0.48;
+    this.attackHasHit = false;
+    this.rig.flaskMesh.visible = false;
+    if (aimTarget && this.pos.distanceTo(aimTarget.pos) < 5.5) {
+      this.yaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
+    }
+    this.trail.setColor(0xfff0c2, 0.54);
+    this.sound.playSwing(false, false);
+  }
+
+  _startRunAttack(aimTarget) {
+    this.spendStamina(24, 0.68);
+    this._beginPoseBlend(0.08);
+    this.comboStep = 1; // Chaining R1 after Running Attack flows into Combo Hit 2!
+    this.sprintMomentumTimer = 0;
+    this.state = 'RUN_ATTACK';
+    this.stateTimer = 0;
+    this.stateDuration = 0.56;
+    this.attackHasHit = false;
+    this.rig.flaskMesh.visible = false;
+    if (aimTarget && this.pos.distanceTo(aimTarget.pos) < 6.0) {
+      this.yaw = Math.atan2(aimTarget.pos.x - this.pos.x, aimTarget.pos.z - this.pos.z);
+    }
+    this.trail.setColor(0xffe6a6, 0.58);
+    this.sound.playSwing(true, false);
   }
 
   _startHeavyCharge() {
@@ -768,10 +912,16 @@ export class PlayerController {
     return true;
   }
 
-  applyGrabDamage(amount, preventLethal, callbacks) {
+  applyGrabDamage(amount, preventLethal, callbacks, statusOpts = null) {
     if (this.state === 'DEAD') return;
     const minHp = preventLethal ? 1 : 0;
     this.hp = Math.max(minHp, this.hp - amount);
+    if (statusOpts?.bleed) {
+      this.addStatusBuildup('bleed', statusOpts.bleed, callbacks, preventLethal);
+    }
+    if (statusOpts?.frost) {
+      this.addStatusBuildup('frost', statusOpts.frost, callbacks, preventLethal);
+    }
     if (this.hp <= 0) {
       const fromProne =
         this.state === 'GRABBED' &&
@@ -783,8 +933,74 @@ export class PlayerController {
     callbacks.onPlayerDamaged(amount);
   }
 
+  /**
+   * Accumulate Bleed (Malgrath) or Frostbite (Eldr) status buildup.
+   */
+  addStatusBuildup(type, amount, callbacks, preventLethal = false) {
+    if (!amount || amount <= 0 || this.state === 'DEAD') return false;
+    if (type === 'bleed') {
+      if (this.bleedImmunity > 0) return false;
+      this.bleedBuildup = Math.min(100, this.bleedBuildup + amount);
+      this.bleedDecayDelay = 2.4;
+      if (this.bleedBuildup >= 100) {
+        this.bleedBuildup = 0;
+        this.bleedImmunity = 3.5;
+        const burstDmg = 220;
+        const minHp = preventLethal ? 1 : 0;
+        this.hp = Math.max(minHp, this.hp - burstDmg);
+        const pos = this.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+        this.vfx.spawnBurst(pos, { count: 44, color: 0xd9142c, speed: 10.5, life: 0.62, size: 1.25 });
+        this.vfx.spawnRing(this.pos, { color: 0xff1e38, startScale: 0.4, endScale: 4.6, life: 0.48, y: 0.14 });
+        this.sound.playStatusProc('bleed');
+        callbacks?.onStatusProc?.('bleed', burstDmg);
+        if (this.hp <= 0) {
+          this._die(callbacks);
+        }
+        return true;
+      }
+    } else if (type === 'frost') {
+      if (this.frostDebuffTimer > 0) return false;
+      this.frostBuildup = Math.min(100, this.frostBuildup + amount);
+      this.frostDecayDelay = 2.4;
+      if (this.frostBuildup >= 100) {
+        this.frostBuildup = 0;
+        this.frostDebuffTimer = 6.0;
+        const burstDmg = 160;
+        const minHp = preventLethal ? 1 : 0;
+        this.hp = Math.max(minHp, this.hp - burstDmg);
+        const pos = this.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+        this.vfx.spawnBurst(pos, { count: 40, color: 0x6ce8ff, speed: 9.8, life: 0.60, size: 1.2 });
+        this.vfx.spawnRing(this.pos, { color: 0x7beeff, startScale: 0.4, endScale: 4.8, life: 0.48, y: 0.14 });
+        this.sound.playStatusProc('frost');
+        callbacks?.onStatusProc?.('frost', burstDmg);
+        if (this.hp <= 0) {
+          this._die(callbacks);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Lingering molten/ember floor hazard tick (non-staggering burn damage, respects i-frames).
+   */
+  applyHazardDamage(amount, callbacks) {
+    if (this.state === 'DEAD' || this.state === 'GRABBED' || this.isInvulnerable()) return false;
+    this.hp = Math.max(0, this.hp - amount);
+    const p = this.pos.clone().add(new THREE.Vector3(0, 0.55, 0));
+    this.vfx.spawnBurst(p, { count: 14, color: 0xff6a1c, speed: 4.8, life: 0.36, size: 0.9, upBias: 2.8 });
+    this.sound.playPlayerHurt();
+    if (this.hp <= 0) {
+      this._die(callbacks);
+      return true;
+    }
+    callbacks?.onPlayerDamaged?.(amount);
+    return true;
+  }
+
   receiveBossAttack(
-    { damage, staminaDrain, parryable, fire = false, knockback = 2.0, threatPos = null, threatDir = null },
+    { damage, staminaDrain, parryable, fire = false, knockback = 2.0, threatPos = null, threatDir = null, bleed = 0, frost = 0 },
     boss,
     callbacks
   ) {
@@ -858,6 +1074,10 @@ export class PlayerController {
       const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.72, 1.25, Math.cos(this.yaw) * 0.72));
       this.vfx.spawnBurst(sparkPos, { count: 22, color: 0xff9e44, speed: 8.5, life: 0.38, size: 1.0 });
 
+      if (bleed > 0) this.addStatusBuildup('bleed', Math.round(bleed * 0.55), callbacks);
+      if (frost > 0) this.addStatusBuildup('frost', Math.round(frost * 0.55), callbacks);
+      if (this.state === 'DEAD') return 'KILLED';
+
       if (this.hp <= 0) {
         this._die(callbacks);
         return 'KILLED';
@@ -895,6 +1115,10 @@ export class PlayerController {
       const sparkPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.65, 1.25, Math.cos(this.yaw) * 0.65));
       this.vfx.spawnBurst(sparkPos, { count: 16, color: 0xffd278, speed: 7, life: 0.3, size: 0.85 });
 
+      if (bleed > 0) this.addStatusBuildup('bleed', Math.round(bleed * 0.35), callbacks);
+      if (frost > 0) this.addStatusBuildup('frost', Math.round(frost * 0.35), callbacks);
+      if (this.state === 'DEAD') return 'KILLED';
+
       if (this.hp <= 0) {
         this._die(callbacks);
         return 'KILLED';
@@ -924,6 +1148,10 @@ export class PlayerController {
       this._die(callbacks);
       return 'KILLED';
     }
+
+    if (bleed > 0) this.addStatusBuildup('bleed', bleed, callbacks);
+    if (frost > 0) this.addStatusBuildup('frost', frost, callbacks);
+    if (this.state === 'DEAD') return 'KILLED';
 
     this._beginPoseBlend(0.06);
     this.state = 'HITSTUN';
@@ -1112,6 +1340,81 @@ export class PlayerController {
       r.rightLeg.rotation.x = 0.9;
       rShX = -1.1;
       lShX = -1.1;
+    } else if (this.state === 'ROLL_ATTACK') {
+      // Crisp crouched spring-poke thrust out of roll (翻滾突刺)!
+      const t = this.stateTimer / this.stateDuration;
+      if (t < 0.22) {
+        const e = t / 0.22;
+        bodyY = 0.78 + 0.06 * e;
+        torsoX = 0.34;
+        torsoY = -0.42 * e;
+        rShX = -0.65 - 0.35 * e;
+        rShY = 0.15;
+        rShZ = -0.15;
+        swX = 0.85;
+        lShX = -0.55;
+        lShZ = 0.42;
+      } else if (t < 0.56) {
+        const s = (t - 0.22) / 0.34;
+        const e = 1 - Math.pow(1 - s, 2.5);
+        bodyY = 0.84 + 0.06 * e;
+        torsoX = 0.34 - 0.12 * e;
+        torsoY = -0.42 + 0.84 * e;
+        rShX = -1.00 - 0.62 * e;
+        rShY = 0.15 + 0.12 * e;
+        rShZ = -0.15 + 0.12 * e;
+        swX = 0.85 + 0.62 * e;
+        lShX = -0.55 + 0.35 * e;
+        lShZ = 0.42 + 0.25 * e;
+      } else {
+        const rec = (t - 0.56) / 0.44;
+        const e = rec * rec * (3 - 2 * rec);
+        bodyY = 0.90 + 0.02 * e;
+        torsoX = 0.22 * (1 - e);
+        torsoY = 0.42 * (1 - e);
+        rShX = -1.62 + (-0.35 - -1.62) * e;
+        rShY = 0.27 * (1 - e);
+        rShZ = -0.03 + (-0.18 - -0.03) * e;
+        swX = 1.47 + (0.25 - 1.47) * e;
+        lShX = -0.20 + (-0.38 - -0.20) * e;
+        lShZ = 0.67 + (0.20 - 0.67) * e;
+      }
+    } else if (this.state === 'RUN_ATTACK') {
+      // High-momentum running lunge diagonal cleave (衝刺突進斬)!
+      const t = this.stateTimer / this.stateDuration;
+      if (t < 0.22) {
+        const e = t / 0.22;
+        bodyY = 0.86;
+        torsoX = 0.28 * e;
+        torsoY = -0.78 * e;
+        rShX = -1.75 * e - 0.35 * (1 - e);
+        rShY = -0.52 * e;
+        rShZ = -0.68 * e;
+        swX = 0.25 + 0.18 * e;
+        swZ = -0.48 * e;
+      } else if (t < 0.58) {
+        const s = (t - 0.22) / 0.36;
+        const e = 1 - Math.pow(1 - s, 2.3);
+        bodyY = 0.86 + 0.04 * e;
+        torsoX = 0.28 + 0.12 * e;
+        torsoY = -0.78 + 1.62 * e;
+        rShX = -1.75 + 1.45 * e;
+        rShY = -0.52 + 1.56 * e;
+        rShZ = -0.68 + 1.32 * e;
+        swX = 0.43 + 0.24 * e;
+        swZ = -0.48 + 1.04 * e;
+      } else {
+        const rec = (t - 0.58) / 0.42;
+        const e = rec * rec * (3 - 2 * rec);
+        bodyY = 0.90 + 0.02 * e;
+        torsoX = 0.40 * (1 - e);
+        torsoY = 0.84 * (1 - e);
+        rShX = -0.30 + (-0.35 - -0.30) * e;
+        rShY = 1.04 * (1 - e);
+        rShZ = 0.64 + (-0.18 - 0.64) * e;
+        swX = 0.67 + (0.25 - 0.67) * e;
+        swZ = 0.56 * (1 - e);
+      }
     } else if (this.state === 'LIGHT') {
       const t = this.stateTimer / this.stateDuration;
       if (this.comboStep === 1) {

@@ -536,18 +536,27 @@ export function createArena(scene) {
     };
   }
 
-  const themes = {
-    colosseum: buildColosseum(),
-    moonlight: buildMoonlightCourtyard(),
+  const themeBuilders = {
+    colosseum: buildColosseum,
+    moonlight: buildMoonlightCourtyard,
     ...buildExtraArenaThemes(scene, ARENA_RADIUS),
   };
+  const themes = {};
+
+  function ensureTheme(themeId) {
+    const key = themeBuilders[themeId] ? themeId : 'colosseum';
+    if (!themes[key]) {
+      themes[key] = themeBuilders[key]();
+    }
+    return { key, theme: themes[key] };
+  }
 
   let activeThemeName = 'colosseum';
-  let activeTheme = themes.colosseum;
+  let activeTheme = ensureTheme('colosseum').theme;
   let phase2Blend = 0;
 
   function applyTheme(themeId) {
-    const nextName = themes[themeId] ? themeId : 'colosseum';
+    const { key: nextName, theme: nextTheme } = ensureTheme(themeId);
     activeThemeName = nextName;
     for (const [key, t] of Object.entries(themes)) {
       t.group.visible = key === nextName;
@@ -566,7 +575,7 @@ export function createArena(scene) {
         }
       }
     }
-    activeTheme = themes[nextName];
+    activeTheme = nextTheme;
     phase2Blend = 0;
 
     scene.background.copy(activeTheme.baseFog);

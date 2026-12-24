@@ -469,12 +469,12 @@ export class NoxLunaController extends BaseBossController {
         this.lunaStarCount = 0;
       }
     } else if (this.lunaCastState === 'CAST_STARFALL') {
-      // Triple rhythmic violet starlight barrage fired from Luna's spinning astrolabe!
+      // Triple rhythmic violet starlight barrage (0.76s cadence > 0.56s roll for clean dodging!)
       this.lunaCastTimer += dt;
       const ct = this.lunaCastTimer;
       luna.halo.rotation.z += dt * 4.5;
       luna.staffPivot.rotation.x = lerp(0, -1.42, smoothstep(Math.min(1, ct / 0.55)));
-      const shotTimes = [0.68, 1.00, 1.32];
+      const shotTimes = [0.68, 1.44, 2.20];
       if (this.lunaStarCount < shotTimes.length && ct >= shotTimes[this.lunaStarCount]) {
         this.lunaStarCount += 1;
         this.sound.playSwing(false, true);
@@ -489,7 +489,7 @@ export class NoxLunaController extends BaseBossController {
           speed: p2 ? 17.6 : 15.8,
         });
       }
-      if (ct >= 1.72) {
+      if (ct >= 2.62) {
         this.lunaCastState = 'ORBIT';
         this.lunaCastCooldown = p2 ? 3.0 : 4.2;
       }

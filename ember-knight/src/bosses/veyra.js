@@ -25,9 +25,16 @@ export class VeyraController {
     this.sound = sound;
     this.trail = trail;
 
-    this.maxHp = 1550;
+    this.baseMaxHp = 1550;
+    this.hpMultiplier = 1.0;
+    this.maxHp = this.baseMaxHp;
     this.maxPoise = 85;
     this.reset();
+  }
+
+  setHpMultiplier(mult = 1.0) {
+    this.hpMultiplier = Math.max(0.5, Number(mult) || 1.0);
+    this.maxHp = Math.round(this.baseMaxHp * this.hpMultiplier);
   }
 
   reset() {
@@ -832,7 +839,7 @@ export class VeyraController {
           speed: 18.2,
         });
       }
-      if (!this.swingFlags.d2 && t >= 0.82) {
+      if (!this.swingFlags.d2 && t >= 1.24) {
         this.swingFlags.d2 = true;
         this.sound.playSwing(true, true);
         const aim = new THREE.Vector3().subVectors(player.pos, this.pos);
@@ -846,7 +853,7 @@ export class VeyraController {
           speed: 19.0,
         });
       }
-      if (t >= 1.46) {
+      if (t >= 1.88) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
         this.attackCooldown = p2 ? 0.58 : 0.82;
@@ -1492,8 +1499,8 @@ export class VeyraController {
           lShX = -0.25 + (-0.95 - -0.25) * e;
           lShZ = 0.55 + (0.28 - 0.55) * e;
           dgX = -0.35 + (1.0 - -0.35) * e;
-        } else if (t < 1.05) {
-          const flick = Math.sin(Math.min(1, (t - 0.62) / 0.43) * Math.PI * 2);
+        } else if (t < 1.44) {
+          const flick = Math.sin(Math.min(1, (t - 0.62) / 0.82) * Math.PI * 2);
           r.torso.rotation.y = flick * 0.72;
           r.torso.rotation.x = 0.18;
           rShX = -0.95;
@@ -1503,7 +1510,7 @@ export class VeyraController {
           lShZ = 0.28 + 0.52 * flick;
           dgX = 1.0;
         } else {
-          const e = smoothstep((t - 1.05) / 0.41);
+          const e = smoothstep((t - 1.44) / 0.44);
           r.torso.rotation.x = 0.18 * (1 - e);
           rShX = -0.95 + (-0.45 - -0.95) * e;
           rShZ = -0.18;

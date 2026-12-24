@@ -92,14 +92,17 @@ export class SwordTrail {
 export class VfxSystem {
   constructor(scene) {
     this.scene = scene;
+    this.maxParticles = 640;
     this.particles = [];
     this.rings = [];
     this.projectiles = [];
     this.flameWalls = [];
     this.bolts = [];
+    this.hazardPools = [];
 
     this._octGeo = new THREE.OctahedronGeometry(0.11, 0);
     this._ringGeo = new THREE.RingGeometry(0.72, 1.0, 20);
+    this._poolDiscGeo = new THREE.CircleGeometry(1.0, 18);
     this._waveGeo = new THREE.BoxGeometry(3.4, 0.72, 0.55);
     this._boltSegGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 5);
     this._fissureGeo = new THREE.CircleGeometry(0.72, 6);
@@ -108,6 +111,25 @@ export class VfxSystem {
     this._pillarInnerGeo = new THREE.ConeGeometry(0.32, 2.5, 4);
     this._pillarInnerGeo.translate(0, 1.25, 0);
 
+    // Pre-allocated InstancedMesh particle pool (zero per-particle Mesh/Material allocations or GC!)
+    this._particleMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this._particleMesh = new THREE.InstancedMesh(this._octGeo, this._particleMat, this.maxParticles);
+    this._particleMesh.count = 0;
+    this._particleMesh.frustumCulled = false;
+    this._particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this._dummy = new THREE.Object3D();
+    this._tmpColor = new THREE.Color();
+    // Initialize instanceColor buffer upfront so WebGL shader compiles once at boot
+    this._particleMesh.setColorAt(0, this._tmpColor.setHex(0xffffff));
+    this._particleMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this._particleMesh);
+
     // Persistent pooled PointLight for erupting Flame Walls (prevents mid-combat shader recompilation!)
     this._flameWallLight = new THREE.PointLight(0xff5a18, 0, 13, 1.8);
     this._flameWallLight.position.set(0, 1.4, 0);
@@ -115,38 +137,115 @@ export class VfxSystem {
   }
 
   spawnBurst(pos, { count = 14, color = 0xffcf6b, speed = 7, life = 0.45, gravity = 14, size = 1.0, upBias = 2.8 } = {}) {
+    this._tmpColor.setHex(color);
+    const cr = this._tmpColor.r;
+    const cg = this._tmpColor.g;
+    const cb = this._tmpColor.b;
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 1,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(this._octGeo, mat);
-      mesh.position.copy(pos);
       const s = size * (0.6 + Math.random() * 0.9);
-      mesh.scale.setScalar(s);
-
       const theta = Math.random() * Math.PI * 2;
       const spd = speed * (0.4 + Math.random() * 0.85);
-      const vel = new THREE.Vector3(
-        Math.cos(theta) * spd,
-        upBias + Math.random() * spd * 0.65,
-        Math.sin(theta) * spd
-      );
-
-      this.scene.add(mesh);
-      this.particles.push({
-        mesh,
-        mat,
-        vel,
+      const actualLife = life * (0.7 + Math.random() * 0.5);
+      const p = {
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        vx: Math.cos(theta) * spd,
+        vy: upBias + Math.random() * spd * 0.65,
+        vz: Math.sin(theta) * spd,
+        rx: Math.random() * Math.PI,
+        ry: Math.random() * Math.PI,
+        r: cr,
+        g: cg,
+        b: cb,
         gravity,
-        life: life * (0.7 + Math.random() * 0.5),
-        maxLife: life,
+        life: actualLife,
+        maxLife: Math.max(0.05, actualLife),
         baseScale: s,
-      });
+      };
+      if (this.particles.length >= this.maxParticles) {
+        this.particles.shift();
+      }
+      this.particles.push(p);
     }
+  }
+
+  /**
+   * Lingering molten/ember ground hazard pool (ZERO extra PointLights!).
+   * Deals periodic fire tick damage to the player if standing inside.
+   */
+  spawnHazardPool(
+    pos,
+    {
+      radius = 2.8,
+      duration = 4.0,
+      damage = 35,
+      tickInterval = 0.55,
+      outerColor = 0xff4510,
+      innerColor = 0xffae38,
+    } = {}
+  ) {
+    const group = new THREE.Group();
+    group.position.set(pos.x, 0.06, pos.z);
+
+    const discMat = new THREE.MeshBasicMaterial({
+      color: outerColor,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: innerColor,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rimMat = new THREE.MeshBasicMaterial({
+      color: innerColor,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    const disc = new THREE.Mesh(this._poolDiscGeo, discMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.scale.setScalar(radius);
+
+    const core = new THREE.Mesh(this._poolDiscGeo, coreMat);
+    core.rotation.x = -Math.PI / 2;
+    core.position.y = 0.015;
+    core.scale.setScalar(radius * 0.56);
+
+    const rim = new THREE.Mesh(this._ringGeo, rimMat);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.025;
+    rim.scale.setScalar(radius);
+
+    group.add(disc, core, rim);
+    this.scene.add(group);
+
+    this.hazardPools.push({
+      group,
+      x: pos.x,
+      z: pos.z,
+      radius,
+      damage,
+      tickInterval,
+      tickTimer: 0.25,
+      life: duration,
+      maxLife: duration,
+      elapsed: 0,
+      sparkColor: innerColor,
+      mats: [discMat, coreMat, rimMat],
+      core,
+      rim,
+    });
   }
 
   spawnRing(pos, { color = 0xffb347, startScale = 0.5, endScale = 5.5, life = 0.42, y = 0.12 } = {}) {
@@ -253,6 +352,8 @@ export class VfxSystem {
       volley = null,
       alreadyHit = false,
       style = 'wave', // 'wave' | 'lightning'
+      bleed = 0,
+      frost = 0,
     } = {}
   ) {
     const group = new THREE.Group();
@@ -341,6 +442,8 @@ export class VfxSystem {
       hit: Boolean(alreadyHit),
       volley,
       isLightning: style === 'lightning',
+      bleed,
+      frost,
     });
   }
 
@@ -361,6 +464,8 @@ export class VfxSystem {
       innerColor = null,
       lightColor = 0xff5a18,
       arcRadius = 3.25,
+      bleed = 0,
+      frost = 0,
     } = {}
   ) {
     const baseAngle = Math.atan2(dir.x, dir.z);
@@ -450,15 +555,14 @@ export class VfxSystem {
       pillarRadius: 1.02,
       erupted: false,
       hit: false,
+      bleed,
+      frost,
     });
   }
 
   clearAll() {
-    for (const p of this.particles) {
-      this.scene.remove(p.mesh);
-      p.mat.dispose();
-    }
     this.particles.length = 0;
+    this._particleMesh.count = 0;
 
     for (const r of this.rings) {
       this.scene.remove(r.mesh);
@@ -483,32 +587,103 @@ export class VfxSystem {
       b.mats.forEach((m) => m.dispose());
     }
     this.bolts.length = 0;
+
+    for (const hp of this.hazardPools) {
+      this.scene.remove(hp.group);
+      hp.mats.forEach((m) => m.dispose());
+    }
+    this.hazardPools.length = 0;
+
     this._flameWallLight.intensity = 0;
   }
 
-  update(dt, onProjectileHitPlayer, onFlameWallErupt = null, onFlameWallHitPlayer = null) {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
+  update(dt, onProjectileHitPlayer, onFlameWallErupt = null, onFlameWallHitPlayer = null, onHazardTick = null) {
+    // Update pooled InstancedMesh particles (zero per-frame allocations!)
+    let writeIdx = 0;
+    for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.life -= dt;
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        p.mat.dispose();
-        this.particles.splice(i, 1);
+      if (p.life <= 0) continue;
+
+      p.vy -= p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.y < 0.08) {
+        p.y = 0.08;
+        p.vy *= -0.35;
+        p.vx *= 0.7;
+        p.vz *= 0.7;
+      }
+      p.rx += 7 * dt;
+      p.ry += 5 * dt;
+
+      const ratio = Math.max(0, Math.min(1, p.life / p.maxLife));
+      const sc = p.baseScale * (0.25 + 0.75 * ratio);
+
+      this._dummy.position.set(p.x, p.y, p.z);
+      this._dummy.rotation.set(p.rx, p.ry, 0);
+      this._dummy.scale.setScalar(sc);
+      this._dummy.updateMatrix();
+      this._particleMesh.setMatrixAt(writeIdx, this._dummy.matrix);
+      // AdditiveBlending: scaling RGB by ratio cleanly fades particle alpha to 0!
+      this._tmpColor.setRGB(p.r * ratio, p.g * ratio, p.b * ratio);
+      this._particleMesh.setColorAt(writeIdx, this._tmpColor);
+
+      this.particles[writeIdx] = p;
+      writeIdx++;
+    }
+    this.particles.length = writeIdx;
+    this._particleMesh.count = writeIdx;
+    if (writeIdx > 0) {
+      this._particleMesh.instanceMatrix.needsUpdate = true;
+      if (this._particleMesh.instanceColor) {
+        this._particleMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // Update lingering molten/ember ground hazard pools
+    for (let i = this.hazardPools.length - 1; i >= 0; i--) {
+      const hp = this.hazardPools[i];
+      hp.life -= dt;
+      hp.elapsed += dt;
+      if (hp.life <= 0) {
+        this.scene.remove(hp.group);
+        hp.mats.forEach((m) => m.dispose());
+        this.hazardPools.splice(i, 1);
         continue;
       }
-      p.vel.y -= p.gravity * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      if (p.mesh.position.y < 0.08) {
-        p.mesh.position.y = 0.08;
-        p.vel.y *= -0.35;
-        p.vel.x *= 0.7;
-        p.vel.z *= 0.7;
+      const fadeIn = Math.min(1, hp.elapsed / 0.25);
+      const fadeOut = Math.min(1, hp.life / 0.65);
+      const vis = fadeIn * fadeOut;
+      const pulse = 0.88 + Math.sin(hp.elapsed * 9.5) * 0.12;
+      hp.mats[0].opacity = 0.46 * vis * pulse;
+      hp.mats[1].opacity = 0.62 * vis * pulse;
+      hp.mats[2].opacity = 0.82 * vis * pulse;
+      hp.core.scale.setScalar(hp.radius * (0.54 + Math.sin(hp.elapsed * 7.0) * 0.06));
+      hp.rim.rotation.z += dt * 0.9;
+
+      if (Math.random() < 0.42 * vis) {
+        const ang = Math.random() * Math.PI * 2;
+        const rr = Math.sqrt(Math.random()) * hp.radius * 0.9;
+        this.spawnBurst(new THREE.Vector3(hp.x + Math.cos(ang) * rr, 0.12, hp.z + Math.sin(ang) * rr), {
+          count: 1,
+          color: hp.sparkColor,
+          speed: 1.8,
+          life: 0.42,
+          gravity: -2.4,
+          size: 0.72,
+          upBias: 2.2,
+        });
       }
-      p.mesh.rotation.x += 7 * dt;
-      p.mesh.rotation.y += 5 * dt;
-      const ratio = Math.max(0, p.life / p.maxLife);
-      p.mat.opacity = ratio;
-      p.mesh.scale.setScalar(p.baseScale * (0.25 + 0.75 * ratio));
+
+      if (hp.life > 0.35 && onHazardTick) {
+        hp.tickTimer -= dt;
+        if (hp.tickTimer <= 0) {
+          hp.tickTimer = hp.tickInterval;
+          onHazardTick(hp);
+        }
+      }
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {

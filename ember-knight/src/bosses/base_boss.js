@@ -32,16 +32,19 @@ export class BaseBossController {
     this.sound = sound;
     this.trail = trail;
 
-    this.maxHp = cfg.maxHp ?? 1850;
+    this.baseMaxHp = cfg.maxHp ?? 1850;
+    this.maxHp = this.baseMaxHp;
     this.maxPoise = cfg.maxPoise ?? 100;
     this.p2Threshold = cfg.p2Threshold ?? 0.55;
-    this.phases =
+    this.basePhases =
       Array.isArray(cfg.phases) && cfg.phases.length >= 2
-        ? cfg.phases
+        ? cfg.phases.map((p) => ({ ...p }))
         : [
-            { maxHp: this.maxHp, trigger: 'threshold', threshold: this.p2Threshold },
-            { maxHp: this.maxHp },
+            { maxHp: this.baseMaxHp, trigger: 'threshold', threshold: this.p2Threshold },
+            { maxHp: this.baseMaxHp },
           ];
+    this.hpMultiplier = 1.0;
+    this.phases = this.basePhases.map((p) => ({ ...p }));
     this.maxPhases = this.phases.length;
     this.moveSpeedP1 = cfg.moveSpeedP1 ?? 3.7;
     this.moveSpeedP2 = cfg.moveSpeedP2 ?? 4.5;
@@ -137,6 +140,14 @@ export class BaseBossController {
       this.rig.luna.root.scale.setScalar(p2 ? 1.18 : 1.0);
     }
     if (this.rig.applyArmorPhase) this.rig.applyArmorPhase(phase);
+  }
+
+  setHpMultiplier(mult = 1.0) {
+    this.hpMultiplier = Math.max(0.5, Number(mult) || 1.0);
+    this.phases = this.basePhases.map((p) => ({
+      ...p,
+      maxHp: Math.round(p.maxHp * this.hpMultiplier),
+    }));
   }
 
   reset() {
@@ -955,7 +966,7 @@ export class BaseBossController {
       this.vfx.spawnBurst(bitePos, { count: 28, color: 0xff1a34, speed: 9.0, life: 0.48, size: 1.15 });
       this.vfx.spawnBurst(bitePos, { count: 12, color: 0xffc8d0, speed: 6.5, life: 0.32, size: 0.8 });
       // First 2 bites keep player alive so full 3-bite maul plays out; 3rd bite can kill!
-      player.applyGrabDamage(biteDmg, idx < 2, callbacks);
+      player.applyGrabDamage(biteDmg, idx < 2, callbacks, { bleed: 26 });
       callbacks.onCameraShake(idx === 2 ? 0.62 : 0.40);
     }
     if (!this.swingFlags.throwSwoosh && t >= 1.98) {
@@ -1137,7 +1148,7 @@ export class BaseBossController {
 
   _tryBladeSegmentHit(
     player,
-    { useDagger = false, radius = 0.88, damage, staminaDrain, parryable = true, fire = false, knockback = 2.4 },
+    { useDagger = false, radius = 0.88, damage, staminaDrain, parryable = true, fire = false, knockback = 2.4, bleed = 0, frost = 0 },
     callbacks,
     dt = 0
   ) {
@@ -1178,7 +1189,7 @@ export class BaseBossController {
     if (!hit) return false;
 
     const result = player.receiveBossAttack(
-      { damage, staminaDrain, parryable, fire, knockback },
+      { damage, staminaDrain, parryable, fire, knockback, bleed, frost },
       this,
       callbacks
     );

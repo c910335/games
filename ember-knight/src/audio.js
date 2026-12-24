@@ -7,6 +7,8 @@ export class SoundEngine {
     this.ctx = null;
     this.sfxBus = null;
     this.muted = false;
+    this.volume = 0.85;
+    this.bossProfile = 'steel';
     this.noiseBuffer = null;
   }
 
@@ -21,8 +23,23 @@ export class SoundEngine {
     comp.connect(this.ctx.destination);
 
     this.sfxBus = this.ctx.createGain();
-    this.sfxBus.gain.value = 0.85;
+    this.sfxBus.gain.value = this.volume;
     this.sfxBus.connect(comp);
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.sfxBus) {
+      this.sfxBus.gain.value = this.volume;
+    }
+  }
+
+  setBossProfile(profile) {
+    this.bossProfile = profile || 'steel';
+  }
+
+  _jitter(span = 0.06) {
+    return 1 + (Math.random() * 2 - 1) * span;
   }
 
   unlock() {
@@ -101,18 +118,19 @@ export class SoundEngine {
 
   playSwing(heavy = false, charged = false) {
     if (!this._ready()) return;
+    const j = this._jitter(0.06);
     this._noiseBurst({
       duration: charged ? 0.36 : heavy ? 0.28 : 0.17,
-      freq: charged ? 540 : heavy ? 680 : 1150,
-      endFreq: charged ? 120 : heavy ? 170 : 340,
+      freq: (charged ? 540 : heavy ? 680 : 1150) * j,
+      endFreq: (charged ? 120 : heavy ? 170 : 340) * j,
       q: 1.8,
       gain: charged ? 0.34 : heavy ? 0.24 : 0.16,
     });
     if (heavy || charged) {
       this._tone({
         type: charged ? 'sawtooth' : 'triangle',
-        freq: charged ? 210 : 180,
-        endFreq: charged ? 52 : 72,
+        freq: (charged ? 210 : 180) * j,
+        endFreq: (charged ? 52 : 72) * j,
         duration: charged ? 0.32 : 0.22,
         gain: charged ? 0.18 : 0.12,
       });
@@ -134,23 +152,54 @@ export class SoundEngine {
 
   playBossSwing(heavy = false, fire = false) {
     if (!this._ready()) return;
+    const j = this._jitter(0.06);
+    const profiles = {
+      steel: { nFreq: 560, endFreq: 115, tone: 135, type: 'sawtooth', dur: 1.0 },
+      blade_light: { nFreq: 1320, endFreq: 380, tone: 245, type: 'triangle', dur: 0.78 },
+      colossus_iron: { nFreq: 280, endFreq: 68, tone: 74, type: 'sawtooth', dur: 1.25 },
+      spectral: { nFreq: 980, endFreq: 240, tone: 310, type: 'sine', dur: 1.05 },
+      thunder: { nFreq: 1650, endFreq: 320, tone: 180, type: 'square', dur: 0.92 },
+      beast: { nFreq: 520, endFreq: 92, tone: 98, type: 'sawtooth', dur: 0.95 },
+      frost: { nFreq: 1480, endFreq: 420, tone: 360, type: 'triangle', dur: 0.96 },
+      holy: { nFreq: 1080, endFreq: 310, tone: 440, type: 'sine', dur: 1.0 },
+      void: { nFreq: 760, endFreq: 150, tone: 195, type: 'triangle', dur: 0.92 },
+      eclipse: { nFreq: 460, endFreq: 95, tone: 112, type: 'sawtooth', dur: 1.12 },
+    };
+    const p = profiles[this.bossProfile] || profiles.steel;
+    const dur = (heavy ? 0.36 : 0.25) * p.dur;
     this._noiseBurst({
-      duration: heavy ? 0.38 : 0.26,
-      freq: heavy ? 420 : 620,
-      endFreq: 110,
-      q: 1.5,
+      duration: dur,
+      freq: (heavy ? p.nFreq * 0.78 : p.nFreq) * j,
+      endFreq: p.endFreq * j,
+      q: this.bossProfile === 'frost' || this.bossProfile === 'blade_light' ? 2.1 : 1.5,
       gain: heavy ? 0.3 : 0.22,
     });
-    this._tone({ type: 'sawtooth', freq: heavy ? 120 : 155, endFreq: 52, duration: 0.28, gain: 0.1 });
+    this._tone({
+      type: p.type,
+      freq: (heavy ? p.tone * 0.85 : p.tone) * j,
+      endFreq: Math.max(36, p.tone * 0.38) * j,
+      duration: dur * 0.85,
+      gain: this.bossProfile === 'colossus_iron' ? 0.16 : 0.1,
+    });
+    if (this.bossProfile === 'frost') {
+      this._tone({ type: 'sine', freq: 1480 * j, endFreq: 960 * j, duration: 0.18, gain: 0.06, delay: 0.02 });
+    } else if (this.bossProfile === 'thunder') {
+      this._noiseBurst({ duration: 0.12, freq: 3400 * j, endFreq: 950, q: 2.2, gain: 0.14, delay: 0.02 });
+    } else if (this.bossProfile === 'holy') {
+      this._tone({ type: 'sine', freq: 880 * j, endFreq: 860 * j, duration: 0.24, gain: 0.055, delay: 0.02 });
+    } else if (this.bossProfile === 'spectral') {
+      this._tone({ type: 'sine', freq: 620 * j, endFreq: 290 * j, duration: 0.32, gain: 0.075, delay: 0.02 });
+    }
     if (fire) {
-      this._noiseBurst({ duration: 0.34, freq: 1400, endFreq: 480, q: 0.8, gain: 0.14, filterType: 'bandpass', delay: 0.03 });
+      this._noiseBurst({ duration: 0.34, freq: 1400 * j, endFreq: 480, q: 0.8, gain: 0.14, filterType: 'bandpass', delay: 0.03 });
     }
   }
 
   playHit(heavy = false) {
     if (!this._ready()) return;
-    this._tone({ type: 'sine', freq: heavy ? 135 : 175, endFreq: 38, duration: heavy ? 0.24 : 0.15, gain: heavy ? 0.36 : 0.26 });
-    this._noiseBurst({ duration: 0.11, freq: 1800, endFreq: 420, q: 1.0, gain: heavy ? 0.24 : 0.17 });
+    const j = this._jitter(0.06);
+    this._tone({ type: 'sine', freq: (heavy ? 135 : 175) * j, endFreq: 38, duration: heavy ? 0.24 : 0.15, gain: heavy ? 0.36 : 0.26 });
+    this._noiseBurst({ duration: 0.11, freq: 1800 * j, endFreq: 420, q: 1.0, gain: heavy ? 0.24 : 0.17 });
   }
 
   playPlayerHurt() {
@@ -244,8 +293,34 @@ export class SoundEngine {
 
   playGroundSlam(fire = false) {
     if (!this._ready()) return;
-    this._tone({ type: 'sine', freq: 96, endFreq: 26, duration: 0.55, gain: 0.45 });
-    this._noiseBurst({ duration: 0.35, freq: fire ? 950 : 620, endFreq: 90, q: 0.8, gain: 0.34, filterType: 'lowpass' });
+    const j = this._jitter(0.06);
+    const baseFreq = this.bossProfile === 'colossus_iron' ? 76 : this.bossProfile === 'frost' ? 115 : 96;
+    this._tone({ type: 'sine', freq: baseFreq * j, endFreq: 24, duration: 0.58, gain: 0.45 });
+    this._noiseBurst({ duration: 0.35, freq: (fire ? 950 : 620) * j, endFreq: 90, q: 0.8, gain: 0.34, filterType: 'lowpass' });
+    if (this.bossProfile === 'colossus_iron') {
+      // Heavy iron forge-anvil resonance
+      this._tone({ type: 'triangle', freq: 320 * j, endFreq: 210 * j, duration: 0.42, gain: 0.16 });
+    } else if (this.bossProfile === 'frost') {
+      this._noiseBurst({ duration: 0.24, freq: 3100 * j, endFreq: 900, q: 1.8, gain: 0.18 });
+    } else if (this.bossProfile === 'thunder') {
+      this._noiseBurst({ duration: 0.28, freq: 2600 * j, endFreq: 420, q: 1.2, gain: 0.22 });
+    }
+  }
+
+  playStatusProc(type = 'bleed') {
+    if (!this._ready()) return;
+    if (type === 'frost') {
+      // Crystalline ice shatter + biting frost chime
+      this._tone({ type: 'triangle', freq: 1560, endFreq: 680, duration: 0.38, gain: 0.22 });
+      this._tone({ type: 'sine', freq: 2349, endFreq: 1180, duration: 0.46, gain: 0.16, delay: 0.02 });
+      this._tone({ type: 'sine', freq: 130, endFreq: 42, duration: 0.42, gain: 0.36 });
+      this._noiseBurst({ duration: 0.32, freq: 3800, endFreq: 950, q: 1.6, gain: 0.28 });
+    } else {
+      // Hemorrhage / Bleed visceral crimson burst!
+      this._tone({ type: 'sawtooth', freq: 168, endFreq: 34, duration: 0.52, gain: 0.44 });
+      this._tone({ type: 'square', freq: 310, endFreq: 92, duration: 0.26, gain: 0.16, delay: 0.02 });
+      this._noiseBurst({ duration: 0.26, freq: 1400, endFreq: 220, q: 0.9, gain: 0.34 });
+    }
   }
 
   playGrabTelegraph() {

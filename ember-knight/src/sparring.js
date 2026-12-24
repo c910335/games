@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { t } from './i18n.js';
 
 function lerpAngle(a, b, t) {
   let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -7,10 +8,14 @@ function lerpAngle(a, b, t) {
 }
 
 /**
- * Training Grounds Sparring Automaton (演武人偶).
- * Uses ONE single, rhythmic, zero-damage diagonal cleave with clear golden parry glint
- * so players can safely practice Blocking, Parrying, Guard Break recovery, and Critical Ripostes.
+ * Training Grounds Sparring Automaton (演武人偶) — 4 Practice Modes (Zero Damage!):
+ *  - 'parry' : 彈反練習（金光可彈反斜劈）
+ *  - 'mix'   : 金紅混招（交替出金光可彈反斜劈 + 紅光不可彈反重砸）
+ *  - 'grab'  : 抓技閃避（紫紅暗焰無視防禦/彈反，練習翻滾無敵幀）
+ *  - 'off'   : 靜止人偶（練習輕重連擊、翻滾攻擊、衝刺攻擊與蓄力削韌）
  */
+const PRACTICE_MODES = ['parry', 'mix', 'grab', 'off'];
+
 export class SparringController {
   constructor(rig, vfx, sound, trail) {
     this.rig = rig;
@@ -20,19 +25,57 @@ export class SparringController {
 
     this.maxPoise = 100;
     this.homePos = new THREE.Vector3(0, 0, -4.5);
-    this.attackEnabled = true;
+    this.practiceMode = 'parry';
+    this.mixCounter = 0;
+    this.currentAttackKind = 'PARRY_CLEAVE'; // PARRY_CLEAVE | RED_SLAM | GRAB_LUNGE
     this.reset();
+  }
+
+  get attackEnabled() {
+    return this.practiceMode !== 'off';
+  }
+
+  set attackEnabled(v) {
+    this.setAttackEnabled(v);
+  }
+
+  getModeLabel() {
+    const labels = t('sparringModes');
+    return labels[this.practiceMode] || labels.parry;
+  }
+
+  setMode(mode) {
+    if (!PRACTICE_MODES.includes(mode)) return this.practiceMode;
+    this.practiceMode = mode;
+    this.mixCounter = 0;
+    if (this.state === 'ATTACK') {
+      this.state = 'IDLE';
+      this.attackTimer = 0;
+      this.swingFlags = {};
+      this.rig.parryGlintMat.opacity = 0;
+      this.trail.clear();
+    }
+    this.attackCooldown = 0.85;
+    return this.practiceMode;
+  }
+
+  cycleMode() {
+    const idx = PRACTICE_MODES.indexOf(this.practiceMode);
+    const next = PRACTICE_MODES[(idx + 1) % PRACTICE_MODES.length];
+    return this.setMode(next);
   }
 
   reset() {
     this.poise = 0;
     this.poiseDecayDelay = 0;
-    this.state = 'IDLE'; // IDLE | ATTACK | STAGGERED | CRITICAL_VICTIM
+    this.state = 'IDLE'; // IDLE | ATTACK | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER
     this.stateTimer = 0;
     this.attackTimer = 0;
     this.attackCooldown = 1.1;
     this.staggerFromParry = false;
     this.swingFlags = {};
+    this.mixCounter = 0;
+    this.currentAttackKind = 'PARRY_CLEAVE';
 
     // Spring-damper hit recoil wobble when struck by player combos
     this.wobbleX = 0;
@@ -54,14 +97,8 @@ export class SparringController {
   }
 
   setAttackEnabled(enabled) {
-    this.attackEnabled = Boolean(enabled);
-    if (!this.attackEnabled && this.state === 'ATTACK') {
-      this.state = 'IDLE';
-      this.attackTimer = 0;
-      this.swingFlags = {};
-      this.rig.parryGlintMat.opacity = 0;
-      this.trail.clear();
-    }
+    const on = Boolean(enabled);
+    this.setMode(on ? (this.practiceMode === 'off' ? 'parry' : this.practiceMode) : 'off');
     return this.attackEnabled;
   }
 
@@ -117,14 +154,14 @@ export class SparringController {
     this.swingFlags = {};
   }
 
-  _showParryGlint(intensity) {
-    this.rig.parryGlintMat.color.setHex(0xffe488);
+  _showParryGlint(intensity, colorHex = 0xffe488) {
+    this.rig.parryGlintMat.color.setHex(colorHex);
     this.rig.parryGlintMat.opacity = Math.min(1, intensity);
     this.rig.parryGlint.scale.setScalar(0.75 + intensity * 0.7);
     this.rig.parryGlint.rotation.z += 0.25;
   }
 
-  _tryBladeSegmentHit(player, callbacks, dt = 0) {
+  _tryBladeSegmentHit(player, callbacks, dt = 0, { parryable = true, staminaDrain = 26, knockback = 1.8 } = {}) {
     const sampleAt = (timeVal) => {
       const savedT = this.attackTimer;
       this.attackTimer = timeVal;
@@ -147,7 +184,7 @@ export class SparringController {
       const closestY = a.y + u * (b.y - a.y);
       if (closestY > 2.3) return false;
       const dist = Math.hypot(player.pos.x - (a.x + u * vx), player.pos.z - (a.z + u * vz));
-      return dist <= 0.85;
+      return dist <= 0.90;
     };
 
     let hit = false;
@@ -157,9 +194,9 @@ export class SparringController {
     if (!hit) hit = sampleAt(this.attackTimer);
     if (!hit) return false;
 
-    // ZERO HP damage — safe for practicing Block, Parry, Guard Break & Roll i-frames!
+    // ZERO HP damage — safe for practicing Block, Parry, Partial Parry, Guard Break & Roll i-frames!
     const result = player.receiveBossAttack(
-      { damage: 0, staminaDrain: 26, parryable: true, fire: false, knockback: 1.8 },
+      { damage: 0, staminaDrain, parryable, fire: false, knockback },
       this,
       callbacks
     );
@@ -204,40 +241,134 @@ export class SparringController {
       if (this.attackCooldown > 0) {
         this.attackCooldown = Math.max(0, this.attackCooldown - dt);
       }
-      if (this.attackEnabled && this.attackCooldown <= 0 && dist <= 4.3 && player.state !== 'CRITICAL') {
+      if (this.attackEnabled && this.attackCooldown <= 0 && dist <= 4.6 && player.state !== 'CRITICAL') {
         this.state = 'ATTACK';
         this.attackTimer = 0;
         this.swingFlags = {};
+        if (this.practiceMode === 'grab') {
+          this.currentAttackKind = 'GRAB_LUNGE';
+        } else if (this.practiceMode === 'mix') {
+          this.mixCounter += 1;
+          this.currentAttackKind = this.mixCounter % 2 === 0 ? 'RED_SLAM' : 'PARRY_CLEAVE';
+        } else {
+          this.currentAttackKind = 'PARRY_CLEAVE';
+        }
       }
     } else if (this.state === 'ATTACK') {
       this.attackTimer += dt;
       const t = this.attackTimer;
-      if (t < 0.50) {
-        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
-      }
-      if (t >= 0.38 && t < 0.64) {
-        this._showParryGlint((t - 0.38) / 0.26);
-      }
-      if (t >= 0.58 && !this.swingFlags.s1) {
-        this.swingFlags.s1 = true;
-        this.sound.playSwing(true, false);
-      }
-      if (t >= 0.58 && t <= 0.82) {
-        emitTrail = true;
-        if (t >= 0.61 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, callbacks, dt)) {
-            this.swingFlags.h1 = true;
-            if (this.state !== 'ATTACK') {
-              this.trail.update(this.rig.swordBase, this.rig.swordTip, false);
-              return;
+      const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+
+      if (this.currentAttackKind === 'RED_SLAM') {
+        // Red-glint UNPARRYABLE overhead practice slam (0 dmg — tests rolling or partial-parry warning!)
+        if (t < 0.68) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
+        if (t >= 0.28 && t < 0.76) this._showParryGlint((t - 0.28) / 0.48, 0xff3b3b);
+        if (t >= 0.74 && !this.swingFlags.s1) {
+          this.swingFlags.s1 = true;
+          this.sound.playBossSwing(true, false);
+        }
+        if (t >= 0.74 && t <= 1.00) {
+          emitTrail = true;
+          if (t >= 0.78 && !this.swingFlags.h1) {
+            if (this._tryBladeSegmentHit(player, callbacks, dt, { parryable: false, staminaDrain: 34, knockback: 2.6 })) {
+              this.swingFlags.h1 = true;
             }
           }
         }
-      }
-      if (t >= 1.48) {
-        this.state = 'IDLE';
-        this.stateTimer = 0;
-        this.attackCooldown = 1.55;
+        if (t >= 0.96 && !this.swingFlags.slam) {
+          this.swingFlags.slam = true;
+          this.sound.playGroundSlam(false);
+          const imp = this.pos.clone().addScaledVector(fwd, 1.8);
+          this.vfx.spawnRing(imp, { color: 0xff4c38, startScale: 0.4, endScale: 4.0, life: 0.42 });
+          callbacks.onCameraShake(0.28);
+        }
+        if (t >= 1.72) {
+          this.state = 'IDLE';
+          this.stateTimer = 0;
+          this.attackCooldown = 1.60;
+        }
+      } else if (this.currentAttackKind === 'GRAB_LUNGE') {
+        // Purple-crimson UNBLOCKABLE / UNPARRYABLE practice grab lunge (0 dmg — tests roll i-frames!)
+        if (t < 0.78) {
+          this.yaw = lerpAngle(this.yaw, targetYaw, dt * 8.0);
+          if (!this.swingFlags.warn) {
+            this.swingFlags.warn = true;
+            this.sound.playGrabTelegraph();
+          }
+          const pulse = Math.min(1, t / 0.45) * (0.75 + Math.sin(t * 28) * 0.25);
+          this._showParryGlint(pulse, 0xe028ff);
+          if (Math.random() < 0.55) {
+            const p = this.pos.clone().addScaledVector(fwd, 0.7).add(new THREE.Vector3(0, 1.35, 0));
+            this.vfx.spawnBurst(p, { count: 1, color: 0xff2e88, speed: 3.2, life: 0.28, gravity: -1.5, size: 0.82 });
+          }
+        } else if (t <= 1.12) {
+          this._showParryGlint(1.0, 0xe028ff);
+          if (!this.swingFlags.s1) {
+            this.swingFlags.s1 = true;
+            this.sound.playSwing(true, false);
+          }
+          this.pos.addScaledVector(fwd, 9.5 * dt);
+          if (t >= 0.82 && !this.swingFlags.h1 && dist <= 2.35) {
+            this.swingFlags.h1 = true;
+            if (player.isInvulnerable()) {
+              if (player.state === 'ROLL' && callbacks.onPerfectDodge) {
+                const p = player.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+                this.vfx.spawnBurst(p, { count: 16, color: 0xbde4ff, speed: 5.2, life: 0.34, gravity: 2, size: 0.9, upBias: 1.4 });
+                callbacks.onPerfectDodge();
+              }
+            } else {
+              // Zero-damage grab catch feedback!
+              this.sound.playGrabCatch();
+              this.vfx.spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 1.15, 0)), {
+                count: 26,
+                color: 0xff2e88,
+                speed: 7.5,
+                life: 0.42,
+                size: 1.05,
+              });
+              player._beginPoseBlend(0.06);
+              player.state = 'HITSTUN';
+              player.stateTimer = 0;
+              player.stateDuration = 0.52;
+              player.pos.addScaledVector(fwd, 2.2);
+              callbacks.onTrainingGrabCaught?.();
+            }
+          }
+        }
+        if (t >= 1.82) {
+          this.state = 'IDLE';
+          this.stateTimer = 0;
+          this.attackCooldown = 1.65;
+        }
+      } else {
+        // Default: Rhythmic golden-glint PARRYABLE diagonal cleave!
+        if (t < 0.50) {
+          this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
+        }
+        if (t >= 0.38 && t < 0.64) {
+          this._showParryGlint((t - 0.38) / 0.26, 0xffe488);
+        }
+        if (t >= 0.58 && !this.swingFlags.s1) {
+          this.swingFlags.s1 = true;
+          this.sound.playSwing(true, false);
+        }
+        if (t >= 0.58 && t <= 0.82) {
+          emitTrail = true;
+          if (t >= 0.61 && !this.swingFlags.h1) {
+            if (this._tryBladeSegmentHit(player, callbacks, dt, { parryable: true, staminaDrain: 26, knockback: 1.8 })) {
+              this.swingFlags.h1 = true;
+              if (this.state !== 'ATTACK') {
+                this.trail.update(this.rig.swordBase, this.rig.swordTip, false);
+                return;
+              }
+            }
+          }
+        }
+        if (t >= 1.48) {
+          this.state = 'IDLE';
+          this.stateTimer = 0;
+          this.attackCooldown = 1.55;
+        }
       }
     } else if (this.state === 'STAGGERED') {
       if (this.staggerFromParry && this.stateTimer < 0.36) {
@@ -439,7 +570,59 @@ export class SparringController {
       }
     } else if (this.state === 'ATTACK') {
       const t = this.attackTimer;
-      if (t < 0.58) {
+      if (this.currentAttackKind === 'RED_SLAM') {
+        if (t < 0.74) {
+          const p = t / 0.74;
+          const e = p * p * (3 - 2 * p);
+          r.torso.rotation.x = -0.26 * e;
+          rShX = -0.32 + (-2.48 - -0.32) * e;
+          lShX = -0.25 + (-2.05 - -0.25) * e;
+          swX = 0.45 + (-0.15 - 0.45) * e;
+        } else if (t < 1.02) {
+          const p = (t - 0.74) / 0.28;
+          const e = p * p * (3 - 2 * p);
+          r.torso.rotation.x = -0.26 + 0.66 * e;
+          rShX = -2.48 + 1.98 * e;
+          lShX = -2.05 + 1.45 * e;
+          swX = -0.15 + 1.25 * e;
+        } else {
+          const p = Math.min(1, (t - 1.02) / 0.70);
+          const e = p * p * (3 - 2 * p);
+          r.torso.rotation.x = 0.40 * (1 - e);
+          rShX = -0.50 + (-0.32 - -0.50) * e;
+          lShX = -0.60 + (-0.25 - -0.60) * e;
+          swX = 1.10 + (0.45 - 1.10) * e;
+        }
+      } else if (this.currentAttackKind === 'GRAB_LUNGE') {
+        if (t < 0.78) {
+          const p = t / 0.78;
+          const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.32 - 0.14 * e;
+          r.torso.rotation.x = 0.28 * e;
+          r.torso.rotation.y = 0.42 * e;
+          lShX = -0.25 + (-1.45 - -0.25) * e;
+          lShZ = 0.25 + (0.65 - 0.25) * e;
+          rShX = -0.32 + (0.28 - -0.32) * e;
+        } else if (t <= 1.12) {
+          const p = (t - 0.78) / 0.34;
+          const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.18;
+          r.torso.rotation.x = 0.28 + 0.14 * e;
+          r.torso.rotation.y = 0.42 - 0.78 * e;
+          lShX = -1.45 - 0.25 * e;
+          lShZ = 0.90 - 0.85 * e;
+          rShX = 0.28;
+        } else {
+          const p = Math.min(1, (t - 1.12) / 0.70);
+          const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.18 + 0.14 * e;
+          r.torso.rotation.x = 0.42 * (1 - e);
+          r.torso.rotation.y = -0.36 * (1 - e);
+          lShX = -1.70 + (-0.25 - -1.70) * e;
+          lShZ = 0.05 + (0.25 - 0.05) * e;
+          rShX = 0.28 + (-0.32 - 0.28) * e;
+        }
+      } else if (t < 0.58) {
         // Clear, readable high-right windup!
         const p = t / 0.58;
         const e = p * (2 - p);
