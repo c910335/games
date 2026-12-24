@@ -202,17 +202,17 @@ export class HudController {
       const nameSpan = document.createElement('span');
       nameSpan.className = 'boss-card-name';
       nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${loc.name}`;
+      top.appendChild(nameSpan);
       if (hasNoHit || hasNoFlask) {
         const badgeSpan = document.createElement('span');
         badgeSpan.className = 'boss-badges';
         badgeSpan.title = [hasNoHit ? t('badgeNoHit') : '', hasNoFlask ? t('badgeNoFlask') : ''].filter(Boolean).join(' • ');
         badgeSpan.textContent = `${hasNoHit ? '✦' : ''}${hasNoFlask ? '◆' : ''}`;
-        nameSpan.appendChild(badgeSpan);
+        top.appendChild(badgeSpan);
       }
       const statusSpan = document.createElement('span');
       statusSpan.className = `boss-card-status ${statusCls}`;
       statusSpan.textContent = statusText;
-      top.appendChild(nameSpan);
       top.appendChild(statusSpan);
 
       const meta = document.createElement('div');
@@ -536,6 +536,9 @@ export class HudController {
       label = tt.critical;
       winText = tt.criticalWin;
       winClass = 'training-window active-charge';
+    } else if (player.state === 'GRABBED') {
+      label = tt.grabbed;
+      winText = tt.grabbedWin;
     } else if (player.state === 'HITSTUN') {
       label = tt.hitstun;
       winText = tt.hitstunWin;

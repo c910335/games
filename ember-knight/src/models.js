@@ -731,6 +731,35 @@ export function createTrainingDummy() {
   lArm.position.y = -0.38;
   leftShoulder.add(lArm);
 
+  const lGauntlet = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.24), ironMat);
+  lGauntlet.position.y = -0.80;
+  leftShoulder.add(lGauntlet);
+
+  // Dark-Ember Unblockable Grab Telegraph Aura on Left Gauntlet (same readable cue as Boss Ashval!)
+  const grabGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xff2a6d,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const grabGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), grabGlowMat);
+  grabGlow.position.set(0, -0.82, 0.14);
+  leftShoulder.add(grabGlow);
+
+  const grabRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.48, 10), grabGlowMat);
+  grabRing.position.set(0, -0.82, 0.16);
+  leftShoulder.add(grabRing);
+
+  const grabLight = new THREE.PointLight(0xff2a6d, 0, 8, 1.8);
+  grabLight.position.set(0, -0.82, 0.18);
+  leftShoulder.add(grabLight);
+
+  const grabAnchor = new THREE.Object3D();
+  grabAnchor.position.set(0, -0.88, 0.24);
+  leftShoulder.add(grabAnchor);
+
   // Articulated Legs
   const leftLeg = new THREE.Group();
   leftLeg.position.set(0.22, 0, 0);
@@ -750,6 +779,8 @@ export function createTrainingDummy() {
   critSigil.castShadow = false;
   critRing.castShadow = false;
   parryGlint.castShadow = false;
+  grabGlow.castShadow = false;
+  grabRing.castShadow = false;
 
   return {
     root,
@@ -768,6 +799,11 @@ export function createTrainingDummy() {
     critSigilMat,
     parryGlint,
     parryGlintMat,
+    grabGlow,
+    grabRing,
+    grabGlowMat,
+    grabLight,
+    grabAnchor,
     chestAnchor: critSigil,
   };
 }

@@ -315,8 +315,16 @@ class EmberKnightGame {
     const syncRange = (id, valId, val, fmt) => {
       const el = document.getElementById(id);
       const out = document.getElementById(valId);
-      if (el) el.value = String(val);
-      if (out) out.textContent = fmt(val);
+      const label = fmt(val);
+      if (el) {
+        el.value = String(val);
+        const min = Number(el.min || 0);
+        const max = Number(el.max || 100);
+        const pct = max > min ? Math.max(0, Math.min(100, ((Number(val) - min) / (max - min)) * 100)) : 0;
+        el.style.setProperty('--slider-progress', `${pct.toFixed(1)}%`);
+        el.setAttribute('aria-valuetext', label);
+      }
+      if (out) out.textContent = label;
     };
     const syncCheck = (id, val) => {
       const el = document.getElementById(id);
@@ -405,7 +413,10 @@ class EmberKnightGame {
     this.bossTrail.clear();
     this.dummyTrail.clear();
     this.player.reset();
+    this.playerRig.root.visible = false;
+    this.sparring.reset();
     this.dummyRig.root.visible = false;
+    this._titleCamSnap = true;
     if (this.camera.fov !== 50) {
       this.camera.fov = 50;
       this.camera.updateProjectionMatrix();
@@ -908,10 +919,12 @@ class EmberKnightGame {
     this.vfx.clearAll();
     this.arena.setTheme(meta.arenaTheme);
     this.arena.setPhase2(false);
+    this.sparring.reset();
     this.dummyRig.root.visible = false;
     this.dummyTrail.clear();
     this.bossTrail.clear();
     this.player.reset();
+    this.playerRig.root.visible = true;
     if (typeof initialFlasks === 'number') {
       this.player.flasks = Math.max(0, Math.min(this.player.maxFlasks, initialFlasks));
     }
@@ -972,6 +985,7 @@ class EmberKnightGame {
     }
 
     this.player.reset();
+    this.playerRig.root.visible = true;
     this._prevFlasks = this.player.flasks;
     this.player.pos.set(0, 0, 1.0);
     this.camYaw = 0;
@@ -1121,8 +1135,8 @@ class EmberKnightGame {
         el.scrollIntoView({ block: 'nearest' });
       };
 
-      // LB (4) / RB (5) switches between Guide & Settings tabs from anywhere in the dialog!
-      if (edgeDown(4) || edgeDown(5)) {
+      // LB (4) / RB (5) / Select (8) switches between Guide & Settings tabs from anywhere in the dialog!
+      if (edgeDown(4) || edgeDown(5) || edgeDown(8)) {
         const wasSettings = !panelSettings?.classList.contains('hidden');
         if (wasSettings) {
           tabGuideBtn?.click();
@@ -1216,33 +1230,44 @@ class EmberKnightGame {
       return;
     }
 
-    // 2. Title Screen (Ten Lords Pantheon Roster + Start / Training / Menu)
+    // 2. Title Screen (Ten Lords Pantheon Roster + Start / Boss Rush / Training / Difficulty / Menu)
     if (this.mode === 'TITLE') {
       const unlocked = BOSS_ROSTER.filter((b) => isBossUnlocked(b.id, this.progress));
       if (didNav && unlocked.length > 0) {
         let curIdx = unlocked.findIndex((b) => b.id === this.selectedBossId);
         if (curIdx < 0) curIdx = 0;
-        if (navRight) curIdx = (curIdx + 1) % unlocked.length;
-        else if (navLeft) curIdx = (curIdx - 1 + unlocked.length) % unlocked.length;
-        else if (navDown) curIdx = Math.min(unlocked.length - 1, curIdx + 2);
-        else if (navUp) curIdx = Math.max(0, curIdx - 2);
+        if (navDown || navRight) curIdx = (curIdx + 1) % unlocked.length;
+        else if (navUp || navLeft) curIdx = (curIdx - 1 + unlocked.length) % unlocked.length;
         this.sound.unlock();
         this.selectBoss(unlocked[curIdx].id);
         const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[curIdx].id}"]`);
         selCard?.scrollIntoView({ block: 'nearest' });
       }
       if (edgeDown(0)) {
+        // A / Cross: Challenge selected Boss
         this.sound.unlock();
         this.startMatch();
-      } else if (edgeDown(9)) {
-        // Start / Options opens Menu & Settings directly from Title Screen!
-        this._openMenuDialog();
+      } else if (edgeDown(2)) {
+        // X / Square: Enter Ten Lords Boss Rush (only when unlocked!)
+        const bossRushBtn = document.getElementById('boss-rush-btn');
+        if (bossRushBtn && !bossRushBtn.classList.contains('hidden')) {
+          this.sound.unlock();
+          this.startBossRush();
+        }
       } else if (edgeDown(3)) {
+        // Y / Triangle: Enter Training Grounds
         this.sound.unlock();
         this.startTraining();
-      } else if (edgeDown(8)) {
-        const resetBtn = document.getElementById('reset-progress-btn');
-        if (resetBtn && !resetBtn.classList.contains('hidden')) resetBtn.click();
+      } else if (edgeDown(4) || edgeDown(5) || edgeDown(8)) {
+        // LB / RB / Select: Toggle Difficulty (Standard <-> Hard Mode); reset progress intentionally mouse-only!
+        const diffBtn = document.getElementById('difficulty-toggle-btn');
+        if (diffBtn && !diffBtn.classList.contains('hidden')) {
+          this.sound.unlock();
+          diffBtn.click();
+        }
+      } else if (edgeDown(9)) {
+        // Start / Options: Open Menu & Settings directly from Title Screen
+        this._openMenuDialog();
       }
       this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
       return;
@@ -1477,10 +1502,62 @@ class EmberKnightGame {
 
   _updateCamera(dt) {
     if (this.mode === 'TITLE') {
-      // Dramatic circling vista of the Low Poly Colosseum & Boss
-      const angle = this.elapsed * 0.22;
-      this.camera.position.set(Math.sin(angle) * 14.5, 5.2, Math.cos(angle) * 14.5 - 2.0);
-      this.camera.lookAt(0, 2.2, -3.5);
+      // Heroic Low Poly 3D Stage Showcase: frames the selected Boss cleanly in the open right/upper viewport
+      const boss = this.boss;
+      const sc = Math.min(2.4, boss?.rigScale ?? 1.05);
+      const hasTwin = Boolean(boss?.rig?.luna?.root?.visible);
+      const bx = (boss?.pos?.x ?? 0) + (hasTwin ? 2.6 : 0);
+      const bz = boss?.pos?.z ?? -6.5;
+
+      const isMobileStack = window.innerWidth <= 900;
+      const aspect = this.camera.aspect || (window.innerWidth / Math.max(1, window.innerHeight));
+      const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+      const swayAmp = hasTwin && isMobileStack ? 0.14 : 0.34;
+      const sway = (hasTwin && isMobileStack ? 0 : -0.20) + Math.sin(this.elapsed * 0.24) * swayAmp;
+
+      let baseDist = (5.2 + sc * 4.05 + (hasTwin ? 2.4 : 0)) * (isMobileStack ? (sc > 1.5 ? 1.34 : 1.24) : 1.0);
+      if (hasTwin && isMobileStack) {
+        // Ensure both Nox (x=0) and Luna (x=5.2) fit cleanly inside narrow portrait aspect ratios
+        const twinPortraitDist = 9.6 / (2 * tanHalfFov * Math.max(0.42, aspect));
+        baseDist = Math.max(baseDist, twinPortraitDist);
+      }
+
+      const camY = 1.68 + sc * 1.32;
+      const lookY = 1.52 * sc;
+
+      const desiredPos = new THREE.Vector3(
+        bx + Math.sin(sway) * baseDist,
+        camY,
+        bz + Math.cos(sway) * baseDist
+      );
+      const desiredLook = new THREE.Vector3(bx, lookY, bz);
+
+      const halfH = baseDist * tanHalfFov;
+      if (!isMobileStack) {
+        // Shift lookAt left along camera-right vector so Boss stands prominently in the open right ~58% stage
+        const effectiveAspect = Math.min(aspect, 1.85);
+        const shiftLeft = halfH * effectiveAspect * 0.36;
+        const rightX = Math.cos(sway);
+        const rightZ = -Math.sin(sway);
+        desiredLook.x -= rightX * shiftLeft;
+        desiredLook.z -= rightX !== 0 || rightZ !== 0 ? rightZ * shiftLeft : 0;
+      } else {
+        // Lower lookAt so Boss sits centered in the open upper showcase above the bottom-docked title slab
+        const dropFactor = sc > 1.5 ? 0.29 : 0.42;
+        desiredLook.y -= halfH * dropFactor;
+      }
+
+      if (this._titleCamSnap) {
+        this.camCurrentPos.copy(desiredPos);
+        this.camCurrentLook.copy(desiredLook);
+        this._titleCamSnap = false;
+      } else {
+        const k = Math.min(1, dt * 4.2);
+        this.camCurrentPos.lerp(desiredPos, k);
+        this.camCurrentLook.lerp(desiredLook, k);
+      }
+      this.camera.position.copy(this.camCurrentPos);
+      this.camera.lookAt(this.camCurrentLook);
       return;
     }
 
@@ -1528,8 +1605,8 @@ class EmberKnightGame {
       ? 2.9
       : baseHeight + airborneLift * 0.88 + (isPhaseTrans ? 0.45 : 0);
 
-    const yawTarget = isCrit && critTarget ? critTarget : activeTarget;
-    if (this.lockedOn && yawTarget && yawTarget.state !== 'DEAD') {
+    const yawTarget = (isCrit || isGrab) && critTarget ? critTarget : activeTarget;
+    if ((this.lockedOn || isGrab) && yawTarget && yawTarget.state !== 'DEAD') {
       const dx = this.player.pos.x - yawTarget.pos.x;
       const dz = this.player.pos.z - yawTarget.pos.z;
       const desiredYaw = Math.atan2(dx, dz) + (isCrit ? 0.88 : isGrab ? 0.78 : 0.14);
@@ -1568,9 +1645,9 @@ class EmberKnightGame {
         desiredLook.lerpVectors(this.player.pos, critTarget.pos, 0.6);
         desiredLook.y += 1.65;
       }
-    } else if (isGrab) {
+    } else if (isGrab && critTarget) {
       const lookWeight = this.player.stateTimer >= 1.54 ? 0.32 : 0.6;
-      desiredLook.lerpVectors(this.player.pos, this.boss.pos, lookWeight);
+      desiredLook.lerpVectors(this.player.pos, critTarget.pos, lookWeight);
       desiredLook.y += this.player.stateTimer >= 1.54 ? 1.25 : 1.85;
     } else if (this.lockedOn && activeTarget && activeTarget.state !== 'DEAD') {
       desiredLook.lerpVectors(this.player.pos, activeTarget.pos, 0.42);

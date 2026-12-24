@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ARENA_RADIUS } from './arena.js';
 import { t } from './i18n.js';
 
 function lerpAngle(a, b, t) {
@@ -53,6 +54,8 @@ export class SparringController {
       this.attackTimer = 0;
       this.swingFlags = {};
       this.rig.parryGlintMat.opacity = 0;
+      this.rig.grabGlowMat.opacity = 0;
+      this.rig.grabLight.intensity = 0;
       this.trail.clear();
     }
     this.attackCooldown = 0.85;
@@ -68,11 +71,13 @@ export class SparringController {
   reset() {
     this.poise = 0;
     this.poiseDecayDelay = 0;
-    this.state = 'IDLE'; // IDLE | ATTACK | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER
+    this.state = 'IDLE'; // IDLE | ATTACK | GRAB_EXECUTION | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER
     this.stateTimer = 0;
     this.attackTimer = 0;
     this.attackCooldown = 1.1;
     this.staggerFromParry = false;
+    this.grabStage1Done = false;
+    this.grabStage2Done = false;
     this.swingFlags = {};
     this.mixCounter = 0;
     this.currentAttackKind = 'PARRY_CLEAVE';
@@ -90,6 +95,8 @@ export class SparringController {
 
     this.rig.critSigilMat.opacity = 0;
     this.rig.parryGlintMat.opacity = 0;
+    this.rig.grabGlowMat.opacity = 0;
+    this.rig.grabLight.intensity = 0;
     this.trail.setColor(0xead6a8, 0.44);
     this.trail.clear();
     this._animatePose(0);
@@ -113,7 +120,7 @@ export class SparringController {
       this.velZ -= (dx / len) * strength;
     }
 
-    if (this.state !== 'STAGGERED' && this.state !== 'CRITICAL_VICTIM') {
+    if (this.state !== 'STAGGERED' && this.state !== 'CRITICAL_VICTIM' && this.state !== 'GRAB_EXECUTION') {
       this.poise = Math.min(this.maxPoise, this.poise + poiseDamage);
       this.poiseDecayDelay = 4.2;
       if (this.poise >= this.maxPoise) {
@@ -225,6 +232,8 @@ export class SparringController {
 
     this.stateTimer += dt;
     this.rig.parryGlintMat.opacity = 0;
+    this.rig.grabGlowMat.opacity = 0;
+    this.rig.grabLight.intensity = 0;
     let emitTrail = false;
 
     const toPlayer = new THREE.Vector3().subVectors(player.pos, this.pos);
@@ -288,54 +297,65 @@ export class SparringController {
           this.attackCooldown = 1.60;
         }
       } else if (this.currentAttackKind === 'GRAB_LUNGE') {
-        // Purple-crimson UNBLOCKABLE / UNPARRYABLE practice grab lunge (0 dmg — tests roll i-frames!)
+        // Purple-crimson UNBLOCKABLE / UNPARRYABLE practice grab lunge -> full 0-damage hoist & hurl execution!
         if (t < 0.78) {
           this.yaw = lerpAngle(this.yaw, targetYaw, dt * 8.0);
           if (!this.swingFlags.warn) {
             this.swingFlags.warn = true;
             this.sound.playGrabTelegraph();
           }
-          const pulse = Math.min(1, t / 0.45) * (0.75 + Math.sin(t * 28) * 0.25);
-          this._showParryGlint(pulse, 0xe028ff);
+          const pulse = Math.min(1, t / 0.45) * (0.78 + Math.sin(t * 28) * 0.22);
+          this.rig.grabGlowMat.opacity = pulse;
+          this.rig.grabLight.intensity = 10 * pulse;
+          this.rig.grabGlow.scale.setScalar(0.8 + pulse * 0.52);
+          this.rig.grabGlow.rotation.y += dt * 8;
+          this.rig.grabRing.scale.setScalar(0.85 + pulse * 0.42);
           if (Math.random() < 0.55) {
-            const p = this.pos.clone().addScaledVector(fwd, 0.7).add(new THREE.Vector3(0, 1.35, 0));
-            this.vfx.spawnBurst(p, { count: 1, color: 0xff2e88, speed: 3.2, life: 0.28, gravity: -1.5, size: 0.82 });
+            const handPos = new THREE.Vector3();
+            this.rig.grabAnchor.getWorldPosition(handPos);
+            this.vfx.spawnBurst(handPos, { count: 1, color: 0xff2e88, speed: 3.0, life: 0.28, gravity: -1.5, size: 0.82 });
           }
-        } else if (t <= 1.12) {
-          this._showParryGlint(1.0, 0xe028ff);
+        } else if (t <= 1.14) {
+          this.rig.grabGlowMat.opacity = 1.0;
+          this.rig.grabLight.intensity = 13;
+          this.rig.grabGlow.rotation.y += dt * 12;
           if (!this.swingFlags.s1) {
             this.swingFlags.s1 = true;
-            this.sound.playSwing(true, false);
+            this.sound.playBossSwing(false, true);
           }
-          this.pos.addScaledVector(fwd, 9.5 * dt);
-          if (t >= 0.82 && !this.swingFlags.h1 && dist <= 2.35) {
-            this.swingFlags.h1 = true;
-            if (player.isInvulnerable()) {
-              if (player.state === 'ROLL' && callbacks.onPerfectDodge) {
-                const p = player.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
-                this.vfx.spawnBurst(p, { count: 16, color: 0xbde4ff, speed: 5.2, life: 0.34, gravity: 2, size: 0.9, upBias: 1.4 });
-                callbacks.onPerfectDodge();
+          this.pos.addScaledVector(fwd, 10.5 * dt);
+          if (t >= 0.82 && !this.swingFlags.h1) {
+            this.rig.root.rotation.y = this.yaw;
+            this._animatePose(0);
+            this.rig.root.updateMatrixWorld(true);
+            const handPos = new THREE.Vector3();
+            this.rig.grabAnchor.getWorldPosition(handPos);
+            const dHand = Math.hypot(player.pos.x - handPos.x, player.pos.z - handPos.z);
+            if (dHand <= 1.28) {
+              this.swingFlags.h1 = true;
+              const caught = player.receiveBossGrab(this, callbacks, 'hurl');
+              if (caught) {
+                this.state = 'GRAB_EXECUTION';
+                this.stateTimer = 0;
+                this.grabStage1Done = false;
+                this.grabStage2Done = false;
+                this.swingFlags = {};
+                this.sound.playGrabCatch();
+                this.vfx.spawnBurst(handPos, {
+                  count: 24,
+                  color: 0xff2e88,
+                  speed: 7.2,
+                  life: 0.42,
+                  size: 1.0,
+                });
+                callbacks.onTrainingGrabCaught?.();
+                this.trail.update(this.rig.swordBase, this.rig.swordTip, false);
+                return;
               }
-            } else {
-              // Zero-damage grab catch feedback!
-              this.sound.playGrabCatch();
-              this.vfx.spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 1.15, 0)), {
-                count: 26,
-                color: 0xff2e88,
-                speed: 7.5,
-                life: 0.42,
-                size: 1.05,
-              });
-              player._beginPoseBlend(0.06);
-              player.state = 'HITSTUN';
-              player.stateTimer = 0;
-              player.stateDuration = 0.52;
-              player.pos.addScaledVector(fwd, 2.2);
-              callbacks.onTrainingGrabCaught?.();
             }
           }
         }
-        if (t >= 1.82) {
+        if (t >= 1.88) {
           this.state = 'IDLE';
           this.stateTimer = 0;
           this.attackCooldown = 1.65;
@@ -369,6 +389,52 @@ export class SparringController {
           this.stateTimer = 0;
           this.attackCooldown = 1.55;
         }
+      }
+    } else if (this.state === 'GRAB_EXECUTION') {
+      // Zero-damage 3-stage Practice Grab-Hoist-and-Hurl (2.55s, synced with player GRABBED 'hurl')!
+      const t = this.stateTimer;
+      if (t < 1.58) {
+        const pulse = 0.72 + Math.sin(t * 24) * 0.25;
+        this.rig.grabGlowMat.opacity = pulse;
+        this.rig.grabLight.intensity = 9 + pulse * 5;
+        this.rig.grabGlow.rotation.y += dt * 7;
+        this.rig.grabRing.scale.setScalar(0.92 + pulse * 0.28);
+      }
+      if (!this.grabStage1Done && t >= 0.92) {
+        this.grabStage1Done = true;
+        this.sound.playPlayerHurt();
+        const handPos = new THREE.Vector3();
+        this.rig.grabAnchor.getWorldPosition(handPos);
+        this.vfx.spawnBurst(handPos, { count: 22, color: 0xff3668, speed: 7.2, life: 0.44, size: 1.0 });
+        callbacks.onCameraShake(0.30);
+      }
+      if (!this.swingFlags.throwSwoosh && t >= 1.48) {
+        this.swingFlags.throwSwoosh = true;
+        this.sound.playBossSwing(true, false);
+        const handPos = new THREE.Vector3();
+        this.rig.grabAnchor.getWorldPosition(handPos);
+        this.vfx.spawnBurst(handPos, { count: 20, color: 0xff6238, speed: 8.8, life: 0.40, size: 1.0 });
+        callbacks.onCameraShake(0.32);
+      }
+      if (!this.grabStage2Done && t >= 2.04) {
+        this.grabStage2Done = true;
+        this.sound.playGroundSlam(false);
+        const landPos = player.pos.clone();
+        landPos.y = 0.1;
+        this.vfx.spawnRing(landPos, { color: 0xff5a88, startScale: 0.45, endScale: 4.8, life: 0.45 });
+        this.vfx.spawnBurst(landPos.clone().add(new THREE.Vector3(0, 0.28, 0)), {
+          count: 30,
+          color: 0xd9c2a0,
+          speed: 8.5,
+          life: 0.52,
+          size: 1.05,
+        });
+        callbacks.onCameraShake(0.55);
+      }
+      if (t >= 2.55) {
+        this.state = 'IDLE';
+        this.stateTimer = 0;
+        this.attackCooldown = 1.65;
       }
     } else if (this.state === 'STAGGERED') {
       if (this.staggerFromParry && this.stateTimer < 0.36) {
@@ -408,6 +474,14 @@ export class SparringController {
         this.stateTimer = 0;
         this.attackCooldown = 1.45;
       }
+    }
+
+    // Clamp dummy inside arena walls after lunges or knockback
+    const rLen = Math.hypot(this.pos.x, this.pos.z);
+    const maxR = ARENA_RADIUS - 1.2;
+    if (rLen > maxR) {
+      this.pos.x = (this.pos.x / rLen) * maxR;
+      this.pos.z = (this.pos.z / rLen) * maxR;
     }
 
     this.rig.root.rotation.y = this.yaw;
@@ -568,6 +642,57 @@ export class SparringController {
         lShX = -0.38 + (-0.25 - -0.38) * e;
         lShZ = 0.25;
       }
+    } else if (this.state === 'GRAB_EXECUTION') {
+      const t = this.stateTimer;
+      if (t < 0.78) {
+        // Stage 1: Clamp onto knight and hoist high into the air with glowing left gauntlet!
+        const p = t / 0.78;
+        const e = 1 - Math.pow(1 - p, 2.4);
+        const tX = -0.14 * e;
+        r.torso.rotation.y = 0.28 * e;
+        r.torso.rotation.x = tX;
+        lShX = -1.48 + (-2.50 - -1.48) * e;
+        lShZ = 0.14 + (0.08 - 0.14) * e;
+        rShX = 0.16 + (0.28 - 0.16) * e;
+        rShZ = -0.52 + (-0.42 - -0.52) * e;
+        swX = -(tX + rShX) - 0.18;
+      } else if (t < 1.44) {
+        // Stage 2: Channel violet-crimson shockwave, then cock left arm back like a catapult!
+        const wind = Math.max(0, (t - 1.10) / 0.34);
+        const e = wind * wind * (3 - 2 * wind);
+        const shake = Math.sin(t * 48) * 0.025 * (1 - wind);
+        const tX = -0.18 - 0.12 * e + shake;
+        r.torso.rotation.y = 0.28 + 0.62 * e;
+        r.torso.rotation.x = tX;
+        lShX = -2.50 - 0.42 * e + shake;
+        lShZ = 0.08 + 0.35 * e;
+        rShX = 0.30;
+        rShZ = -0.48;
+        swX = -(tX + rShX) - 0.18;
+      } else if (t < 1.72) {
+        // Stage 3: Explosive forward hurl flinging the knight across the Training Grounds!
+        const p = (t - 1.44) / 0.28;
+        const e = 1 - Math.pow(1 - p, 2.8);
+        const tX = -0.30 + 0.58 * e;
+        r.torso.rotation.y = 0.90 - 1.72 * e;
+        r.torso.rotation.x = tX;
+        lShX = -2.92 + 1.76 * e;
+        lShZ = 0.43 - 0.85 * e;
+        rShX = 0.30;
+        rShZ = -0.48;
+        swX = -(tX + rShX) - 0.18;
+      } else {
+        // Stage 4: Follow-through watching knight skid to a halt, then return smoothly to ready stance
+        const p = Math.min(1, (t - 1.72) / 0.83);
+        const e = p * p * (3 - 2 * p);
+        r.torso.rotation.y = -0.82 * (1 - e);
+        r.torso.rotation.x = 0.28 * (1 - e);
+        lShX = -1.16 + (-0.25 - -1.16) * e;
+        lShZ = -0.42 + (0.25 - -0.42) * e;
+        rShX = 0.30 * (1 - e) - 0.32 * e;
+        rShZ = -0.48 * (1 - e) - 0.22 * e;
+        swX = -0.76 + (0.45 - -0.76) * e;
+      }
     } else if (this.state === 'ATTACK') {
       const t = this.attackTimer;
       if (this.currentAttackKind === 'RED_SLAM') {
@@ -595,32 +720,47 @@ export class SparringController {
         }
       } else if (this.currentAttackKind === 'GRAB_LUNGE') {
         if (t < 0.78) {
+          // Coiled predatory crouch: draw glowing left gauntlet wide back & brace legs to spring!
           const p = t / 0.78;
           const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.32 - 0.14 * e;
-          r.torso.rotation.x = 0.28 * e;
-          r.torso.rotation.y = 0.42 * e;
-          lShX = -0.25 + (-1.45 - -0.25) * e;
-          lShZ = 0.25 + (0.65 - 0.25) * e;
-          rShX = -0.32 + (0.28 - -0.32) * e;
-        } else if (t <= 1.12) {
-          const p = (t - 0.78) / 0.34;
-          const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.18;
-          r.torso.rotation.x = 0.28 + 0.14 * e;
-          r.torso.rotation.y = 0.42 - 0.78 * e;
-          lShX = -1.45 - 0.25 * e;
-          lShZ = 0.90 - 0.85 * e;
-          rShX = 0.28;
+          r.body.position.y = 1.32 - 0.18 * e;
+          r.torso.rotation.x = 0.30 * e;
+          r.torso.rotation.y = 0.58 * e;
+          r.head.rotation.x = -0.18 * e;
+          r.leftLeg.rotation.x = 0.42 * e;
+          r.rightLeg.rotation.x = -0.46 * e;
+          lShX = -0.25 + (0.58 - -0.25) * e;
+          lShZ = 0.25 + (0.68 - 0.25) * e;
+          rShX = -0.32 + (0.38 - -0.32) * e;
+          rShZ = -0.22 + (-0.48 - -0.22) * e;
+        } else if (t <= 1.14) {
+          // Explosive forward grab lunge: whip torso & drive glowing left gauntlet straight ahead!
+          const p = (t - 0.78) / 0.36;
+          const e = 1 - Math.pow(1 - p, 2.4);
+          r.body.position.y = 1.14 + 0.06 * e;
+          r.torso.rotation.x = 0.30 + 0.16 * e;
+          r.torso.rotation.y = 0.58 - 1.14 * e;
+          r.head.rotation.x = -0.18 + 0.10 * e;
+          r.leftLeg.rotation.x = 0.42 - 0.94 * e;
+          r.rightLeg.rotation.x = -0.46 + 1.02 * e;
+          lShX = 0.58 + (-1.68 - 0.58) * e;
+          lShZ = 0.93 + (-0.10 - 0.93) * e;
+          rShX = 0.38;
+          rShZ = -0.48;
         } else {
-          const p = Math.min(1, (t - 1.12) / 0.70);
+          // Whiff recovery back to balanced guard stance
+          const p = Math.min(1, (t - 1.14) / 0.74);
           const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.18 + 0.14 * e;
-          r.torso.rotation.x = 0.42 * (1 - e);
-          r.torso.rotation.y = -0.36 * (1 - e);
-          lShX = -1.70 + (-0.25 - -1.70) * e;
-          lShZ = 0.05 + (0.25 - 0.05) * e;
-          rShX = 0.28 + (-0.32 - 0.28) * e;
+          r.body.position.y = 1.20 + (1.32 - 1.20) * e;
+          r.torso.rotation.x = 0.46 * (1 - e);
+          r.torso.rotation.y = -0.56 * (1 - e);
+          r.head.rotation.x = -0.08 * (1 - e);
+          r.leftLeg.rotation.x = -0.52 * (1 - e);
+          r.rightLeg.rotation.x = 0.56 * (1 - e);
+          lShX = -1.68 + (-0.25 - -1.68) * e;
+          lShZ = -0.10 + (0.25 - -0.10) * e;
+          rShX = 0.38 + (-0.32 - 0.38) * e;
+          rShZ = -0.48 + (-0.22 - -0.48) * e;
         }
       } else if (t < 0.58) {
         // Clear, readable high-right windup!
