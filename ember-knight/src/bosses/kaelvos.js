@@ -142,7 +142,7 @@ export class KaelvosController extends BaseBossController {
         for (const [bt, key] of boltSchedule) {
           if (!this.swingFlags[key] && t >= bt) {
             this.swingFlags[key] = true;
-            this.sound.playSwing(true, true);
+            this.sound.playBossSwing(true, true);
             this.rig.root.rotation.y = this.yaw;
             this._animatePose(0);
             this.rig.root.updateMatrixWorld(true);
@@ -231,7 +231,7 @@ export class KaelvosController extends BaseBossController {
         if (t >= h.s - 0.20 && t < h.s + 0.06) this._showParryGlint((t - (h.s - 0.20)) / 0.26);
         if (t >= h.s && !this.swingFlags['s' + h.key]) {
           this.swingFlags['s' + h.key] = true;
-          this.sound.playSwing(h.key === '3', p2);
+          this.sound.playBossSwing(h.key === '3', p2);
         }
         if (t >= h.s && t <= h.e) {
           trail = true;
@@ -315,7 +315,7 @@ export class KaelvosController extends BaseBossController {
       if (t >= 0.32 && t < 0.58) this._showParryGlint((t - 0.32) / 0.26);
       if (t >= 0.54 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(true, true);
+        this.sound.playBossSwing(true, true);
       }
       if (t >= 0.54 && t <= 0.80) {
         trail = true;
@@ -369,7 +369,7 @@ export class KaelvosController extends BaseBossController {
         if (t >= th.s - 0.20 && t < th.s + 0.06) this._showParryGlint((t - (th.s - 0.20)) / 0.26);
         if (t >= th.s && !this.swingFlags['s' + th.key]) {
           this.swingFlags['s' + th.key] = true;
-          this.sound.playSwing(th.key === '2', true);
+          this.sound.playBossSwing(th.key === '2', true);
         }
         if (t >= th.s && t <= th.e) {
           trail = true;

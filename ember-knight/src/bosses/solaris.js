@@ -148,12 +148,14 @@ export class SolarisController extends BaseBossController {
         this.swingFlags.s1 = true;
         this.sound.playBossSwing(true, true);
       }
+      const slamVolley = p3 ? (this.swingFlags.volley ??= { hit: false }) : null;
       if (t >= 0.96 && t <= 1.20) {
         trail = true;
         this.pos.addScaledVector(fwd, 5.6 * dt);
-        if (t >= 1.00 && !this.swingFlags.h1) {
+        if (t >= 1.00 && !this.swingFlags.h1 && (!slamVolley || !slamVolley.hit)) {
           if (this._tryBladeSegmentHit(player, { radius: 1.04, damage: p2 ? 310 : 265, staminaDrain: 48, parryable: true, fire: true, knockback: 4.0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
+            if (slamVolley) slamVolley.hit = true;
             if (this.state !== 'ATTACK') return false;
           }
         }
@@ -173,7 +175,7 @@ export class SolarisController extends BaseBossController {
             innerColor: 0xfff0a0,
             sparkColor: 0xff9238,
             speed: 16.5,
-            alreadyHit: Boolean(this.swingFlags.h1),
+            volley: slamVolley,
           });
         }
       }

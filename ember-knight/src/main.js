@@ -200,6 +200,7 @@ class EmberKnightGame {
     this.mouseRightDown = false;
     this.prevPadButtons = [];
     this.padRollHoldTime = 0;
+    this.padDidSprint = false;
     this.padSuppressRollUntilRelease = false;
     this.padNavCooldown = 0;
     this.padRightStickSwitchLatch = false;
@@ -218,15 +219,25 @@ class EmberKnightGame {
 
   _ensureComposer() {
     if (this.composer) return this.composer;
-    const composer = new EffectComposer(this.renderer);
-    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    const maxSamples = this.renderer.capabilities?.maxSamples || 0;
+    const rt = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(window.innerWidth * dpr)),
+      Math.max(1, Math.floor(window.innerHeight * dpr)),
+      {
+        type: THREE.HalfFloatType,
+        samples: Math.min(4, maxSamples),
+      }
+    );
+    const composer = new EffectComposer(this.renderer, rt);
+    composer.setPixelRatio(dpr);
     composer.setSize(window.innerWidth, window.innerHeight);
     composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.30,
-      0.42,
-      0.85
+      0.26,
+      0.40,
+      0.94
     );
     composer.addPass(this.bloomPass);
     composer.addPass(new OutputPass());
@@ -302,12 +313,37 @@ class EmberKnightGame {
     this.hud.setBossHeader(getBossMeta(this.selectedBossId));
     this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
       this.sound.unlock();
+      if (id !== this.selectedBossId) this.sound.playUiSelect();
       this.selectBoss(id);
-    });
+    }, this.settings.difficulty);
+    this._syncTouchNotice();
     const sparringBtn = document.getElementById('sparring-toggle-btn');
     if (sparringBtn) sparringBtn.textContent = this.sparring.getModeLabel();
     if (this.bossRushActive && this.mode === 'PLAYING' && this.hud.bossRushPill) {
       this.hud.bossRushPill.textContent = t('bossRushPill', this.bossRushIndex + 1, BOSS_ROSTER.length);
+    }
+  }
+
+  _syncTouchNotice() {
+    const el = document.getElementById('touch-device-notice');
+    if (!el) return;
+    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const hasGamepad = Boolean(navigator.getGamepads?.()[0]);
+    el.classList.toggle('hidden', !(isCoarse && !hasGamepad));
+  }
+
+  _getBaseFov() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (aspect < 0.85) {
+      const k = Math.max(0, Math.min(1, (aspect - 0.45) / 0.40));
+      return THREE.MathUtils.lerp(66, 50, k);
+    }
+    return 50;
+  }
+
+  _autoPauseIfPlaying() {
+    if (this.mode === 'PLAYING' && !this.isTraining && !this.paused && this.pendingVictory === null) {
+      this._openMenuDialog();
     }
   }
 
@@ -319,6 +355,13 @@ class EmberKnightGame {
     this.sound.setVolume(this.settings.sfxVolume / 100);
     this.hud.reducedFlash = Boolean(this.settings.reducedShake);
     this.hud.setDifficultyLabel(this.settings.difficulty);
+    if (this.mode === 'TITLE') {
+      this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
+        this.sound.unlock();
+        if (id !== this.selectedBossId) this.sound.playUiSelect();
+        this.selectBoss(id);
+      }, this.settings.difficulty);
+    }
     if (!this.settings.pointerLock) this._exitPointerLock();
 
     const syncRange = (id, valId, val, fmt) => {
@@ -394,8 +437,9 @@ class EmberKnightGame {
     this.hud.setBossHeader(meta);
     this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
       this.sound.unlock();
+      if (id !== this.selectedBossId) this.sound.playUiSelect();
       this.selectBoss(id);
-    });
+    }, this.settings.difficulty);
     return true;
   }
 
@@ -428,16 +472,18 @@ class EmberKnightGame {
     this.sparring.reset();
     this.dummyRig.root.visible = false;
     this._titleCamSnap = true;
-    if (this.camera.fov !== 50) {
-      this.camera.fov = 50;
+    const baseFov = this._getBaseFov();
+    if (Math.abs(this.camera.fov - baseFov) > 0.05) {
+      this.camera.fov = baseFov;
       this.camera.updateProjectionMatrix();
     }
     this.progress = loadProgress();
     if (!isBossUnlocked(this.selectedBossId, this.progress)) {
       this.selectedBossId = 'ashval';
     }
-    this.selectBoss(this.selectedBossId);
     this.hud.showTitle();
+    this.selectBoss(this.selectedBossId);
+    this._syncTouchNotice();
     if (this.sound.ctx && this.sound.ctx.state === 'running') {
       this.bgm.setMode('TITLE');
     }
@@ -507,6 +553,7 @@ class EmberKnightGame {
     if (difficultyToggleBtn) {
       difficultyToggleBtn.addEventListener('click', () => {
         this.sound.unlock();
+        this.sound.playUiSelect();
         cycleDifficulty(1);
         difficultyToggleBtn.blur();
       });
@@ -515,6 +562,7 @@ class EmberKnightGame {
     if (langToggleBtn) {
       langToggleBtn.addEventListener('click', () => {
         this.sound.unlock();
+        this.sound.playUiSelect();
         this.settings.lang = cycleLang();
         saveSettings(this.settings);
         this._refreshLocalizedUI();
@@ -612,7 +660,10 @@ class EmberKnightGame {
       if (dialogBody) dialogBody.scrollTop = 0;
     };
     for (const entry of dialogTabEntries) {
-      entry.btn?.addEventListener('click', () => switchDialogTab(entry.key));
+      entry.btn?.addEventListener('click', () => {
+        this.sound.playUiSelect();
+        switchDialogTab(entry.key);
+      });
       entry.btn?.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
@@ -678,7 +729,12 @@ class EmberKnightGame {
     };
     this._openMenuDialog = () => {
       syncDialogButtons();
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        dialog.showModal();
+        this.paused = true;
+        this.bgm.setDucked(true);
+        this._exitPointerLock();
+      }
     };
     helpBtn.addEventListener('click', syncDialogButtons, { capture: true });
     titleMenuBtn?.addEventListener('click', syncDialogButtons, { capture: true });
@@ -731,11 +787,16 @@ class EmberKnightGame {
 
   _bindEvents() {
     window.addEventListener('resize', () => {
+      const dpr = Math.min(window.devicePixelRatio, 2);
       this.camera.aspect = window.innerWidth / window.innerHeight;
+      if (this.mode === 'TITLE') {
+        this.camera.fov = this._getBaseFov();
+      }
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       if (this.composer) {
-        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.composer.setPixelRatio(dpr);
         this.composer.setSize(window.innerWidth, window.innerHeight);
       }
     });
@@ -874,14 +935,16 @@ class EmberKnightGame {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseRightDown = false;
+      this._autoPauseIfPlaying();
     });
 
-    // Suspend Web Audio & clear inputs when tab is hidden to prevent background BGM stutter
+    // Suspend Web Audio, clear inputs & auto-pause Boss combat when tab is hidden
     this._audioWasRunningBeforeHide = false;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.keys.clear();
         this.mouseRightDown = false;
+        this._autoPauseIfPlaying();
         const ctx = this.sound.ctx;
         if (ctx && ctx.state === 'running') {
           this._audioWasRunningBeforeHide = true;
@@ -895,6 +958,9 @@ class EmberKnightGame {
         }
       }
     });
+
+    window.addEventListener('gamepadconnected', () => this._syncTouchNotice());
+    window.addEventListener('gamepaddisconnected', () => this._syncTouchNotice());
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.mode !== 'PLAYING' || this.paused) return;
@@ -989,6 +1055,7 @@ class EmberKnightGame {
     const pad = pads[0];
     this.prevPadButtons = pad ? pad.buttons.map((b) => Boolean(b?.pressed)) : [];
     this.padRollHoldTime = 0;
+    this.padDidSprint = false;
     this.padSuppressRollUntilRelease = Boolean(pad?.buttons[1]?.pressed);
   }
 
@@ -1074,6 +1141,7 @@ class EmberKnightGame {
       bossRushTotal: BOSS_ROSTER.length,
     });
     this.hud.setIntroHintVisible(this.introTimer > 0);
+    if (!skipIntro) this.sound.playFogGate();
     this.bgm.setBossTheme(meta.bgmTheme);
     this.bgm.setMode('PHASE1', true);
   }
@@ -1197,23 +1265,26 @@ class EmberKnightGame {
       if (pressed(4)) block = true; // LB / L1 Block
       if (pressed(7)) heavyHeld = true; // RT / R2 Hold to charge heavy
 
-      // Authentic Souls B/Circle: hold >= 0.22s sprints smoothly with NO unwanted roll; quick tap-release (<0.28s) rolls!
+      // Authentic Souls B/Circle: hold >= 0.22s sprints smoothly with NO unwanted roll; quick tap-release (<0.22s) rolls!
       // Suppress B/Circle completely until released if it was held while closing a menu or starting a match!
       if (this.padSuppressRollUntilRelease) {
         if (!pressed(1)) {
           this.padSuppressRollUntilRelease = false;
         }
         this.padRollHoldTime = 0;
+        this.padDidSprint = false;
       } else if (pressed(1)) {
         this.padRollHoldTime += dt;
         if (this.padRollHoldTime >= 0.22) {
           sprint = true;
+          this.padDidSprint = true;
         }
       } else {
-        if (edgeUp(1) && this.padRollHoldTime < 0.28) {
+        if (edgeUp(1) && !this.padDidSprint && this.padRollHoldTime < 0.22) {
           this.player.queueAction('ROLL');
         }
         this.padRollHoldTime = 0;
+        this.padDidSprint = false;
       }
 
       if (edgeDown(5)) this.player.queueAction('LIGHT'); // RB / R1
@@ -1351,6 +1422,9 @@ class EmberKnightGame {
       } else if (cur && cur.tagName === 'INPUT' && cur.type === 'checkbox' && (navLeft || navRight)) {
         cur.checked = !cur.checked;
         cur.dispatchEvent(new Event('change', { bubbles: true }));
+      } else if (cur && cur.tagName === 'A' && settingsControls.length > 0 && (navLeft || navRight)) {
+        const aIdx = settingsControls.indexOf(cur);
+        focusEl(settingsControls[(aIdx + (navRight ? 1 : -1) + settingsControls.length) % settingsControls.length]);
       } else if (isTab && (navLeft || navRight)) {
         const tIdx = tabBtns.indexOf(cur);
         const nextTab = tabBtns[(tIdx + (navRight ? 1 : -1) + tabBtns.length) % tabBtns.length];
@@ -1530,6 +1604,7 @@ class EmberKnightGame {
         this.hitstopTimer = 0.14;
         this._addShake(0.48);
         this._rumble(0.85, 0.65, 220);
+        this.bgm.pulseDuck(0.36, 0.18, 0.45);
         this.hud.flashParry();
       },
       onBossStagger: (fromParry) => {
@@ -1539,6 +1614,7 @@ class EmberKnightGame {
         this.hitstopTimer = fromParry ? 0.15 : 0.1;
         this._addShake(0.42);
         this._rumble(0.75, 0.55, 180);
+        if (!fromParry) this.bgm.pulseDuck(0.50, 0.14, 0.36);
       },
       onParrySuccess: () => {
         if (this.isTraining) {
@@ -1547,6 +1623,7 @@ class EmberKnightGame {
           this.stats.parries += 1;
         }
         this._rumble(0.85, 0.7, 175);
+        this.bgm.pulseDuck(0.34, 0.18, 0.44);
         this.hud.flashParry();
       },
       onPerfectDodge: () => {
@@ -1582,6 +1659,8 @@ class EmberKnightGame {
       onGuardBreak: () => {
         if (this.isTraining) {
           this.hud.showTrainingCallout(callouts.guardBreak, 'danger');
+        } else {
+          this.stats.hitsTaken += 1;
         }
         this.hitstopTimer = 0.09;
         this._addShake(0.45);
@@ -1595,7 +1674,15 @@ class EmberKnightGame {
         this._rumble(0.55, 0.4, 130);
         if (dmg > 0) this.hud.flashDamage();
       },
+      onHazardTick: (dmg = 0) => {
+        // Non-staggering floor burn tick (lava/ember pools): no 55ms hitstop stutter!
+        if (!this.isTraining) this.stats.hitsTaken += 1;
+        this._addShake(0.14);
+        this._rumble(0.25, 0.2, 80);
+        if (dmg > 0) this.hud.flashDamage();
+      },
       onStatusProc: (_type, _dmg) => {
+        if (!this.isTraining) this.stats.hitsTaken += 1;
         this._addShake(0.52);
         this._rumble(0.9, 0.7, 260);
         this.hud.flashDamage();
@@ -1606,38 +1693,39 @@ class EmberKnightGame {
         this._rumble(0.75, 0.5, 220);
         this.hud.flashDamage();
       },
-      onCriticalStart: () => {
+      onCriticalStart: (isPartner = false) => {
         if (this.isTraining) {
           this.hud.showTrainingCallout(callouts.critical, 'gold');
         } else {
           this.stats.criticals += 1;
         }
         const target = this.isTraining ? this.sparring : this.boss;
-        target.enterCriticalVictim();
+        target.enterCriticalVictim(isPartner);
       },
-      onCriticalStage1: (dmg) => {
+      onCriticalStage1: (dmg, isPartner = false) => {
         if (this.isTraining) {
           this.sparring.takeDamage(dmg, 0, this._callbacks(), this.player.pos);
         } else {
           // Defer lethal kill to Stage 2 pull-out so Riposte animation finishes cleanly without double _die()
-          this.boss.takeDamage(dmg, 0, this._callbacks(), { preventLethal: true });
+          this.boss.takeDamage(dmg, 0, this._callbacks(), { preventLethal: true, hitPartner: isPartner });
         }
         this.hud.addBossDamageNumber(dmg);
         this.hitstopTimer = 0.08;
         this._addShake(0.34);
         this._rumble(0.7, 0.45, 160);
       },
-      onCriticalStage2: (dmg) => {
+      onCriticalStage2: (dmg, isPartner = false) => {
         if (this.isTraining) {
           this.sparring.takeDamage(dmg, 0, this._callbacks(), this.player.pos);
           this.hud.addBossDamageNumber(dmg);
         } else if (this.boss.state !== 'DEAD') {
-          this.boss.takeDamage(dmg, 0, this._callbacks());
+          this.boss.takeDamage(dmg, 0, this._callbacks(), { hitPartner: isPartner });
           this.hud.addBossDamageNumber(dmg);
         }
         this.hitstopTimer = 0.14;
         this._addShake(0.6);
         this._rumble(1.0, 0.8, 280);
+        this.bgm.pulseDuck(0.30, 0.20, 0.52);
         this.hud.flashParry();
       },
       onCriticalEnd: () => {
@@ -1757,7 +1845,8 @@ class EmberKnightGame {
 
       this.camCurrentPos.lerpVectors(startPos, endPos, e);
       this.camCurrentLook.lerpVectors(startLook, endLook, e);
-      const introFov = 42 + 8 * e;
+      const baseFov = this._getBaseFov();
+      const introFov = (baseFov - 8) + 8 * e;
       if (Math.abs(this.camera.fov - introFov) > 0.05) {
         this.camera.fov = introFov;
         this.camera.updateProjectionMatrix();
@@ -1771,7 +1860,11 @@ class EmberKnightGame {
     const isGrab = this.player.state === 'GRABBED';
     const isPhaseTrans = !this.isTraining && this.boss?.state === 'PHASE_TRANSITION';
     const activeTarget = this.getLockedTarget();
-    const critTarget = this.isTraining ? this.trainingDummy : this.boss;
+    const critTarget = this.isTraining
+      ? this.trainingDummy
+      : isCrit && this.player.criticalPartner && this.boss?.partner
+      ? this.boss.partner
+      : this.boss;
     const baseDist = !this.isTraining && this.boss?.cameraDist ? this.boss.cameraDist : 7.8;
     const baseHeight = !this.isTraining && this.boss?.cameraHeight ? this.boss.cameraHeight : 3.9;
     const baseLookY = !this.isTraining && this.boss?.cameraLookY ? this.boss.cameraLookY : 1.75;
@@ -1792,8 +1885,15 @@ class EmberKnightGame {
     if ((this.lockedOn || isGrab) && yawTarget && yawTarget.state !== 'DEAD') {
       const dx = this.player.pos.x - yawTarget.pos.x;
       const dz = this.player.pos.z - yawTarget.pos.z;
-      const desiredYaw = Math.atan2(dx, dz) + (isCrit ? 0.88 : isGrab ? 0.78 : 0.14);
-      this.camYaw = lerpAngle(this.camYaw, desiredYaw, Math.min(1, dt * (isCrit || isGrab ? 8 : 5.5)));
+      const horizDist = Math.hypot(dx, dz);
+      const overhead = !isCrit && !isGrab && yawTarget.pos.y > 1.8 && horizDist < 2.2;
+      if (isCrit || isGrab || (!overhead && horizDist >= 0.9)) {
+        const desiredYaw = Math.atan2(dx, dz) + (isCrit ? 0.88 : isGrab ? 0.78 : 0.14);
+        const rawScale = isCrit || isGrab ? 1 : Math.min(1, (horizDist - 0.9) / 1.4);
+        const smoothScale = rawScale * rawScale * (3 - 2 * rawScale);
+        const turnRate = (isCrit || isGrab ? 8 : 5.5) * smoothScale;
+        this.camYaw = lerpAngle(this.camYaw, desiredYaw, Math.min(1, dt * turnRate));
+      }
     }
 
     const rightX = Math.cos(this.camYaw);
@@ -1880,8 +1980,15 @@ class EmberKnightGame {
       this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.9);
     }
 
-    // Dynamic FOV punch during critical hit, grab execution, or dramatic phase transitions
-    const targetFov = isCrit ? 43 : isGrab ? 45 : isPhaseTrans ? (this.boss.swingFlags?.burst ? 52 : 47) : 50;
+    // Dynamic FOV punch during critical hit, grab execution, or dramatic phase transitions (portrait-aware!)
+    const baseFov = this._getBaseFov();
+    const targetFov = isCrit
+      ? baseFov - 7
+      : isGrab
+      ? baseFov - 5
+      : isPhaseTrans
+      ? baseFov + (this.boss.swingFlags?.burst ? 2 : -3)
+      : baseFov;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 7);
       this.camera.updateProjectionMatrix();
@@ -2022,7 +2129,11 @@ class EmberKnightGame {
           if (this.pendingVictory) {
             const noHit = this.stats.hitsTaken === 0;
             const noFlask = this.stats.flasksUsed === 0;
-            this.progress = markBossDefeated(this.selectedBossId, this.stats.time, { noHit, noFlask });
+            this.progress = markBossDefeated(this.selectedBossId, this.stats.time, {
+              noHit,
+              noFlask,
+              difficulty: this.settings.difficulty,
+            });
 
             if (this.bossRushActive) {
               this.bossRushStats.time += this.stats.time;
@@ -2037,6 +2148,7 @@ class EmberKnightGame {
               if (completed) {
                 this.progress = markBossRushComplete(this.bossRushStats.time, {
                   noHit: this.bossRushStats.hitsTaken === 0,
+                  difficulty: this.settings.difficulty,
                 });
                 displayStats = this.bossRushStats;
                 this.bossRushActive = false;
@@ -2055,7 +2167,10 @@ class EmberKnightGame {
           this.resultInputGraceTimer = 0.35;
           this.resultMidRushVictory = Boolean(rushOpts?.active && this.pendingVictory);
           this.resultDefaultBack = Boolean(this.pendingVictory && !nextBoss);
-          this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts);
+          this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts, {
+            bossMeta: getBossMeta(this.selectedBossId),
+            difficulty: this.settings.difficulty,
+          });
           this._syncGamepadEdges();
           this.bgm.setMode(this.pendingVictory ? 'VICTORY' : 'DEFEAT');
         }

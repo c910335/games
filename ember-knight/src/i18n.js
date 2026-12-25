@@ -13,6 +13,135 @@ export const LANG_LABELS = {
 
 export const CHANGELOG_ENTRIES = [
   {
+    version: 'v1.1.0',
+    date: '2026-12-26',
+    tag: { 'zh-Hant': '最新', en: 'LATEST', ja: '最新' },
+    summary: {
+      'zh-Hant': '大幅升級交響 BGM 與戰鬥音效質感，全面精修十王戰鬥公平性、雙子機制、4× MSAA 畫面抗鋸齒與多項介面細節。',
+      en: 'Major orchestral BGM & combat SFX overhaul, ten-lord combat fairness & Abyssal Twins upgrades, 4× MSAA Bloom rendering, and UI/UX polish.',
+      ja: '交響 BGM・戦闘効果音を大幅に刷新し、十王戦の公平性・深淵の双子ギミック・4× MSAA 描画・UI／UX の細部を徹底改善しました。',
+    },
+    notes: {
+      'zh-Hant': [
+        '交響 BGM 引擎重鍛：導入立體聲樂團擺位與 3.8 秒大教堂空間混響，升級 3-Formant 合唱團、延遲顫音弦樂、飽和低音銅管、戰鼓與鍛鐵鐵砧。',
+        'BGM 編曲深化：新增主畫面慢板鋼琴旋律、樂句定音鼓過門滾奏，以及索拉瑞斯三階孤寂鋼琴動機。',
+        '音效空間化與分層：加入石室空間反射、連段揮劍音色起伏、盔甲打擊瞬態、原素瓶聖火和弦、霧門低鳴與選單輕點音效。',
+        '完美彈反、失衡與處決瞬間新增短暫 BGM 壓低效果，強化重音衝擊感。',
+        '修正艾爾德 0 幀讀指令格擋陷阱（舉盾滿 0.20s 才生效，每次揮刀僅判定一次反應）。',
+        '修正 Boss 跳躍過頭時鎖定視角 180° 猛甩導致方向反轉的問題。',
+        '修正索拉瑞斯三階斬擊波在晚彈反後仍會反炸玩家的雙重命中問題。',
+        '移除熔岩池持續傷害的 55ms 全畫面頓幀，避免干擾翻滾與彈反節奏。',
+        '為奧蕾莉亞新增飛天與光矛雨冷卻，避免遠距離無限連發。',
+        '為全體 Boss 加入避免連續重複施放相同招式的保護。',
+        '修正手把 B／○ 衝刺與翻滾門檻重疊導致多翻滾的問題。',
+        '修正蓄力重擊遭打斷或取消時蓄力條殘留未歸零的問題。',
+        '修正破防與出血／凍傷爆發未計入受擊次數的問題。',
+        '修正場地邊緣發動致命一擊時角色與 Boss 穿模重疊的問題。',
+        '深淵雙子一刀同時揮中諾克斯與露娜時，兩者皆判定命中並扣雙倍血量。',
+        '修正露娜開場公轉角度錯誤導致直衝玩家臉上的問題。',
+        '優化露娜近身公轉拉距走位，避免貼臉繞圈。',
+        '為露娜新增獨立失衡機制、金色處決準心與完整二段致命一擊。',
+        '開啟 Bloom 後製時同步啟用 4× MSAA 抗鋸齒。',
+        '微調輝光門檻與明亮場地材質，降低地板過度反光。',
+        'Boss 轉階段時的場地燈光切換改為平滑過渡。',
+        '為 Boss 進出攻擊補上姿勢平滑混合，消除切換動作時的瞬間跳動。',
+        '將十座場地的重複幾何體改為實例化繪製，降低 GPU 繪製負擔。',
+        '消除進入演武場時的 Shader 重編譯卡頓。',
+        '新增戰鬥中切換分頁或視窗失焦時自動暫停的功能。',
+        '結算畫面新增 Boss 名稱與難度標籤。',
+        '遊戲設定分頁新增目前難度顯示。',
+        '改為依難度獨立保存最佳時間，簡單模式不再覆蓋標準／困難紀錄。',
+        '困難模式通關與十王連戰新增 ❖ 榮譽標記。',
+        '首訪改依瀏覽器語系自動偵測，不再預設寫死繁體中文。',
+        '修正英文版 Boss 血條副標重複顯示名稱的問題。',
+        '修正英文版十王全破後標題頂部工具列換行破版的問題。',
+        '版本紀錄分頁新增「返回遊戲倉庫」連結。',
+        '版本紀錄底部連結支援手把左右鍵切換焦點。',
+        '觸控裝置主畫面新增鍵鼠／手把建議提示。',
+        '修正跳過演出提示在手機、平板與筆電寬度上遮擋 Boss 血條的問題。',
+        '直式螢幕自動放寬攝影機視角（FOV），避免 Boss 與自身角色遭到裁切。',
+      ],
+      en: [
+        'Orchestral BGM Overhaul: Added stereo orchestral staging and 3.8s cathedral early-reflection reverb, upgrading 3-formant choir, ensemble strings with delayed vibrato, saturated brass, pitched war drums, and forged anvils.',
+        'BGM Arrangement Depth: Added a new Title Sanctuary felt-piano melody, phrase-climax timpani rolls, and a Solaris Phase 3 piano counterpoint.',
+        'Spatial & Layered SFX: Added stone-arena chamber reverb, combo-varied sword swings, metallic impact layers, bonfire Estus chord, Fog Gate swell, and subtle UI ticks.',
+        'Added brief BGM impact ducking on Perfect Parry, Stagger, and Critical Riposte finishers.',
+        'Fixed Eldr’s 0-frame parry trap (parry activates after the 0.20s shield raise; reactive defense rolls once per swing).',
+        'Fixed lock-on camera 180° whip when bosses leap directly overhead.',
+        'Fixed Solaris Phase 3 delayed slam wave double-hitting after a late parry.',
+        'Removed 55ms hitstop stutter from molten pool DoT ticks so rolls and parries stay crisp.',
+        'Added flight and spear-rain cooldowns for Aurelia to prevent back-to-back aerial lockouts.',
+        'Added lightweight anti-repeat protection across all bosses to avoid identical consecutive moves.',
+        'Fixed gamepad B/Circle sprint-vs-roll threshold overlap causing accidental extra rolls.',
+        'Fixed the Heavy charge gauge getting stuck after an attack interrupt or combo cancel.',
+        'Fixed Guard Breaks and Bleed/Frostbite procs not incrementing Hits Taken for No-Hit badges.',
+        'Fixed arena-edge Critical Riposte wall clipping against perimeter boundaries.',
+        'Abyssal Twins: Cleaving both Nox & Luna in one swing now hits both for double damage.',
+        'Fixed Luna’s opening orbit angle causing her to rush straight into the player.',
+        'Improved Luna’s orbital flank-spacing steering when the player closes in.',
+        'Added independent poise stagger, golden execution reticle, and full 2-stage Critical Ripostes for Luna.',
+        'Enabled 4× MSAA anti-aliasing with Bloom active.',
+        'Tuned Bloom threshold and bright-arena floor materials to reduce glare.',
+        'Smoothed arena lighting color transitions across Boss phase shifts.',
+        'Added Boss pose crossfading across attack transitions to remove 1-frame stance snaps.',
+        'Instanced repeated arena geometry across all ten arenas to reduce GPU draw overhead.',
+        'Eliminated shader recompilation stutters when entering the Training Grounds.',
+        'Added automatic pause when switching browser tabs or losing window focus mid-fight.',
+        'Added Boss Name & Difficulty pill on the Result Screen.',
+        'Added active difficulty display in the Settings tab.',
+        'Tracked best clear times per difficulty so Easy clears never overwrite Standard/Hard records.',
+        'Added Hard-mode ❖ clear crests for Bosses and Boss Rush.',
+        'Added first-visit browser language auto-detection instead of always defaulting to Traditional Chinese.',
+        'Fixed duplicate Boss names appearing in English Boss HP bar subtitles.',
+        'Fixed the English title header toolbar wrapping onto two rows at 10/10 completion.',
+        'Added a Games Archive link to the Changelog panel.',
+        'Added horizontal gamepad navigation across the Changelog links row.',
+        'Added a keyboard/gamepad recommendation notice on the Title Screen for touch devices.',
+        'Fixed the skip-intro prompt overlapping the Boss HP bar across mobile, tablet, and laptop viewports.',
+        'Automatically widened camera FOV on portrait screens so the player and Boss stay cleanly framed.',
+      ],
+      ja: [
+        '交響 BGM エンジン刷新：オーケストラ立体定位と 3.8 秒大聖堂リバーブを導入し、3-Formant 合唱・遅延ビブラート弦楽・飽和低音金管・戦太鼓・鍛鉄アンビルを強化。',
+        'BGM 編曲深化：タイトル画面のピアノ主旋律、フレーズ末尾のティンパニロール、ソラリス三段階のピアノ動機を追加。',
+        '効果音の空間化と多層化：石室空間リバーブ、連撃ごとの剣戟音色変化、甲冑打撃層、エスト瓶の聖火和音、霧門低鳴、UI クリック音を追加。',
+        'パリィ成功・体勢崩し・致命の一撃の瞬間に BGM ダッキングを追加し、重低音の迫力を強化。',
+        'エルドルの 0F パリィ罠を修正（構え 0.20s 後から有効、1 振りにつき 1 回のみ反応判定）。',
+        'ボス頭上跳躍時にロックオン視点が 180° 急回転して操作が反転する問題を修正。',
+        'ソラリス三段階の遅延斬撃波が遅めパリィ後に二重被弾する問題を修正。',
+        '溶岩ダメージの 55ms ヒットストップ硬直を撤廃し、回避・パリィのテンポを改善。',
+        'アウレリアの飛翔・光槍雨にクールダウンを追加し、連続滞空を防止。',
+        '全ボスに同一攻撃の連続選出を抑える保護を追加。',
+        'コントローラー B／○ のダッシュと回避の判定重複による誤回避を修正。',
+        'タメ強攻撃の中断・キャンセル時にタメゲージが残留する不具合を修正。',
+        'ガード崩しや出血／凍傷の爆発が被弾回数に加算されない不具合を修正。',
+        'アリーナ端で致命の一撃を出した際のめり込み問題を修正。',
+        '深淵の双子でノクスとルナを同時斬りした際、両方ヒットして 2 倍ダメージが入るように変更。',
+        'ルナの開幕公転角度ズレにより正面へ突進してしまう不具合を修正。',
+        'ルナの近距離回避における公転軌道制御を改善。',
+        'ルナに独立した体勢崩し・黄金処刑照準・完全な二段致命の一撃を追加。',
+        'Bloom 有効時に 4× MSAA アンチエイリアスを有効化。',
+        'ブルーム閾値と明るいアリーナの床質感を調整し、過剰な反射を抑制。',
+        'ボスの段階移行時におけるアリーナ照明色の切替を滑らかに改善。',
+        'ボスの攻撃前後へ姿勢クロスフェードを追加し、1 フレームの姿勢跳ねを解消。',
+        '全 10 アリーナの反復幾何体をインスタンス化し、GPU 描画負荷を軽減。',
+        '演武場へ遷移する際のシェーダー再コンパイルによる引っかかりを解消。',
+        '戦闘中にタブ切替またはウィンドウ非アクティブ時に自動で一時停止する機能を追加。',
+        'リザルト画面にボス名＆難易度タグを追加。',
+        'ゲーム設定タブに現在の難易度表示を追加。',
+        '難易度別の最速記録管理を導入し、簡単クリアで標準／困難記録が上書きされないよう改善。',
+        '困難モード討伐および十王連戦クリアに ❖ 紋章を追加。',
+        '初回訪問時のブラウザ言語自動判定を追加。',
+        '英語版のボス HP バー副題で名称が重複表示される問題を修正。',
+        '英語版で全 10 体討伐後にタイトル上部ツールバーが 2 段折り返す問題を修正。',
+        '更新履歴タブに「ゲーム倉庫へ戻る」リンクを追加。',
+        '更新履歴下部のリンク一覧でコントローラー左右移動に対応。',
+        'タッチ端末のタイトル画面にキーボード／コントローラー推奨案内を追加。',
+        'スキップ表示がスマートフォン・タブレット・ノート PC 幅でボス HP バーに重なる問題を修正。',
+        '縦画面時にカメラ FOV を自動で広げ、プレイヤーとボスが見切れないように改善。',
+      ],
+    },
+  },
+  {
     version: 'v1.0.0',
     date: '2026-12-25',
     tag: { 'zh-Hant': '初版', en: 'INITIAL', ja: '初版' },
@@ -114,11 +243,26 @@ const DICT = {
     statusDefeatedTime: (t) => `已討伐 ${t}`,
     badgeNoHit: '無傷討伐',
     badgeNoFlask: '無喝水討伐',
+    badgeHardClear: '困難模式討伐',
     startBtnBoss: (shortName) => `踏入霧門 — 挑戰${shortName}`,
     bossRushBtn: '十王連戰',
-    bossRushBtnBest: (crown, time) => `十王連戰${crown ? ' ✦' : ''} (${time})`,
+    bossRushBtnBest: (crown, time, hard) => `十王連戰${hard ? ' ❖' : ''}${crown ? ' ✦' : ''} (${time})`,
+    bossRushTooltip: '連續討伐十王（每場恢復 2 瓶原素瓶）',
+    sparringTooltip: '循環切換演武人偶練習模式',
     trainingBtn: '演武場 — 自由試動作',
     titleHint: 'WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 彈反・R 喝水（支援手把）',
+    touchNotice: '偵測到觸控裝置：本作需使用鍵盤滑鼠或藍牙手把遊玩。',
+    twinNox: '諾克斯',
+    twinLuna: '露娜',
+    aria: {
+      canvas: '餘燼騎士 3D 戰鬥畫面',
+      playerHud: '玩家狀態',
+      bossHud: 'Boss 狀態',
+      trainingHud: '演武場練習狀態',
+      keybinds: '快捷鍵提示',
+      roster: 'Boss 選擇列表',
+      dialogTabs: '選單分頁',
+    },
     flaskName: '原素瓶',
     bleedLabel: '出血',
     frostLabel: '凍傷',
@@ -226,11 +370,13 @@ const DICT = {
     changelogFeedbackLead: '若遇到 Bug 或有任何建議，歡迎到 GitHub 開 Issue，或私訊 Plurk、Instagram、Threads 回報：',
     linkGithubRepo: 'GitHub 專案',
     linkGithubIssues: 'GitHub 開 Issue',
+    linkGamesHub: '返回遊戲倉庫',
     dialogBackTitle: '返回十王殿堂',
     dialogRestart: '重新開始',
     dialogResume: '繼續',
     dialogClose: '關閉',
     settings: {
+      difficulty: '目前難度',
       language: '顯示語言 (Language)',
       bgmEnabled: '開啟背景音樂 (BGM)',
       bgmVol: '背景音樂音量 (BGM)',
@@ -286,9 +432,9 @@ const DICT = {
     gameSubtitle: 'PANTHEON OF THE TEN LORDS',
     pantheonTitle: 'PANTHEON OF THE TEN LORDS (UNLOCK IN ORDER)',
     progressCount: (n, total) => `SLAIN ${n} / ${total}`,
-    diffEasy: 'MODE: EASY',
-    diffNormal: 'MODE: STANDARD',
-    diffHard: 'MODE: HARD (DMG ×1.6)',
+    diffEasy: 'EASY',
+    diffNormal: 'STANDARD',
+    diffHard: 'HARD (1.6×)',
     diffTooltip: 'Switch difficulty: Easy (Base HP) / Standard (Default, HP ×1.6) / Hard (HP ×1.6, Boss DMG ×1.6)',
     titleMenuBtn: 'Settings / Guide',
     resetProgress: 'Reset Save',
@@ -298,11 +444,26 @@ const DICT = {
     statusDefeatedTime: (t) => `SLAIN ${t}`,
     badgeNoHit: 'No-Hit Victory',
     badgeNoFlask: 'No-Flask Victory',
+    badgeHardClear: 'Hard Mode Clear',
     startBtnBoss: (shortName) => `TRAVERSE FOG — ${shortName}`,
     bossRushBtn: 'BOSS RUSH',
-    bossRushBtnBest: (crown, time) => `BOSS RUSH${crown ? ' ✦' : ''} (${time})`,
+    bossRushBtnBest: (crown, time, hard) => `BOSS RUSH${hard ? ' ❖' : ''}${crown ? ' ✦' : ''} (${time})`,
+    bossRushTooltip: 'Defeat all 10 Lords in a row (+2 Estus restored between fights)',
+    sparringTooltip: 'Cycle Training Dummy sparring mode',
     trainingBtn: 'TRAINING GROUNDS',
     titleHint: 'WASD Move • Space Roll • LMB Light • E Charged Heavy • RMB Guard • F Parry • R Flask (Gamepad Supported)',
+    touchNotice: 'Touch device detected: Keyboard & Mouse or a Bluetooth Gamepad is required to play.',
+    twinNox: 'Nox',
+    twinLuna: 'Luna',
+    aria: {
+      canvas: 'Ember Knight 3D Combat Viewport',
+      playerHud: 'Player Status',
+      bossHud: 'Boss Status',
+      trainingHud: 'Training Grounds Telemetry',
+      keybinds: 'Keybind Hints',
+      roster: 'Boss Roster List',
+      dialogTabs: 'Menu Tabs',
+    },
     flaskName: 'ESTUS',
     bleedLabel: 'BLEED',
     frostLabel: 'FROST',
@@ -410,11 +571,13 @@ const DICT = {
     changelogFeedbackLead: 'Found a bug or have feedback? Open a GitHub Issue or send a DM on Plurk, Instagram, or Threads:',
     linkGithubRepo: 'GitHub Repository',
     linkGithubIssues: 'Open GitHub Issue',
+    linkGamesHub: 'Games Archive',
     dialogBackTitle: 'Return to Pantheon',
     dialogRestart: 'Restart',
     dialogResume: 'Resume',
     dialogClose: 'Close',
     settings: {
+      difficulty: 'Active Difficulty',
       language: 'Language',
       bgmEnabled: 'Background Music (BGM)',
       bgmVol: 'Music Volume (BGM)',
@@ -482,11 +645,26 @@ const DICT = {
     statusDefeatedTime: (t) => `討伐済 ${t}`,
     badgeNoHit: 'ノーダメージ討伐',
     badgeNoFlask: '回復なし討伐',
+    badgeHardClear: '困難モード討伐',
     startBtnBoss: (shortName) => `霧をくぐる — ${shortName}`,
     bossRushBtn: '十王連戦',
-    bossRushBtnBest: (crown, time) => `十王連戦${crown ? ' ✦' : ''} (${time})`,
+    bossRushBtnBest: (crown, time, hard) => `十王連戦${hard ? ' ❖' : ''}${crown ? ' ✦' : ''} (${time})`,
+    bossRushTooltip: '十王を連続討伐（各戦ごとにエスト瓶を2本回復）',
+    sparringTooltip: '演武人形の練習モードを切り替え',
     trainingBtn: '演武場 — 動作練習',
     titleHint: 'WASD 移動・Space 回避・左クリック 弱攻撃・E タメ強攻撃・右クリック ガード・F パリィ・R 回復（コントローラー対応）',
+    touchNotice: 'タッチ端末を検出：プレイにはキーボード＆マウスまたは Bluetooth コントローラーが必要です。',
+    twinNox: 'ノクス',
+    twinLuna: 'ルナ',
+    aria: {
+      canvas: '余燼の騎士 3D 戦闘画面',
+      playerHud: 'プレイヤー状態',
+      bossHud: 'ボス状態',
+      trainingHud: '演武場ステータス',
+      keybinds: '操作ヒント',
+      roster: 'ボス選択リスト',
+      dialogTabs: 'メニュータブ',
+    },
     flaskName: 'エスト瓶',
     bleedLabel: '出血',
     frostLabel: '凍傷',
@@ -594,11 +772,13 @@ const DICT = {
     changelogFeedbackLead: '不具合のご報告やご意見は、GitHub の Issue または Plurk・Instagram・Threads の DM までお寄せください：',
     linkGithubRepo: 'GitHub リポジトリ',
     linkGithubIssues: 'GitHub で Issue を立てる',
+    linkGamesHub: 'ゲーム倉庫へ戻る',
     dialogBackTitle: '十王の殿堂へ戻る',
     dialogRestart: 'やり直す',
     dialogResume: 'ゲームに戻る',
     dialogClose: '閉じる',
     settings: {
+      difficulty: '現在の難易度',
       language: '表示言語 (Language)',
       bgmEnabled: 'BGM 有効 (BGM)',
       bgmVol: 'BGM 音量',
@@ -712,8 +892,26 @@ export function applyStaticI18n() {
   setText('pantheon-title-text', t('pantheonTitle'));
   setText('training-btn', t('trainingBtn'));
   setText('title-hint-line', t('titleHint'));
+  setText('touch-device-notice', t('touchNotice'));
   setText('lang-toggle-btn', `◈ ${LANG_LABELS[currentLang]}`);
   setText('title-menu-btn', t('titleMenuBtn'));
+
+  const setAttr = (selector, attr, val) => {
+    const el = document.querySelector(selector);
+    if (el && typeof val === 'string') el.setAttribute(attr, val);
+  };
+  setAttr('#boss-rush-btn', 'title', t('bossRushTooltip'));
+  setAttr('#sparring-toggle-btn', 'title', t('sparringTooltip'));
+  const aria = t('aria');
+  if (aria) {
+    setAttr('#game-canvas', 'aria-label', aria.canvas);
+    setAttr('.player-hud', 'aria-label', aria.playerHud);
+    setAttr('#boss-hud', 'aria-label', aria.bossHud);
+    setAttr('#training-hud', 'aria-label', aria.trainingHud);
+    setAttr('#keybind-strip', 'aria-label', aria.keybinds);
+    setAttr('#boss-roster-list', 'aria-label', aria.roster);
+    setAttr('.dialog-tabs', 'aria-label', aria.dialogTabs);
+  }
 
   setText('flask-name-label', t('flaskName'));
   setText('status-bleed-label', t('bleedLabel'));
@@ -746,6 +944,7 @@ export function applyStaticI18n() {
   setText('changelog-feedback-lead', t('changelogFeedbackLead'));
   setText('link-github-repo', t('linkGithubRepo'));
   setText('link-github-issues', t('linkGithubIssues'));
+  setText('link-games-hub', t('linkGamesHub'));
   setText('dialog-title-btn', t('dialogBackTitle'));
   setText('dialog-restart-btn', t('dialogRestart'));
   setText('dialog-resume-btn', t('dialogResume'));
@@ -813,6 +1012,7 @@ export function applyStaticI18n() {
   setHtml('guide-boss-list', t('guideBossItems').map((li) => `<li>${li}</li>`).join(''));
 
   const s = t('settings');
+  setText('label-setting-diff', s.difficulty);
   setText('label-setting-lang', s.language);
   setText('label-setting-bgm-on', s.bgmEnabled);
   setText('label-setting-bgm', s.bgmVol);

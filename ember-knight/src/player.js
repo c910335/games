@@ -76,6 +76,7 @@ export class PlayerController {
     // Critical riposte tracking
     this.critStage1Done = false;
     this.critStage2Done = false;
+    this.criticalPartner = false;
 
     // Physics / transform
     this.pos = this.rig.root.position;
@@ -156,6 +157,7 @@ export class PlayerController {
 
   isInvulnerable() {
     if (this.state === 'CRITICAL') return true;
+    if (this.state === 'PARRY_SUCCESS' && this.stateTimer <= 0.22) return true;
     if (this.state === 'ROLL') {
       return this.stateTimer >= 0.02 && this.stateTimer <= 0.37;
     }
@@ -183,25 +185,48 @@ export class PlayerController {
     }
   }
 
-  canPerformCritical(boss) {
-    if (!boss || boss.state !== 'STAGGERED') return false;
-    // For Colossal Giant Bosses collapsed forward (Brum), check proximity directly to the fallen HEAD weakpoint!
-    if (boss.staggerStyle === 'giant_prone' && boss.rig?.critSigil) {
-      const headPos = new THREE.Vector3();
-      boss.rig.critSigil.getWorldPosition(headPos);
-      const distHead = Math.hypot(this.pos.x - headPos.x, this.pos.z - headPos.z);
-      if (distHead <= 3.6) return true;
-    }
-    const toPlayer = new THREE.Vector3().subVectors(this.pos, boss.pos);
-    toPlayer.y = 0;
-    const dist = toPlayer.length();
-    const maxCritDist = 3.5 + (boss.critRangeBonus ?? 0);
-    if (dist > maxCritDist) return false;
+  getCriticalTarget(boss) {
+    if (!boss || boss.state === 'DEAD') return null;
 
-    // Check player is roughly in front of boss
-    const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
-    toPlayer.normalize();
-    return bossFwd.dot(toPlayer) > 0.15;
+    if (boss.state === 'STAGGERED') {
+      // For Colossal Giant Bosses collapsed forward (Brum), check proximity directly to the fallen HEAD weakpoint!
+      if (boss.staggerStyle === 'giant_prone' && boss.rig?.critSigil) {
+        const headPos = new THREE.Vector3();
+        boss.rig.critSigil.getWorldPosition(headPos);
+        const distHead = Math.hypot(this.pos.x - headPos.x, this.pos.z - headPos.z);
+        if (distHead <= 3.6) return boss;
+      }
+      const toPlayer = new THREE.Vector3().subVectors(this.pos, boss.pos);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      const maxCritDist = 3.5 + (boss.critRangeBonus ?? 0);
+      if (dist <= maxCritDist) {
+        const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+        if (dist < 0.01 || bossFwd.dot(toPlayer.normalize()) > 0.15) {
+          return boss;
+        }
+      }
+    }
+
+    // Twin Boss Partner (Luna) independent stagger & riposte support!
+    if (boss.partner && boss.partner.isStaggered) {
+      const toPlayer = new THREE.Vector3().subVectors(this.pos, boss.partner.pos);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      if (dist <= 3.5) {
+        const pYaw = boss.partner.yaw ?? 0;
+        const pFwd = new THREE.Vector3(Math.sin(pYaw), 0, Math.cos(pYaw));
+        if (dist < 0.01 || pFwd.dot(toPlayer.normalize()) > -0.1) {
+          return boss.partner;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  canPerformCritical(boss) {
+    return Boolean(this.getCriticalTarget(boss));
   }
 
   update(dt, input, cameraYaw, boss, callbacks, lockedTarget = null) {
@@ -552,6 +577,9 @@ export class PlayerController {
     } else if (this.state === 'CRITICAL') {
       emitTrail = (this.stateTimer >= 0.22 && this.stateTimer <= 0.44) || (this.stateTimer >= 0.92 && this.stateTimer <= 1.24);
       const getCritImpactPos = () => {
+        if (this.criticalPartner && boss?.partner?.pos) {
+          return boss.partner.pos.clone().add(new THREE.Vector3(0, 1.35, 0));
+        }
         if (boss?.staggerStyle === 'giant_prone' && boss.rig?.critSigil) {
           const wp = new THREE.Vector3();
           boss.rig.critSigil.getWorldPosition(wp);
@@ -565,7 +593,7 @@ export class PlayerController {
         const hitPos = getCritImpactPos();
         this.vfx.spawnBurst(hitPos, { count: 28, color: 0xffd266, speed: 9.0, life: 0.48, size: 1.15 });
         this.vfx.spawnBurst(hitPos, { count: 14, color: 0xff4b22, speed: 7.5, life: 0.42, size: 0.95 });
-        callbacks.onCriticalStage1(160);
+        callbacks.onCriticalStage1(160, this.criticalPartner);
       }
       if (!this.critStage2Done && this.stateTimer >= 1.04) {
         this.critStage2Done = true;
@@ -574,11 +602,12 @@ export class PlayerController {
         this.vfx.spawnBurst(hitPos, { count: 48, color: 0xffe488, speed: 12.5, life: 0.72, size: 1.35 });
         this.vfx.spawnBurst(hitPos, { count: 26, color: 0xff5a22, speed: 10.0, life: 0.58, size: 1.15 });
         this.vfx.spawnRing(new THREE.Vector3(hitPos.x, 0.1, hitPos.z), { color: 0xffd566, startScale: 0.6, endScale: 6.8, life: 0.52 });
-        callbacks.onCriticalStage2(340);
+        callbacks.onCriticalStage2(340, this.criticalPartner);
       }
       if (this.stateTimer >= this.stateDuration) {
         this._beginPoseBlend(0.18);
         this.state = 'IDLE';
+        this.criticalPartner = false;
         callbacks.onCriticalEnd();
       }
     } else if (this.state === 'HITSTUN') {
@@ -800,7 +829,14 @@ export class PlayerController {
     this.trail.update(this.rig.swordBase, this.rig.swordTip, emitTrail);
   }
 
+  _clearChargeState() {
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    this.chargeFullTriggered = false;
+  }
+
   _startRoll(moveVec, boss) {
+    this._clearChargeState();
     this.spendStamina(28);
     this.state = 'ROLL';
     this.stateTimer = 0;
@@ -819,6 +855,7 @@ export class PlayerController {
   }
 
   _startLightAttack(boss) {
+    this._clearChargeState();
     this.spendStamina(15);
     const chainedFromCombo = this.state === 'LIGHT' || this.state === 'ROLL_ATTACK' || this.state === 'RUN_ATTACK';
     this.comboStep = (this.comboStep % 3) + 1;
@@ -830,10 +867,11 @@ export class PlayerController {
     this.attackHasHit = false;
     this.rig.flaskMesh.visible = false;
     this.trail.setColor(0xdbe9ff, 0.42);
-    this.sound.playSwing(this.comboStep === 3);
+    this.sound.playSwing(this.comboStep === 3, false, this.comboStep);
   }
 
   _startRollAttack(aimTarget) {
+    this._clearChargeState();
     this.spendStamina(16, 0.64);
     this._beginPoseBlend(0.08);
     this.comboStep = 1; // Chaining R1 after Roll Attack flows cleanly into Combo Hit 2!
@@ -851,6 +889,7 @@ export class PlayerController {
   }
 
   _startRunAttack(aimTarget) {
+    this._clearChargeState();
     this.spendStamina(20, 0.68);
     this._beginPoseBlend(0.08);
     this.comboStep = 1; // Chaining R1 after Running Attack flows into Combo Hit 2!
@@ -895,6 +934,7 @@ export class PlayerController {
   }
 
   _startParry(boss) {
+    this._clearChargeState();
     this.spendStamina(18);
     this._beginPoseBlend(0.06);
     this.state = 'PARRY';
@@ -906,6 +946,7 @@ export class PlayerController {
   }
 
   _startHeal() {
+    this._clearChargeState();
     this._beginPoseBlend(0.14);
     this.state = 'HEAL';
     this.stateTimer = 0;
@@ -915,6 +956,10 @@ export class PlayerController {
   }
 
   _startCritical(boss, callbacks) {
+    this._clearChargeState();
+    const critTarget = this.getCriticalTarget(boss) || boss;
+    const isPartner = Boolean(critTarget?.isPartner);
+    this.criticalPartner = isPartner;
     this.state = 'CRITICAL';
     this.stateTimer = 0;
     this.stateDuration = 1.55;
@@ -923,13 +968,35 @@ export class PlayerController {
     this.rig.flaskMesh.visible = false;
     this.trail.setColor(0xffe07d, 0.72);
 
-    // Position player cleanly in front of the kneeling boss (with standoff bonus for Giant Bosses!)
-    const bossFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
-    this.pos.copy(boss.pos).addScaledVector(bossFwd, 2.22 + (boss.critStandOffBonus ?? 0));
+    // Position player cleanly in front of the kneeling boss/partner (with standoff bonus for Giant Bosses!).
+    // If near the arena perimeter facing outward, pull both target & Player radially inward so neither clips into each other!
+    const targetPos = critTarget.pos;
+    const targetYaw = critTarget.yaw ?? boss.yaw ?? 0;
+    const bossFwd = new THREE.Vector3(Math.sin(targetYaw), 0, Math.cos(targetYaw));
+    const standOff = isPartner ? 2.05 : 2.22 + (boss.critStandOffBonus ?? 0);
+    const desiredPos = targetPos.clone().addScaledVector(bossFwd, standOff);
+    const maxPlayerR = ARENA_RADIUS - 0.95;
+    const distR = Math.hypot(desiredPos.x, desiredPos.z);
+    if (distR > maxPlayerR) {
+      const scale = maxPlayerR / distR;
+      const shiftX = desiredPos.x * (scale - 1);
+      const shiftZ = desiredPos.z * (scale - 1);
+      desiredPos.x += shiftX;
+      desiredPos.z += shiftZ;
+      targetPos.x += shiftX;
+      targetPos.z += shiftZ;
+      const maxBossR = ARENA_RADIUS - Math.max(1.1, (isPartner ? 1.2 : (boss.collisionRadius ?? 1.48)) * 0.72);
+      const bR = Math.hypot(targetPos.x, targetPos.z);
+      if (bR > maxBossR) {
+        targetPos.x *= maxBossR / bR;
+        targetPos.z *= maxBossR / bR;
+      }
+    }
+    this.pos.copy(desiredPos);
     this.pos.y = 0;
-    this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+    this.yaw = Math.atan2(targetPos.x - this.pos.x, targetPos.z - this.pos.z);
 
-    callbacks.onCriticalStart();
+    callbacks.onCriticalStart(isPartner);
   }
 
   _checkMeleeHit(boss, range, minDot, damage, poiseDamage, isHeavy, callbacks, isCharged = false) {
@@ -954,14 +1021,26 @@ export class PlayerController {
         life: isCharged ? 0.52 : 0.34,
         size: isCharged ? 1.3 : isHeavy ? 1.05 : 0.85,
       });
-      this.sound.playHit(isHeavy || isCharged);
+      this.sound.playHit(isHeavy, isCharged);
       callbacks.onHitBoss(damage, poiseDamage, isHeavy, isCharged, hitPartner);
       return true;
     };
 
-    if (testTargetPos(boss.pos, false)) return boss.pos;
-    if (boss.partner && boss.partner.pos && testTargetPos(boss.partner.pos, true)) return boss.partner.pos;
-    return null;
+    // Cleaving BOTH Nox & Luna in the same swing hits both and deals double shared damage (classic Souls reward!)
+    let hitPos = null;
+    if (testTargetPos(boss.pos, false)) {
+      hitPos = boss.pos;
+    }
+    if (
+      boss.partner &&
+      boss.partner.pos &&
+      boss.state !== 'DEAD' &&
+      !(boss.state === 'PHASE_TRANSITION' && boss.transitionType === 'revive') &&
+      testTargetPos(boss.partner.pos, true)
+    ) {
+      hitPos = hitPos || boss.partner.pos;
+    }
+    return hitPos;
   }
 
   receiveBossGrab(boss, callbacks, grabStyle = 'hurl') {
@@ -978,6 +1057,7 @@ export class PlayerController {
     }
 
     // Grab pierces BOTH Block and Parry!
+    this._clearChargeState();
     this.state = 'GRABBED';
     this.grabStyle = grabStyle;
     this.hookStartPos = this.pos.clone();
@@ -1083,7 +1163,11 @@ export class PlayerController {
       this._die(callbacks);
       return true;
     }
-    callbacks?.onPlayerDamaged?.(scaledAmount);
+    if (callbacks?.onHazardTick) {
+      callbacks.onHazardTick(scaledAmount);
+    } else {
+      callbacks?.onPlayerDamaged?.(scaledAmount);
+    }
     return true;
   }
 
@@ -1181,6 +1265,7 @@ export class PlayerController {
         return 'GUARD_BREAK';
       }
 
+      this._clearChargeState();
       this._beginPoseBlend(0.06);
       this.state = 'HITSTUN';
       this.stateTimer = 0;
@@ -1246,6 +1331,7 @@ export class PlayerController {
     if (frost > 0) this.addStatusBuildup('frost', frost, callbacks);
     if (this.state === 'DEAD') return 'KILLED';
 
+    this._clearChargeState();
     this._beginPoseBlend(0.06);
     this.state = 'HITSTUN';
     this.stateTimer = 0;
@@ -1256,6 +1342,7 @@ export class PlayerController {
   }
 
   _triggerGuardBreak(toBoss, callbacks) {
+    this._clearChargeState();
     this._beginPoseBlend(0.05);
     this.state = 'GUARD_BREAK';
     this.stateTimer = 0;
@@ -1283,6 +1370,7 @@ export class PlayerController {
     if (away.lengthSq() < 0.001) away.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     else away.normalize();
 
+    this._clearChargeState();
     this._beginPoseBlend(0.05);
     // Enter locked 2-Stage Boss Critical Riposte sequence (authentic Souls parried-by-boss punish!)
     this.state = 'GRABBED';
@@ -1312,6 +1400,7 @@ export class PlayerController {
 
   _die(callbacks, { fromProne = false } = {}) {
     if (this.state === 'DEAD') return;
+    this._clearChargeState();
     this.state = 'DEAD';
     this.stateTimer = 0;
     this.deathFallDone = false;

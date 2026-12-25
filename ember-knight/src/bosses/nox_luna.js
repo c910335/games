@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARENA_RADIUS } from '../arena.js';
 import { BaseBossController, lerpAngle, smoothstep, lerp } from './base_boss.js';
+import { t } from '../i18n.js';
 
 /**
  * Boss #9: 深淵雙子・諾克斯與露娜 (Nox & Luna, Abyssal Twins) — True 1v2 Twin Boss!
@@ -32,7 +33,10 @@ export class NoxLunaController extends BaseBossController {
       flinchMode: 'light',
       maxConsecutiveFlinches: 2,
     });
-    this.primaryLabel = '諾克斯';
+    Object.defineProperty(this, 'primaryLabel', {
+      get: () => t('twinNox'),
+      enumerable: true,
+    });
   }
 
   _hasCurrentHyperArmor() {
@@ -62,15 +66,23 @@ export class NoxLunaController extends BaseBossController {
 
   _onReset() {
     this.lunaPos = this.rig.luna.root.position;
-    this.lunaOrbitAngle = 0.65;
+    // Align initial orbit angle directly to Luna's northeast spawn (5.2, -6.2) so she gracefully
+    // orbits across the northern flank instead of rushing straight into the player's face!
+    this.lunaOrbitAngle = Math.atan2(-6.2, 5.2);
+    this.lunaOrbitDir = -1;
     this.lunaPos.set(5.2, 0, -6.2);
     this.lunaYaw = 0;
     this.rig.luna.root.rotation.set(0, this.lunaYaw, 0);
     this.lunaCastCooldown = 2.6;
-    this.lunaCastState = 'ORBIT'; // ORBIT | CAST_WAVE | CAST_CONSTELLATION | RECOIL
+    this.lunaCastState = 'ORBIT'; // ORBIT | CAST_WAVE | CAST_CONSTELLATION | CAST_STARFALL | RECOIL | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER
     this.lunaCastTimer = 0;
     this.lunaCastFired = false;
     this.lunaElapsed = 0;
+    this.lunaMaxPoise = 95;
+    this.lunaPoise = 0;
+    this.lunaPoiseDecayDelay = 0;
+    this.lunaStaggerDur = 2.35;
+    this.criticalTarget = 'nox';
     this.lastHitWasLuna = false;
     this.reviveFallen = 'nox';
 
@@ -80,6 +92,7 @@ export class NoxLunaController extends BaseBossController {
     this.rig.luna.body.rotation.set(0, 0, 0);
     this.rig.luna.staffPivot.rotation.set(0, 0, 0);
     this.rig.luna.eyeMat.emissiveIntensity = 1.85;
+    if (this.rig.luna.critSigilMat) this.rig.luna.critSigilMat.opacity = 0;
     for (const m of this.rig.luna.materials) {
       if (m.transparent) {
         m.transparent = false;
@@ -90,9 +103,18 @@ export class NoxLunaController extends BaseBossController {
     }
 
     this.partner = {
-      name: '露娜',
+      get name() {
+        return t('twinLuna');
+      },
       pos: this.lunaPos,
       rig: this.rig.luna,
+      isPartner: true,
+      get yaw() {
+        return this._owner.lunaYaw;
+      },
+      get isStaggered() {
+        return this._owner.lunaCastState === 'STAGGERED';
+      },
       get state() {
         return this._owner.state;
       },
@@ -119,7 +141,54 @@ export class NoxLunaController extends BaseBossController {
 
   _startNextPhase(callbacks, triggerType = 'threshold') {
     this.reviveFallen = this.lastHitWasLuna ? 'luna' : 'nox';
+    this.lunaCastState = 'ORBIT';
+    this.lunaCastTimer = 0;
+    this.lunaPoise = 0;
+    if (this.rig.luna?.critSigilMat) this.rig.luna.critSigilMat.opacity = 0;
     super._startNextPhase(callbacks, triggerType);
+  }
+
+  _die(callbacks) {
+    this.lunaCastState = 'ORBIT';
+    this.lunaCastTimer = 0;
+    this.lunaPoise = 0;
+    if (this.rig.luna?.critSigilMat) this.rig.luna.critSigilMat.opacity = 0;
+    super._die(callbacks);
+  }
+
+  enterCriticalVictim(targetIsPartner = false) {
+    if (targetIsPartner) {
+      this.criticalTarget = 'luna';
+      this.lunaCastState = 'CRITICAL_VICTIM';
+      this.lunaCastTimer = 0;
+      this.lunaPoise = 0;
+      if (this.rig.luna?.critSigilMat) this.rig.luna.critSigilMat.opacity = 0;
+      return;
+    }
+    this.criticalTarget = 'nox';
+    super.enterCriticalVictim();
+  }
+
+  exitCriticalVictim(callbacks) {
+    if (this.criticalTarget === 'luna') {
+      this.criticalTarget = 'nox';
+      if (this.state === 'DEAD') return;
+      const curCfg = this._currentPhaseCfg();
+      const hasNext = this._hasNextPhase();
+      if (this.hp <= 0) {
+        if (hasNext && curCfg.trigger === 'revive') {
+          this.lastHitWasLuna = true;
+          this._startNextPhase(callbacks, 'revive');
+          return;
+        }
+        this._die(callbacks);
+        return;
+      }
+      this.lunaCastState = 'CRITICAL_RECOVER';
+      this.lunaCastTimer = 0;
+      return;
+    }
+    super.exitCriticalVictim(callbacks);
   }
 
   takeDamage(amount, poiseDamage, callbacks, opts = {}) {
@@ -127,11 +196,7 @@ export class NoxLunaController extends BaseBossController {
     if (this.state === 'PHASE_TRANSITION' && this.transitionType === 'revive') return 0;
     this.lastHitWasLuna = Boolean(opts.hitPartner);
     if (opts.hitPartner) {
-      // Player directly struck Luna! Interrupt her spell cast and burst violet stardust.
-      // Do not accumulate Nox's poise remotely while hitting Luna.
-      this.lunaCastState = 'RECOIL';
-      this.lunaCastTimer = 0;
-      this.lunaCastCooldown = Math.max(this.lunaCastCooldown, 2.2);
+      // Player directly struck Luna! Accumulate Luna's own poise toward a full stagger & Riposte window!
       this.vfx.spawnBurst(this.lunaPos.clone().add(new THREE.Vector3(0, 1.5, 0)), {
         count: 22,
         color: 0xd09cff,
@@ -139,8 +204,43 @@ export class NoxLunaController extends BaseBossController {
         life: 0.42,
         size: 1.0,
       });
+      const canPoiseLuna =
+        this.lunaCastState !== 'STAGGERED' &&
+        this.lunaCastState !== 'CRITICAL_VICTIM' &&
+        this.lunaCastState !== 'CRITICAL_RECOVER' &&
+        this.state !== 'PHASE_TRANSITION';
+      if (canPoiseLuna) {
+        if (poiseDamage > 0) {
+          this.lunaPoise = Math.min(this.lunaMaxPoise, this.lunaPoise + poiseDamage);
+          this.lunaPoiseDecayDelay = 4.2;
+        }
+        if (this.lunaPoise >= this.lunaMaxPoise) {
+          this.lunaCastState = 'STAGGERED';
+          this.lunaCastTimer = 0;
+          this.lunaCastCooldown = Math.max(this.lunaCastCooldown, 2.2);
+          this.sound.playStagger(false);
+          this.vfx.spawnRing(this.lunaPos, { color: 0xffd566, startScale: 0.45, endScale: 4.5, life: 0.45 });
+          callbacks?.onBossStagger?.(false);
+        } else {
+          this.lunaCastState = 'RECOIL';
+          this.lunaCastTimer = 0;
+          this.lunaCastCooldown = Math.max(this.lunaCastCooldown, 2.2);
+        }
+      }
     }
-    return super.takeDamage(amount, opts.hitPartner ? 0 : poiseDamage, callbacks, opts);
+    const isLunaCritHit = Boolean(opts.hitPartner && this.lunaCastState === 'CRITICAL_VICTIM');
+    const wouldBeLethal = !opts.preventLethal && this.hp - amount <= 0;
+    // During Luna's Critical Riposte, defer lethal revive/death until exitCriticalVictim just like Nox's riposte!
+    const dmgRes = super.takeDamage(
+      amount,
+      opts.hitPartner ? 0 : poiseDamage,
+      callbacks,
+      isLunaCritHit ? { ...opts, preventLethal: true } : opts
+    );
+    if (isLunaCritHit && wouldBeLethal) {
+      this.hp = 0;
+    }
+    return dmgRes;
   }
 
   _pickAttack(dist) {
@@ -175,7 +275,7 @@ export class NoxLunaController extends BaseBossController {
       if (t >= 0.26 && t < 0.50) this._showParryGlint((t - 0.26) / 0.24);
       if (t >= 0.44 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(false, p2);
+        this.sound.playBossSwing(false, p2);
       }
       if (t >= 0.44 && t <= 0.64) {
         trail = true;
@@ -192,7 +292,7 @@ export class NoxLunaController extends BaseBossController {
       if (t >= 0.74 && t < 0.96) this._showParryGlint((t - 0.74) / 0.22);
       if (t >= 0.90 && !this.swingFlags.s2) {
         this.swingFlags.s2 = true;
-        this.sound.playSwing(false, p2);
+        this.sound.playBossSwing(false, p2);
       }
       if (t >= 0.90 && t <= 1.10) {
         this.pos.addScaledVector(fwd, 5.6 * dt);
@@ -229,7 +329,7 @@ export class NoxLunaController extends BaseBossController {
       if (t >= 0.30 && t < 0.56) this._showParryGlint((t - 0.30) / 0.26);
       if (t >= 0.52 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(true, p2);
+        this.sound.playBossSwing(true, p2);
       }
       if (t >= 0.52 && t <= 0.82) {
         trail = true;
@@ -286,7 +386,7 @@ export class NoxLunaController extends BaseBossController {
       if (t >= 0.36 && t < 0.60) this._showParryGlint((t - 0.36) / 0.24);
       if (t >= 0.52 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(false, p2);
+        this.sound.playBossSwing(false, p2);
       }
       if (t >= 0.52 && t <= 0.76) {
         trail = true;
@@ -334,18 +434,38 @@ export class NoxLunaController extends BaseBossController {
     this.lunaElapsed += dt;
     const p2 = this.phase === 2;
 
-    // Hover & face player
+    // Hover & face player (freeze facing while Luna is staggered or taking a Critical Riposte!)
     const toPlayer = new THREE.Vector3().subVectors(player.pos, this.lunaPos);
     toPlayer.y = 0;
     const desiredYaw = Math.atan2(toPlayer.x, toPlayer.z);
-    this.lunaYaw = lerpAngle(this.lunaYaw, desiredYaw, Math.min(1, dt * 7));
+    if (this.lunaCastState !== 'STAGGERED' && this.lunaCastState !== 'CRITICAL_VICTIM') {
+      this.lunaYaw = lerpAngle(this.lunaYaw, desiredYaw, Math.min(1, dt * 7));
+    }
     luna.root.rotation.y = this.lunaYaw;
     luna.halo.rotation.z += dt * 1.4;
     if (luna.phase2Visuals && luna.phase2Visuals.visible) {
       luna.phase2Visuals.rotation.y += dt * 0.9;
     }
     luna.orb.rotation.y += dt * 2.6;
-    luna.body.position.y = 1.60 + Math.sin(this.lunaElapsed * 2.8) * 0.18;
+    if (
+      this.lunaCastState !== 'STAGGERED' &&
+      this.lunaCastState !== 'CRITICAL_VICTIM' &&
+      this.lunaCastState !== 'CRITICAL_RECOVER'
+    ) {
+      luna.body.position.y = 1.60 + Math.sin(this.lunaElapsed * 2.8) * 0.18;
+    }
+    if (luna.critSigilMat && (this.lunaCastState !== 'STAGGERED' || player.state === 'DEAD')) {
+      luna.critSigilMat.opacity = 0;
+    }
+
+    // Luna poise decay when not staggered/riposted
+    if (this.lunaCastState !== 'STAGGERED' && this.lunaCastState !== 'CRITICAL_VICTIM' && this.lunaPoise > 0) {
+      if (this.lunaPoiseDecayDelay > 0) {
+        this.lunaPoiseDecayDelay -= dt;
+      } else {
+        this.lunaPoise = Math.max(0, this.lunaPoise - 12 * dt);
+      }
+    }
 
     // Twin Princes-style resurrection ritual:
     // - If Nox was downed ('nox'): Nox collapses & Luna glides behind him to channel starlight revival.
@@ -422,13 +542,17 @@ export class NoxLunaController extends BaseBossController {
       return;
     }
 
-    // Respectfully pause Luna's casts during Critical Riposte, Stand-up, or Phase Transition!
+    // Respectfully pause Luna's active/new casts during Nox's Critical Riposte, Stand-up, or Phase Transition
+    // (intentionally keep Luna casting during Nox's STAGGERED, and never hijack Luna's own STAGGERED / CRITICAL_VICTIM / CRITICAL_RECOVER poses!).
     const pauseCasts =
-      this.state === 'CRITICAL_VICTIM' ||
-      this.state === 'CRITICAL_RECOVER' ||
-      this.state === 'PHASE_TRANSITION' ||
-      player.state === 'CRITICAL' ||
-      player.state === 'DEAD';
+      this.lunaCastState !== 'STAGGERED' &&
+      this.lunaCastState !== 'CRITICAL_VICTIM' &&
+      this.lunaCastState !== 'CRITICAL_RECOVER' &&
+      (this.state === 'CRITICAL_VICTIM' ||
+        this.state === 'CRITICAL_RECOVER' ||
+        this.state === 'PHASE_TRANSITION' ||
+        player.state === 'CRITICAL' ||
+        player.state === 'DEAD');
 
     if (pauseCasts) {
       if (this.lunaCastState === 'CAST_WAVE' || this.lunaCastState === 'CAST_CONSTELLATION' || this.lunaCastState === 'CAST_STARFALL') {
@@ -436,6 +560,65 @@ export class NoxLunaController extends BaseBossController {
         this.lunaCastTimer = 0;
       }
       luna.staffPivot.rotation.x *= 0.9;
+      return;
+    }
+
+    if (this.lunaCastState === 'STAGGERED') {
+      this.lunaCastTimer += dt;
+      const st = this.lunaCastTimer;
+      const drop = smoothstep(Math.min(1, st / 0.28));
+      const rise = st > this.lunaStaggerDur - 0.36 ? smoothstep((st - (this.lunaStaggerDur - 0.36)) / 0.36) : 0;
+      const kneel = drop * (1 - rise);
+      luna.body.position.y = lerp(1.60, 0.86, kneel);
+      luna.body.rotation.set(0.36 * kneel, 0, 0.12 * kneel);
+      luna.staffPivot.rotation.x = 0.78 * kneel;
+      if (luna.critSigilMat && luna.critSigil && luna.critRing) {
+        const showSigil = player.state !== 'DEAD' && player.state !== 'CRITICAL';
+        const pulse = showSigil ? (0.65 + Math.sin(st * 12) * 0.35) * Math.min(1, st / 0.2) : 0;
+        luna.critSigilMat.opacity = pulse;
+        luna.critSigil.rotation.y += dt * 3.6;
+        luna.critRing.scale.setScalar(0.95 + pulse * 0.25);
+      }
+      if (st >= this.lunaStaggerDur) {
+        this.lunaCastState = 'ORBIT';
+        this.lunaCastTimer = 0;
+        this.lunaPoise = 0;
+        luna.body.rotation.set(0, 0, 0);
+        if (luna.critSigilMat) luna.critSigilMat.opacity = 0;
+      }
+      return;
+    }
+
+    if (this.lunaCastState === 'CRITICAL_VICTIM') {
+      this.lunaCastTimer += dt;
+      const ct = this.lunaCastTimer;
+      const hit1Jolt = ct >= 0.34 && ct < 0.72 ? Math.sin(((ct - 0.34) / 0.38) * Math.PI) : 0;
+      const hit2Blast = ct >= 1.04 ? smoothstep(Math.min(1, (ct - 1.04) / 0.32)) : 0;
+      luna.body.position.y = 0.86 - 0.22 * hit2Blast;
+      luna.body.rotation.set(0.36 - 0.45 * hit1Jolt - 0.55 * hit2Blast, 0, 0.12 * (1 - hit2Blast));
+      luna.staffPivot.rotation.x = 0.78 + 0.4 * hit2Blast;
+      return;
+    }
+
+    if (this.lunaCastState === 'CRITICAL_RECOVER') {
+      this.lunaCastTimer += dt;
+      const e = smoothstep(Math.min(1, this.lunaCastTimer / 0.85));
+      if (this.lunaCastTimer < 0.30) {
+        const backX = -Math.sin(this.lunaYaw);
+        const backZ = -Math.cos(this.lunaYaw);
+        this.lunaPos.x += backX * 5.2 * (1 - this.lunaCastTimer / 0.30) * dt;
+        this.lunaPos.z += backZ * 5.2 * (1 - this.lunaCastTimer / 0.30) * dt;
+        this._clampLunaPos();
+      }
+      luna.body.position.y = lerp(0.64, 1.60, e);
+      luna.body.rotation.set(lerp(-0.19, 0, e), 0, 0);
+      luna.staffPivot.rotation.x = lerp(1.18, 0, e);
+      if (this.lunaCastTimer >= 0.85) {
+        luna.body.rotation.set(0, 0, 0);
+        this.lunaCastState = 'ORBIT';
+        this.lunaCastTimer = 0;
+        this.lunaOrbitAngle = Math.atan2(this.lunaPos.z, this.lunaPos.x);
+      }
       return;
     }
 
@@ -451,13 +634,34 @@ export class NoxLunaController extends BaseBossController {
     }
 
     if (this.lunaCastState === 'ORBIT') {
-      // Smoothly orbit at ~7.2m from arena center, staying at a flanking angle away from Nox
-      this.lunaOrbitAngle += dt * (p2 ? 0.58 : 0.42);
-      const orbitR = 7.4;
+      // Smoothly orbit at ~7.6m from arena center; deterministically steer away if orbit nears player (zero ping-pong)!
+      const orbitR = 7.6;
+      const baseSpeed = p2 ? 0.52 : 0.38;
+      let dir = this.lunaOrbitDir || -1;
+      const curTargetX = Math.cos(this.lunaOrbitAngle) * orbitR;
+      const curTargetZ = Math.sin(this.lunaOrbitAngle) * orbitR;
+      const distOrbitToPlayer = Math.hypot(curTargetX - player.pos.x, curTargetZ - player.pos.z);
+      if (distOrbitToPlayer < 5.4) {
+        const eps = 0.15;
+        const dPlus = Math.hypot(
+          Math.cos(this.lunaOrbitAngle + eps) * orbitR - player.pos.x,
+          Math.sin(this.lunaOrbitAngle + eps) * orbitR - player.pos.z
+        );
+        const dMinus = Math.hypot(
+          Math.cos(this.lunaOrbitAngle - eps) * orbitR - player.pos.x,
+          Math.sin(this.lunaOrbitAngle - eps) * orbitR - player.pos.z
+        );
+        dir = dPlus >= dMinus ? 1 : -1;
+        this.lunaOrbitDir = dir;
+        this.lunaOrbitAngle += dt * baseSpeed * 2.2 * dir;
+      } else {
+        this.lunaOrbitAngle += dt * baseSpeed * dir;
+      }
       const targetX = Math.cos(this.lunaOrbitAngle) * orbitR;
       const targetZ = Math.sin(this.lunaOrbitAngle) * orbitR;
       this.lunaPos.x += (targetX - this.lunaPos.x) * Math.min(1, dt * 2.2);
       this.lunaPos.z += (targetZ - this.lunaPos.z) * Math.min(1, dt * 2.2);
+      this._clampLunaPos();
       luna.staffPivot.rotation.x += (0 - luna.staffPivot.rotation.x) * Math.min(1, dt * 6);
 
       this.lunaCastCooldown -= dt;
@@ -467,6 +671,7 @@ export class NoxLunaController extends BaseBossController {
         this.lunaCastTimer = 0;
         this.lunaCastFired = false;
         this.lunaStarCount = 0;
+        this.sound.playSpellCharge?.();
       }
     } else if (this.lunaCastState === 'CAST_STARFALL') {
       // Triple rhythmic violet starlight barrage (0.76s cadence > 0.56s roll for clean dodging!)
@@ -477,7 +682,7 @@ export class NoxLunaController extends BaseBossController {
       const shotTimes = [0.68, 1.44, 2.20];
       if (this.lunaStarCount < shotTimes.length && ct >= shotTimes[this.lunaStarCount]) {
         this.lunaStarCount += 1;
-        this.sound.playSwing(false, true);
+        this.sound.playBossSwing(false, true);
         const aim = new THREE.Vector3().subVectors(player.pos, this.lunaPos);
         aim.y = 0;
         if (aim.lengthSq() > 0.01) aim.normalize();
@@ -507,7 +712,7 @@ export class NoxLunaController extends BaseBossController {
       } else {
         if (!this.lunaCastFired) {
           this.lunaCastFired = true;
-          this.sound.playSwing(false, true);
+          this.sound.playBossSwing(false, true);
           const aim = new THREE.Vector3().subVectors(player.pos, this.lunaPos);
           aim.y = 0;
           if (aim.lengthSq() > 0.01) aim.normalize();

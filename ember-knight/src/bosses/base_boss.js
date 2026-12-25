@@ -227,6 +227,12 @@ export class BaseBossController {
     this.leapTarget = new THREE.Vector3();
     this.walkCycle = 0;
     this._capeX = this.baseCapeX;
+    this._lastAttack = null;
+    this._curPose = null;
+    this._blendFrom = null;
+    this._blendTimer = 1;
+    this._blendDuration = 0.001;
+    this._lastPoseKey = '';
 
     this.rig.bladeCoreMat.emissiveIntensity = 0.35;
     this.rig.emberMat.emissiveIntensity = 1.7;
@@ -592,7 +598,23 @@ export class BaseBossController {
       }
 
       if (this.attackCooldown <= 0 && player.state !== 'DEAD') {
+        const prevAtk = this._lastAttack;
+        // Snapshot mutable special/grab cooldowns so a rejected repeat roll never burns a cooldown!
+        const savedGrabCd = this.grabCooldown;
+        const savedFlightCd = this.flightCooldown;
+        const savedAscCd = this.ascensionCooldown;
+        const savedSpearCd = this.spearRainCooldown;
         this._pickAttack(dist, player);
+        if (this.state === 'ATTACK' && this.currentAttack && this.currentAttack === prevAtk) {
+          this.grabCooldown = savedGrabCd;
+          if (savedFlightCd !== undefined) this.flightCooldown = savedFlightCd;
+          if (savedAscCd !== undefined) this.ascensionCooldown = savedAscCd;
+          if (savedSpearCd !== undefined) this.spearRainCooldown = savedSpearCd;
+          this._pickAttack(dist, player);
+        }
+        if (this.state === 'ATTACK' && this.currentAttack) {
+          this._lastAttack = this.currentAttack;
+        }
       }
     } else if (this.state === 'FLINCH') {
       const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -2207,6 +2229,42 @@ export class BaseBossController {
       this._animateAttackPose(pose);
     } else {
       this._animateCustomStatePose(pose);
+    }
+
+    // Smooth probe-safe pose crossfade on live gameplay state/attack transitions (dt > 0).
+    // When dt === 0 (reset, swept blade hitbox probes, or C0 probes), apply exact raw pose!
+    if (dt > 0) {
+      const poseKey = this.state === 'ATTACK' ? `ATTACK:${this.currentAttack || ''}` : this.state;
+      const skipCrossfade =
+        this.state === 'GRAB_EXECUTION' ||
+        this.state === 'CRITICAL_VICTIM' ||
+        this.state === 'DEAD';
+      if (skipCrossfade) {
+        this._blendTimer = 1;
+        this._blendDuration = 0.001;
+        this._blendFrom = null;
+      } else if (this._lastPoseKey && poseKey !== this._lastPoseKey && this._curPose) {
+        this._blendFrom = { ...this._curPose };
+        this._blendTimer = 0;
+        this._blendDuration = 0.11;
+      }
+      this._lastPoseKey = poseKey;
+
+      if (this._blendTimer < this._blendDuration && this._blendFrom) {
+        this._blendTimer = Math.min(this._blendDuration, this._blendTimer + dt);
+        const alpha = smoothstep(this._blendTimer / this._blendDuration);
+        for (const k in pose) {
+          if (k === 'capeX' || typeof pose[k] !== 'number' || typeof this._blendFrom[k] !== 'number') continue;
+          if (k === 'bodyYRot') {
+            const fromWrapped =
+              ((((this._blendFrom[k] + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+            pose[k] = lerpAngle(fromWrapped, pose[k], alpha);
+          } else {
+            pose[k] = lerp(this._blendFrom[k], pose[k], alpha);
+          }
+        }
+      }
+      this._curPose = { ...pose };
     }
 
     r.body.position.y = pose.bodyY;

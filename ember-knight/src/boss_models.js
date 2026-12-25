@@ -2311,6 +2311,21 @@ export function createBossNoxLuna() {
   lChestAnchor.position.set(0, 0.65, 0.32);
   lBody.add(lChestAnchor);
 
+  // Golden Critical Riposte Execution Sigil on Luna's chest (visible only when staggered!)
+  const lCritSigilMat = new THREE.MeshBasicMaterial({
+    color: 0xffe478,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const lCritSigil = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lCritSigilMat);
+  lCritSigil.position.set(0, 0.65, 0.38);
+  lBody.add(lCritSigil);
+  const lCritRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 12), lCritSigilMat);
+  lCritSigil.add(lCritRing);
+
   // Luna Phase 2 Constellation Astrolabe — Triple Intersecting Rotating Astral Rings!
   const lPhase2Ring = new THREE.Group();
   const lAstroMat = new THREE.MeshBasicMaterial({
@@ -2339,6 +2354,8 @@ export function createBossNoxLuna() {
 
   enableShadows(lunaRoot);
   lPhase2Ring.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  lCritSigil.castShadow = false;
+  lCritRing.castShadow = false;
 
   nox.luna = {
     root: lunaRoot,
@@ -2348,6 +2365,9 @@ export function createBossNoxLuna() {
     staffPivot: lStaffPivot,
     orb: lOrb,
     chestAnchor: lChestAnchor,
+    critSigil: lCritSigil,
+    critRing: lCritRing,
+    critSigilMat: lCritSigilMat,
     materials: [robeMat, silverMat, astralEyeMat],
     eyeMat: astralEyeMat,
   };

@@ -33,6 +33,18 @@ export class AureliaController extends BaseBossController {
       phaseScales: [1.0, 1.10, 1.26],
       levitateOnRevive: true,
     });
+    this.ascensionCooldown = 0;
+    this.spearRainCooldown = 0;
+  }
+
+  _onReset() {
+    this.ascensionCooldown = 2.0;
+    this.spearRainCooldown = 1.5;
+  }
+
+  _afterStateUpdate(dt) {
+    if (this.ascensionCooldown > 0) this.ascensionCooldown = Math.max(0, this.ascensionCooldown - dt);
+    if (this.spearRainCooldown > 0) this.spearRainCooldown = Math.max(0, this.spearRainCooldown - dt);
   }
 
   _isAirborne() {
@@ -66,20 +78,22 @@ export class AureliaController extends BaseBossController {
     this.state = 'ATTACK';
     this.attackTimer = 0;
     this.swingFlags = {};
+    const canAscend = this.ascensionCooldown <= 0;
+    const canSpearRain = this.spearRainCooldown <= 0;
     const roll = Math.random();
     if (dist > 6.2) {
-      if (roll < 0.30) this.currentAttack = 'SERAPH_ASCENSION';
-      else if (roll < 0.54) this.currentAttack = 'SERAPH_SWOOP_CLEAVE';
-      else if (roll < 0.78) this.currentAttack = 'JUDGMENT_SPEAR_RAIN';
-      else if (roll < 0.90) this.currentAttack = 'HOLY_WAVE';
+      if (roll < 0.28 && canAscend) this.currentAttack = 'SERAPH_ASCENSION';
+      else if (roll < 0.56) this.currentAttack = 'SERAPH_SWOOP_CLEAVE';
+      else if (roll < 0.76 && canSpearRain) this.currentAttack = 'JUDGMENT_SPEAR_RAIN';
+      else if (roll < 0.88) this.currentAttack = 'HOLY_WAVE';
       else this.currentAttack = 'RADIANT_THRUST';
-    } else if (roll < 0.24) {
+    } else if (roll < 0.26) {
       this.currentAttack = 'HALBERD_JUDGMENT';
-    } else if (roll < 0.44) {
+    } else if (roll < 0.46) {
       this.currentAttack = 'SERAPH_SWOOP_CLEAVE';
-    } else if (roll < 0.60) {
+    } else if (roll < 0.60 && canSpearRain) {
       this.currentAttack = 'JUDGMENT_SPEAR_RAIN';
-    } else if (roll < 0.74) {
+    } else if (roll < 0.72 && canAscend) {
       this.currentAttack = 'SERAPH_ASCENSION';
     } else if (roll < 0.85) {
       this.currentAttack = 'RADIANT_THRUST';
@@ -88,6 +102,8 @@ export class AureliaController extends BaseBossController {
     } else {
       this.currentAttack = 'HOLY_WAVE';
     }
+    if (this.currentAttack === 'SERAPH_ASCENSION') this.ascensionCooldown = 8.5;
+    if (this.currentAttack === 'JUDGMENT_SPEAR_RAIN') this.spearRainCooldown = 6.5;
   }
 
   _updateAttack(dt, player, dist, targetYaw, callbacks) {
@@ -137,7 +153,7 @@ export class AureliaController extends BaseBossController {
         }
         if (!this.swingFlags.skyWave && t >= 1.88) {
           this.swingFlags.skyWave = true;
-          this.sound.playSwing(true, true);
+          this.sound.playBossSwing(true, true);
           this.rig.root.rotation.y = this.yaw;
           this._animatePose(0);
           this.rig.root.updateMatrixWorld(true);
@@ -229,7 +245,7 @@ export class AureliaController extends BaseBossController {
       if (t >= 0.34 && t < 0.62) this._showParryGlint((t - 0.34) / 0.28);
       if (t >= 0.56 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(true, true);
+        this.sound.playBossSwing(true, true);
       }
       if (t >= 0.56 && t <= 0.86) {
         trail = true;

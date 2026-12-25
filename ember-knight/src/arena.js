@@ -114,16 +114,22 @@ export function createArena(scene) {
     innerMedallion.position.y = 0.065;
     group.add(innerMedallion);
 
-    // 8 radial stone-bronze compass inlays across the Colosseum floor
+    // 8 radial stone-bronze compass inlays across the Colosseum floor (InstancedMesh -> 1 draw call!)
+    const spokeGeo = new THREE.BoxGeometry(0.18, 0.03, ARENA_RADIUS - 6.6);
+    const spokeInst = new THREE.InstancedMesh(spokeGeo, goldTrimMat, 8);
+    spokeInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const midR = 6.0 + (ARENA_RADIUS - 6.6) * 0.5;
     for (let s = 0; s < 8; s++) {
       const a = (s / 8) * Math.PI * 2;
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, ARENA_RADIUS - 6.6), goldTrimMat);
-      const midR = 6.0 + (ARENA_RADIUS - 6.6) * 0.5;
-      spoke.position.set(Math.sin(a) * midR, 0.038, Math.cos(a) * midR);
-      spoke.rotation.y = a;
-      spoke.receiveShadow = true;
-      group.add(spoke);
+      dummy.position.set(Math.sin(a) * midR, 0.038, Math.cos(a) * midR);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      spokeInst.setMatrixAt(s, dummy.matrix);
     }
+    spokeInst.instanceMatrix.needsUpdate = true;
+    group.add(spokeInst);
 
     const outerRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_RADIUS - 0.5, ARENA_RADIUS + 0.1, 24), stoneMatAccent);
     outerRing.rotation.x = -Math.PI / 2;
@@ -132,16 +138,36 @@ export function createArena(scene) {
     group.add(outerRing);
 
     const slabGeo = new THREE.CylinderGeometry(1.1, 1.2, 0.09, 6);
+    const slabMidInst = new THREE.InstancedMesh(slabGeo, stoneMatMid, 18);
+    const slabAccInst = new THREE.InstancedMesh(slabGeo, stoneMatAccent, 18);
+    slabMidInst.receiveShadow = true;
+    slabAccInst.receiveShadow = true;
     for (let i = 0; i < 36; i++) {
       const angle = (i / 36) * Math.PI * 2 + (i % 3) * 0.12;
       const dist = 7.4 + ((i * 7) % 8);
-      const slab = new THREE.Mesh(slabGeo, i % 2 === 0 ? stoneMatMid : stoneMatAccent);
-      slab.position.set(Math.cos(angle) * dist, 0.02, Math.sin(angle) * dist);
-      slab.rotation.y = (i * 1.13) % Math.PI;
-      slab.scale.set(0.75 + (i % 4) * 0.22, 1, 0.7 + ((i + 2) % 3) * 0.25);
-      slab.receiveShadow = true;
-      group.add(slab);
+      dummy.position.set(Math.cos(angle) * dist, 0.02, Math.sin(angle) * dist);
+      dummy.rotation.set(0, (i * 1.13) % Math.PI, 0);
+      dummy.scale.set(0.75 + (i % 4) * 0.22, 1, 0.7 + ((i + 2) % 3) * 0.25);
+      dummy.updateMatrix();
+      if (i % 2 === 0) slabMidInst.setMatrixAt(i >> 1, dummy.matrix);
+      else slabAccInst.setMatrixAt(i >> 1, dummy.matrix);
     }
+    slabMidInst.instanceMatrix.needsUpdate = true;
+    slabAccInst.instanceMatrix.needsUpdate = true;
+    group.add(slabMidInst, slabAccInst);
+
+    // Shared pillar sub-geometries hoisted out of loop
+    const plinthGeo = new THREE.BoxGeometry(2.45, 0.45, 2.45);
+    const baseGeo = new THREE.BoxGeometry(2.05, 0.95, 2.05);
+    const shaftUnitGeo = new THREE.CylinderGeometry(0.68, 0.82, 1, 6);
+    const collarGeo = new THREE.CylinderGeometry(0.92, 0.72, 0.42, 6);
+    const capGeo = new THREE.BoxGeometry(2.15, 0.65, 2.15);
+    const bannerGeo = new THREE.BoxGeometry(0.08, 3.1, 0.88);
+    const bannerTipGeo = new THREE.ConeGeometry(0.44, 0.65, 4);
+    const jagGeo = new THREE.ConeGeometry(0.72, 1.25, 5);
+    const rubbleGeo = new THREE.DodecahedronGeometry(0.62, 0);
+    const wallGeo = new THREE.BoxGeometry(0.7, 1.35, 7.0);
+    const merlonGeo = new THREE.BoxGeometry(0.78, 0.52, 0.88);
 
     const pillarCount = 12;
     for (let i = 0; i < pillarCount; i++) {
@@ -159,12 +185,12 @@ export function createArena(scene) {
       pillarGroup.position.set(x, 0, z);
       pillarGroup.rotation.y = -angle;
 
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.45, 2.45), pDark);
+      const plinth = new THREE.Mesh(plinthGeo, pDark);
       plinth.position.y = 0.225;
       plinth.receiveShadow = true;
       pillarGroup.add(plinth);
 
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.95, 2.05), pAccent);
+      const base = new THREE.Mesh(baseGeo, pAccent);
       base.position.y = 0.92;
       base.castShadow = true;
       base.receiveShadow = true;
@@ -172,37 +198,38 @@ export function createArena(scene) {
 
       const isBroken = i % 3 === 1;
       const height = isBroken ? 3.2 + (i % 4) * 0.8 : 7.8 + (i % 2) * 1.4;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, height, 6), pMid);
+      const shaft = new THREE.Mesh(shaftUnitGeo, pMid);
+      shaft.scale.y = height;
       shaft.position.y = 1.35 + height / 2;
       shaft.castShadow = true;
       shaft.receiveShadow = true;
       pillarGroup.add(shaft);
 
       if (!isBroken) {
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.72, 0.42, 6), pAccent);
+        const collar = new THREE.Mesh(collarGeo, pAccent);
         collar.position.y = 1.35 + height;
         pillarGroup.add(collar);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.65, 2.15), pAccent);
+        const cap = new THREE.Mesh(capGeo, pAccent);
         cap.position.y = 1.35 + height + 0.45;
         cap.castShadow = true;
         pillarGroup.add(cap);
         // Hanging tattered crimson war-banner facing inward toward arena center
-        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.1, 0.88), pBanner);
+        const banner = new THREE.Mesh(bannerGeo, pBanner);
         banner.position.set(-0.84, 1.35 + height - 1.8, 0);
         pillarGroup.add(banner);
-        const bannerTip = new THREE.Mesh(new THREE.ConeGeometry(0.44, 0.65, 4), pBanner);
+        const bannerTip = new THREE.Mesh(bannerTipGeo, pBanner);
         bannerTip.rotation.x = Math.PI;
         bannerTip.position.set(-0.84, 1.35 + height - 3.62, 0);
         bannerTip.scale.set(0.22, 1, 1);
         pillarGroup.add(bannerTip);
       } else {
-        const jag = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.25, 5), pAccent);
+        const jag = new THREE.Mesh(jagGeo, pAccent);
         jag.position.y = 1.35 + height + 0.50;
         jag.rotation.z = 0.24;
         jag.castShadow = true;
         pillarGroup.add(jag);
         // Fallen rubble stone chunk beside broken column
-        const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), pMid);
+        const rubble = new THREE.Mesh(rubbleGeo, pMid);
         rubble.position.set(-1.1, 0.36, 0.95);
         rubble.rotation.set(0.4, i * 0.9, 0.2);
         rubble.scale.set(1.2, 0.65, 1.0);
@@ -210,14 +237,14 @@ export function createArena(scene) {
         pillarGroup.add(rubble);
       }
 
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 7.0), pDark);
+      const wall = new THREE.Mesh(wallGeo, pDark);
       wall.position.set(-1.15, 0.65, 4.30);
       wall.rotation.y = -Math.PI / pillarCount;
       wall.receiveShadow = true;
       wall.castShadow = true;
       // Battlement merlon notches mounted directly on top of the rotated wall
       for (const mz of [-2.1, 0, 2.1]) {
-        const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.52, 0.88), pAccent);
+        const merlon = new THREE.Mesh(merlonGeo, pAccent);
         merlon.position.set(0, 0.90, mz);
         wall.add(merlon);
       }
@@ -269,15 +296,21 @@ export function createArena(scene) {
     group.add(archGroup);
 
     const monolithMat = new THREE.MeshStandardMaterial({ color: 0x171420, roughness: 1, flatShading: true });
+    const monoGeo = new THREE.ConeGeometry(1, 1, 5);
+    const monoInst = new THREE.InstancedMesh(monoGeo, monolithMat, 18);
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2 + 0.18;
       const dist = 36 + (i % 3) * 9;
       const h = 15 + (i % 5) * 6;
-      const mono = new THREE.Mesh(new THREE.ConeGeometry(3.8 + (i % 3) * 1.4, h, 5), monolithMat);
-      mono.position.set(Math.cos(angle) * dist, h * 0.36 - 4, Math.sin(angle) * dist);
-      mono.rotation.y = i * 0.7;
-      group.add(mono);
+      const rad = 3.8 + (i % 3) * 1.4;
+      dummy.position.set(Math.cos(angle) * dist, h * 0.36 - 4, Math.sin(angle) * dist);
+      dummy.rotation.set(0, i * 0.7, 0);
+      dummy.scale.set(rad, h, rad);
+      dummy.updateMatrix();
+      monoInst.setMatrixAt(i, dummy.matrix);
     }
+    monoInst.instanceMatrix.needsUpdate = true;
+    group.add(monoInst);
 
     const moonMesh = new THREE.Mesh(
       new THREE.IcosahedronGeometry(3.8, 1),
@@ -304,6 +337,10 @@ export function createArena(scene) {
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x222026, roughness: 0.65, metalness: 0.7, flatShading: true });
     const flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
     const flameInnerMat = new THREE.MeshBasicMaterial({ color: 0xffd25a });
+    const brazierStandGeo = new THREE.CylinderGeometry(0.22, 0.45, 1.35, 6);
+    const brazierBowlGeo = new THREE.CylinderGeometry(0.68, 0.3, 0.48, 6);
+    const brazierOuterGeo = new THREE.OctahedronGeometry(0.42, 0);
+    const brazierInnerGeo = new THREE.OctahedronGeometry(0.24, 0);
 
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
@@ -318,22 +355,22 @@ export function createArena(scene) {
       const bGroup = new THREE.Group();
       bGroup.position.set(bx, 0, bz);
 
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 1.35, 6), bIron);
+      const stand = new THREE.Mesh(brazierStandGeo, bIron);
       stand.position.y = 0.675;
       stand.castShadow = true;
       bGroup.add(stand);
 
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.3, 0.48, 6), bIron);
+      const bowl = new THREE.Mesh(brazierBowlGeo, bIron);
       bowl.position.y = 1.48;
       bowl.castShadow = true;
       bGroup.add(bowl);
 
-      const flameOuter = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), bFlameOuter);
+      const flameOuter = new THREE.Mesh(brazierOuterGeo, bFlameOuter);
       flameOuter.position.y = 1.9;
       flameOuter.scale.set(0.85, 1.45, 0.85);
       bGroup.add(flameOuter);
 
-      const flameInner = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), bFlameInner);
+      const flameInner = new THREE.Mesh(brazierInnerGeo, bFlameInner);
       flameInner.position.y = 1.85;
       flameInner.scale.set(0.75, 1.25, 0.75);
       bGroup.add(flameInner);
@@ -421,14 +458,20 @@ export function createArena(scene) {
     innerMoonRing.position.y = 0.065;
     group.add(innerMoonRing);
 
+    const rayGeo = new THREE.BoxGeometry(0.14, 0.03, ARENA_RADIUS - 7.4);
+    const rayInst = new THREE.InstancedMesh(rayGeo, silverTrim, 8);
+    const dummyM = new THREE.Object3D();
+    const midRM = 7.1 + (ARENA_RADIUS - 7.6) * 0.5;
     for (let s = 0; s < 8; s++) {
       const a = (s / 8) * Math.PI * 2;
-      const ray = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, ARENA_RADIUS - 7.4), silverTrim);
-      const midR = 7.1 + (ARENA_RADIUS - 7.6) * 0.5;
-      ray.position.set(Math.sin(a) * midR, 0.04, Math.cos(a) * midR);
-      ray.rotation.y = a;
-      group.add(ray);
+      dummyM.position.set(Math.sin(a) * midRM, 0.04, Math.cos(a) * midRM);
+      dummyM.rotation.set(0, a, 0);
+      dummyM.scale.set(1, 1, 1);
+      dummyM.updateMatrix();
+      rayInst.setMatrixAt(s, dummyM.matrix);
     }
+    rayInst.instanceMatrix.needsUpdate = true;
+    group.add(rayInst);
 
     const borderRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_RADIUS - 0.45, ARENA_RADIUS + 0.12, 24), marblePale);
     borderRing.rotation.x = -Math.PI / 2;
@@ -436,19 +479,39 @@ export function createArena(scene) {
     borderRing.receiveShadow = true;
     group.add(borderRing);
 
-    // Pale flagstones & fallen flower petals scattered across the courtyard
+    // Pale flagstones & fallen flower petals scattered across the courtyard (InstancedMesh!)
     const slabGeo = new THREE.BoxGeometry(1.7, 0.08, 1.3);
+    const paleCount = Math.ceil(32 / 3);
+    const midCount = 32 - paleCount;
+    const slabPaleInst = new THREE.InstancedMesh(slabGeo, marblePale, paleCount);
+    const slabMidInst = new THREE.InstancedMesh(slabGeo, marbleMid, midCount);
+    slabPaleInst.receiveShadow = true;
+    slabMidInst.receiveShadow = true;
+    let pi = 0;
+    let mi = 0;
     for (let i = 0; i < 32; i++) {
       const angle = (i / 32) * Math.PI * 2 + (i % 2) * 0.1;
       const dist = 8.4 + ((i * 5) % 7);
-      const slab = new THREE.Mesh(slabGeo, i % 3 === 0 ? marblePale : marbleMid);
-      slab.position.set(Math.cos(angle) * dist, 0.02, Math.sin(angle) * dist);
-      slab.rotation.y = angle + 0.4;
-      slab.receiveShadow = true;
-      group.add(slab);
+      dummyM.position.set(Math.cos(angle) * dist, 0.02, Math.sin(angle) * dist);
+      dummyM.rotation.set(0, angle + 0.4, 0);
+      dummyM.scale.set(1, 1, 1);
+      dummyM.updateMatrix();
+      if (i % 3 === 0) slabPaleInst.setMatrixAt(pi++, dummyM.matrix);
+      else slabMidInst.setMatrixAt(mi++, dummyM.matrix);
     }
+    slabPaleInst.instanceMatrix.needsUpdate = true;
+    slabMidInst.instanceMatrix.needsUpdate = true;
+    group.add(slabPaleInst, slabMidInst);
 
-    // Perimeter Gothic Spires & Carved Stone Tombstones (offset by +15° to frame -Z chapel cleanly!)
+    // Perimeter Gothic Spires & Carved Stone Tombstones (shared geometries!)
+    const mPlinthGeo = new THREE.BoxGeometry(1.7, 1.1, 1.7);
+    const mShaftUnitGeo = new THREE.CylinderGeometry(0.44, 0.62, 1, 6);
+    const mFinialGeo = new THREE.ConeGeometry(0.62, 2.2, 6);
+    const mTombBaseGeo = new THREE.BoxGeometry(1.6, 0.55, 2.2);
+    const mSteleUnitGeo = new THREE.BoxGeometry(0.55, 1, 1.5);
+    const mCrossBarGeo = new THREE.BoxGeometry(0.45, 0.35, 2.1);
+    const mWallGeo = new THREE.BoxGeometry(0.55, 1.1, 7.0);
+
     const spireCount = 12;
     for (let i = 0; i < spireCount; i++) {
       const angle = (i / spireCount) * Math.PI * 2 + Math.PI / spireCount;
@@ -466,47 +529,49 @@ export function createArena(scene) {
 
       if (i % 2 === 0) {
         // Tall slender gothic cathedral spire pillar
-        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 1.7), pPale);
+        const plinth = new THREE.Mesh(mPlinthGeo, pPale);
         plinth.position.y = 0.55;
         plinth.castShadow = true;
         plinth.receiveShadow = true;
         propGroup.add(plinth);
 
         const h = 8.6 + (i % 3) * 1.4;
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.62, h, 6), pMid);
+        const shaft = new THREE.Mesh(mShaftUnitGeo, pMid);
+        shaft.scale.y = h;
         shaft.position.y = 1.1 + h / 2;
         shaft.castShadow = true;
         shaft.receiveShadow = true;
         propGroup.add(shaft);
 
-        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 6), pPale);
+        const finial = new THREE.Mesh(mFinialGeo, pPale);
         finial.position.y = 1.1 + h + 1.1;
         finial.castShadow = true;
         propGroup.add(finial);
       } else {
         // Weathered tall Gothic tombstone & cross stele
-        const tombBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.2), pMid);
+        const tombBase = new THREE.Mesh(mTombBaseGeo, pMid);
         tombBase.position.y = 0.275;
         tombBase.castShadow = true;
         tombBase.receiveShadow = true;
         propGroup.add(tombBase);
 
         const slabH = 3.2 + (i % 3) * 0.7;
-        const stele = new THREE.Mesh(new THREE.BoxGeometry(0.55, slabH, 1.5), pPale);
+        const stele = new THREE.Mesh(mSteleUnitGeo, pPale);
+        stele.scale.y = slabH;
         stele.position.y = 0.55 + slabH / 2;
         stele.rotation.z = (i % 4 === 1 ? 0.08 : -0.06);
         stele.castShadow = true;
         stele.receiveShadow = true;
         propGroup.add(stele);
 
-        const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 2.1), pPale);
+        const crossBar = new THREE.Mesh(mCrossBarGeo, pPale);
         crossBar.position.y = 0.55 + slabH * 0.72;
         crossBar.castShadow = true;
         propGroup.add(crossBar);
       }
 
       // Low ornate iron-stone balustrade wall spanning cleanly between spires
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 7.0), pDark);
+      const wall = new THREE.Mesh(mWallGeo, pDark);
       wall.position.set(-1.15, 0.55, 4.29);
       wall.rotation.y = -Math.PI / spireCount;
       wall.receiveShadow = true;
@@ -589,16 +654,22 @@ export function createArena(scene) {
     }
     group.add(chapelGroup);
 
-    // Distant gothic cathedral silhouettes & dead cypress needles
+    // Distant gothic cathedral silhouettes & dead cypress needles (InstancedMesh!)
     const spireSilMat = new THREE.MeshStandardMaterial({ color: 0x151b2c, roughness: 1, flatShading: true });
+    const spireSilGeo = new THREE.ConeGeometry(2.2, 1, 5);
+    const spireSilInst = new THREE.InstancedMesh(spireSilGeo, spireSilMat, 18);
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2 + 0.15;
       const dist = 34 + (i % 3) * 9;
       const h = 15 + (i % 4) * 6;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2, h, 5), spireSilMat);
-      spire.position.set(Math.cos(angle) * dist, h * 0.42 - 3, Math.sin(angle) * dist);
-      group.add(spire);
+      dummyM.position.set(Math.cos(angle) * dist, h * 0.42 - 3, Math.sin(angle) * dist);
+      dummyM.rotation.set(0, 0, 0);
+      dummyM.scale.set(1, h, 1);
+      dummyM.updateMatrix();
+      spireSilInst.setMatrixAt(i, dummyM.matrix);
     }
+    spireSilInst.instanceMatrix.needsUpdate = true;
+    group.add(spireSilInst);
 
     // Colossal Pale Full Moon looming behind the courtyard!
     const hugeMoon = new THREE.Mesh(
@@ -623,10 +694,14 @@ export function createArena(scene) {
     moonHalo.position.set(8, 22, -45.5);
     group.add(moonHalo);
 
-    // 6 Tall Silver-Iron Soul Lanterns with pale moon-cyan flame orbs
+    // 6 Tall Silver-Iron Soul Lanterns with pale moon-cyan flame orbs (shared geometries!)
     const lanternIronMat = new THREE.MeshStandardMaterial({ color: 0x333c4d, roughness: 0.5, metalness: 0.78, flatShading: true });
     const soulOuterMat = new THREE.MeshBasicMaterial({ color: 0x70d6ff });
     const soulInnerMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff });
+    const lPoleGeo = new THREE.CylinderGeometry(0.11, 0.24, 2.1, 6);
+    const lCageGeo = new THREE.CylinderGeometry(0.38, 0.24, 0.58, 6);
+    const lOuterGeo = new THREE.OctahedronGeometry(0.36, 0);
+    const lInnerGeo = new THREE.OctahedronGeometry(0.20, 0);
 
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
@@ -641,21 +716,21 @@ export function createArena(scene) {
       const lGroup = new THREE.Group();
       lGroup.position.set(bx, 0, bz);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 2.1, 6), lIron);
+      const pole = new THREE.Mesh(lPoleGeo, lIron);
       pole.position.y = 1.05;
       pole.castShadow = true;
       lGroup.add(pole);
 
-      const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.24, 0.58, 6), lIron);
+      const cage = new THREE.Mesh(lCageGeo, lIron);
       cage.position.y = 2.15;
       lGroup.add(cage);
 
-      const flameOuter = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), lOuter);
+      const flameOuter = new THREE.Mesh(lOuterGeo, lOuter);
       flameOuter.position.y = 2.38;
       flameOuter.scale.set(0.85, 1.35, 0.85);
       lGroup.add(flameOuter);
 
-      const flameInner = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), lInner);
+      const flameInner = new THREE.Mesh(lInnerGeo, lInner);
       flameInner.position.y = 2.36;
       flameInner.scale.set(0.75, 1.15, 0.75);
       lGroup.add(flameInner);
@@ -717,6 +792,10 @@ export function createArena(scene) {
   let activeThemeName = 'colosseum';
   let activeTheme = ensureTheme('colosseum').theme;
   let phase2Blend = 0;
+  const _rimBaseColorObj = new THREE.Color();
+  const _rimP2ColorObj = new THREE.Color();
+  const _partBaseColorObj = new THREE.Color();
+  const _partP2ColorObj = new THREE.Color();
 
   function applyTheme(themeId) {
     const { key: nextName, theme: nextTheme } = ensureTheme(themeId);
@@ -820,11 +899,16 @@ export function createArena(scene) {
       }
 
       // Shift arena atmosphere smoothly across Phase 1 (0), Phase 2 (1.0), and Phase 3 Overdrive (1.65)
-      scene.background.lerpColors(t.baseFog, t.p2Fog, Math.min(1, phase2Blend));
+      const p2Lerp = Math.min(1, phase2Blend);
+      scene.background.lerpColors(t.baseFog, t.p2Fog, p2Lerp);
       scene.fog.color.copy(scene.background);
       rimLight.intensity = t.rimBaseIntensity + phase2Blend * t.rimP2Boost;
-      rimLight.color.setHex(phase2Blend > 0.3 ? t.rimP2Color : t.rimBaseColor);
-      particleMat.color.setHex(phase2Blend > 0.4 ? t.particleP2Color : t.particleColor);
+      _rimBaseColorObj.setHex(t.rimBaseColor);
+      _rimP2ColorObj.setHex(t.rimP2Color);
+      rimLight.color.lerpColors(_rimBaseColorObj, _rimP2ColorObj, p2Lerp);
+      _partBaseColorObj.setHex(t.particleColor);
+      _partP2ColorObj.setHex(t.particleP2Color);
+      particleMat.color.lerpColors(_partBaseColorObj, _partP2ColorObj, p2Lerp);
 
       // Animate arena-specific monumental & celestial details (astrolabe, eclipse corona, aurora, lava)
       if (typeof t.animate === 'function') {

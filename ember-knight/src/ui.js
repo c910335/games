@@ -9,6 +9,7 @@ export class HudController {
     this.resultBanner = document.getElementById('result-banner');
     this.resultEn = document.getElementById('result-en');
     this.resultZh = document.getElementById('result-zh');
+    this.resultMeta = document.getElementById('result-meta');
     this.resultStats = document.getElementById('result-stats');
 
     this.playerHpFill = document.getElementById('player-hp-fill');
@@ -109,13 +110,21 @@ export class HudController {
   }
 
   setDifficultyLabel(difficulty) {
-    if (!this.difficultyToggleBtn) return;
     const isEasy = difficulty === 'easy';
     const isHard = difficulty === 'hard';
-    this.difficultyToggleBtn.textContent = isEasy ? t('diffEasy') : isHard ? t('diffHard') : t('diffNormal');
-    this.difficultyToggleBtn.title = t('diffTooltip');
-    this.difficultyToggleBtn.classList.toggle('easy-mode', isEasy);
-    this.difficultyToggleBtn.classList.toggle('hard-mode', isHard);
+    const label = isEasy ? t('diffEasy') : isHard ? t('diffHard') : t('diffNormal');
+    if (this.difficultyToggleBtn) {
+      this.difficultyToggleBtn.textContent = label;
+      this.difficultyToggleBtn.title = t('diffTooltip');
+      this.difficultyToggleBtn.classList.toggle('easy-mode', isEasy);
+      this.difficultyToggleBtn.classList.toggle('hard-mode', isHard);
+    }
+    const settingsDiffEl = document.getElementById('setting-difficulty-val');
+    if (settingsDiffEl) {
+      settingsDiffEl.textContent = label;
+      settingsDiffEl.classList.toggle('easy-mode', isEasy);
+      settingsDiffEl.classList.toggle('hard-mode', isHard);
+    }
   }
 
   showTrainingCallout(text, variant = 'gold') {
@@ -139,10 +148,13 @@ export class HudController {
     if (!meta) return;
     const loc = getBossLocalized(meta.id, meta);
     if (this.bossNameEl) this.bossNameEl.textContent = loc.name;
-    if (this.bossSubtitleEl) this.bossSubtitleEl.textContent = meta.subtitle;
+    if (this.bossSubtitleEl) {
+      const sameName = loc.name.trim().toLowerCase() === (meta.subtitle || '').trim().toLowerCase();
+      this.bossSubtitleEl.textContent = sameName ? (loc.arenaName || '').toUpperCase() : meta.subtitle;
+    }
   }
 
-  renderRoster(roster, selectedId, progress, isUnlockedFn, onSelect) {
+  renderRoster(roster, selectedId, progress, isUnlockedFn, onSelect, difficulty = 'normal') {
     if (!this.bossRosterList) return;
     const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
     const hadFocusInRoster = this.bossRosterList.contains(document.activeElement);
@@ -165,10 +177,14 @@ export class HudController {
     if (this.bossRushBtn) {
       const rushUnlocked = defeatedCount >= roster.length;
       this.bossRushBtn.classList.toggle('hidden', !rushUnlocked);
-      if (rushUnlocked && typeof progress.bossRushBest === 'number') {
-        const rm = Math.floor(progress.bossRushBest / 60);
-        const rs = Math.floor(progress.bossRushBest % 60).toString().padStart(2, '0');
-        this.bossRushBtn.textContent = t('bossRushBtnBest', progress.bossRushNoHit, `${rm}:${rs}`);
+      const rushBest =
+        typeof progress.bossRushBestByDiff?.[difficulty] === 'number'
+          ? progress.bossRushBestByDiff[difficulty]
+          : progress.bossRushBest;
+      if (rushUnlocked && typeof rushBest === 'number') {
+        const rm = Math.floor(rushBest / 60);
+        const rs = Math.floor(rushBest % 60).toString().padStart(2, '0');
+        this.bossRushBtn.textContent = t('bossRushBtnBest', progress.bossRushNoHit, `${rm}:${rs}`, progress.bossRushHard);
       } else {
         this.bossRushBtn.textContent = t('bossRushBtn');
       }
@@ -180,7 +196,9 @@ export class HudController {
     for (const boss of visibleRoster) {
       const defeated = progress.defeated.includes(boss.id);
       const selected = boss.id === selectedId;
-      const best = progress.bestTimes[boss.id];
+      const diffBest = progress.bestTimesByDiff?.[difficulty]?.[boss.id];
+      const best = typeof diffBest === 'number' ? diffBest : progress.bestTimes[boss.id];
+      const hasHard = Array.isArray(progress.hardDefeated) && progress.hardDefeated.includes(boss.id);
       const hasNoHit = Array.isArray(progress.noHit) && progress.noHit.includes(boss.id);
       const hasNoFlask = Array.isArray(progress.noFlask) && progress.noFlask.includes(boss.id);
       const loc = getBossLocalized(boss.id, boss);
@@ -207,11 +225,27 @@ export class HudController {
       nameSpan.className = 'boss-card-name';
       nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${loc.name}`;
       top.appendChild(nameSpan);
-      if (hasNoHit || hasNoFlask) {
+      if (hasHard || hasNoHit || hasNoFlask) {
         const badgeSpan = document.createElement('span');
         badgeSpan.className = 'boss-badges';
-        badgeSpan.title = [hasNoHit ? t('badgeNoHit') : '', hasNoFlask ? t('badgeNoFlask') : ''].filter(Boolean).join(' • ');
-        badgeSpan.textContent = `${hasNoHit ? '✦' : ''}${hasNoFlask ? '◆' : ''}`;
+        badgeSpan.title = [
+          hasHard ? t('badgeHardClear') : '',
+          hasNoHit ? t('badgeNoHit') : '',
+          hasNoFlask ? t('badgeNoFlask') : '',
+        ]
+          .filter(Boolean)
+          .join(' • ');
+        if (hasHard) {
+          const hardCrest = document.createElement('span');
+          hardCrest.className = 'badge-hard-crest';
+          hardCrest.textContent = '❖';
+          badgeSpan.appendChild(hardCrest);
+        }
+        if (hasNoHit || hasNoFlask) {
+          const prestigeText = document.createElement('span');
+          prestigeText.textContent = `${hasNoHit ? '✦' : ''}${hasNoFlask ? '◆' : ''}`;
+          badgeSpan.appendChild(prestigeText);
+        }
         top.appendChild(badgeSpan);
       }
       const statusSpan = document.createElement('span');
@@ -231,9 +265,12 @@ export class HudController {
       this.bossRosterList.appendChild(btn);
     }
 
+    const selBtn = this.bossRosterList.querySelector(`.boss-card[data-boss-id="${selectedId}"]`);
     if (hadFocusInRoster) {
-      const selBtn = this.bossRosterList.querySelector(`.boss-card[data-boss-id="${selectedId}"]`);
       selBtn?.focus({ preventScroll: true });
+    }
+    if (selBtn && !this.titleScreen.classList.contains('hidden')) {
+      selBtn.scrollIntoView({ block: 'nearest' });
     }
 
     const active = roster.find((b) => b.id === selectedId) || roster[0];
@@ -243,7 +280,7 @@ export class HudController {
     }
   }
 
-  showResult(victory, stats, nextBoss = null, rushOpts = null) {
+  showResult(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal' } = {}) {
     this.hud.classList.add('hidden');
     this.resultScreen.classList.remove('hidden');
     this.resultBanner.classList.toggle('victory', victory);
@@ -257,6 +294,19 @@ export class HudController {
     } else {
       this.resultEn.textContent = victory ? 'HEIR OF FIRE DESTROYED' : 'YOU DIED';
       this.resultZh.textContent = victory ? t('resultVictoryZh') : t('resultDefeatZh');
+    }
+
+    if (this.resultMeta) {
+      const diffLabel = difficulty === 'easy' ? t('diffEasy') : difficulty === 'hard' ? t('diffHard') : t('diffNormal');
+      const subject = rushOpts?.completed
+        ? t('bossRushBtn')
+        : bossMeta
+        ? getBossLocalized(bossMeta.id, bossMeta).name
+        : '';
+      this.resultMeta.textContent = subject ? `${subject} • ${diffLabel}` : diffLabel;
+      this.resultMeta.classList.toggle('hard-mode', difficulty === 'hard');
+      this.resultMeta.classList.toggle('easy-mode', difficulty === 'easy');
+      this.resultMeta.classList.remove('hidden');
     }
 
     const retryBtn = document.getElementById('retry-btn');
@@ -412,9 +462,10 @@ export class HudController {
       }
     }
 
-    // 3D -> 2D projection for Lock-On Reticle + Zero-Clutter Golden Execution Ring!
-    const critReady = Boolean(target && player.canPerformCritical(target));
-    const reticleTarget = critReady ? target : (lockedTarget || target);
+    // 3D -> 2D projection for Lock-On Reticle + Zero-Clutter Golden Execution Ring (supports both Boss & Staggered Luna!)
+    const critTarget = target && player.getCriticalTarget ? player.getCriticalTarget(target) : (target && player.canPerformCritical(target) ? target : null);
+    const critReady = Boolean(critTarget);
+    const reticleTarget = critReady ? critTarget : (lockedTarget || target);
     if (reticleTarget && target && target.state !== 'DEAD' && player.state !== 'DEAD') {
       const anchor =
         critReady && reticleTarget.staggerStyle === 'giant_prone' && reticleTarget.rig?.critSigil

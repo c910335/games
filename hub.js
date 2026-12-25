@@ -88,13 +88,16 @@ function loadLang() {
       const ekLang = JSON.parse(ekRaw)?.lang;
       if (ekLang && COPY[ekLang]) return ekLang;
     }
+    const nav = (navigator.language || navigator.languages?.[0] || '').toLowerCase();
+    if (nav.startsWith('ja')) return 'ja';
+    if (nav.startsWith('en')) return 'en';
   } catch {
     // ignore storage restrictions
   }
   return 'zh-Hant';
 }
 
-function applyLang(lang) {
+function applyLang(lang, persist = false) {
   const dict = COPY[lang] || COPY['zh-Hant'];
   document.documentElement.lang = lang;
   document.title = dict.pageTitle;
@@ -121,19 +124,21 @@ function applyLang(lang) {
   const coverImg = document.querySelector('[data-game="ember-knight"] > img');
   if (coverImg && dict.ekCoverAlt) coverImg.alt = dict.ekCoverAlt;
 
-  try {
-    window.localStorage.setItem(STORAGE_KEY, lang);
-  } catch {
-    // ignore storage restrictions
+  if (persist) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, lang);
+    } catch {
+      // ignore storage restrictions
+    }
   }
 }
 
 let currentLang = loadLang();
-applyLang(currentLang);
+applyLang(currentLang, false);
 
 const langBtn = document.getElementById('hub-lang-btn');
 langBtn?.addEventListener('click', () => {
   const nextIdx = (LANG_ORDER.indexOf(currentLang) + 1) % LANG_ORDER.length;
   currentLang = LANG_ORDER[nextIdx];
-  applyLang(currentLang);
+  applyLang(currentLang, true);
 });

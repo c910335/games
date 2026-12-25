@@ -36,6 +36,9 @@ export class EldrController extends BaseBossController {
     this.parryCooldown = 1.4;
     this.parryDuration = 1.50;
     this._parriedPlayerThisHit = false;
+    this._reactedToLightSwing = false;
+    this._lastPlayerComboStep = 0;
+    this._lastPlayerStateTimer = 0;
     if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
     if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
   }
@@ -77,7 +80,8 @@ export class EldrController extends BaseBossController {
     const frontal = this._isFrontalAttack(opts);
     const shieldPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.95, 1.45, Math.cos(this.yaw) * 0.95));
 
-    if (this.state === 'PARRY_STANCE' && frontal) {
+    // Active parry only engages AFTER the 0.20s shield-raise animation completes (no 0-frame mid-swing trap!)
+    if (this.state === 'PARRY_STANCE' && frontal && this.stateTimer >= 0.20) {
       if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
       if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
       // Full Charged Heavy CANNOT be parried — smashes straight through Eldr's parry stance!
@@ -140,20 +144,33 @@ export class EldrController extends BaseBossController {
   _afterStateUpdate(dt, player, dist) {
     if (this.guardCooldown > 0) this.guardCooldown = Math.max(0, this.guardCooldown - dt);
     if (this.parryCooldown > 0) this.parryCooldown = Math.max(0, this.parryCooldown - dt);
-    // Reactive Hoplite Defense when player engages up close (framerate-independent per-step chance):
+    if (
+      !player ||
+      player.state !== 'LIGHT' ||
+      player.comboStep !== this._lastPlayerComboStep ||
+      player.stateTimer < this._lastPlayerStateTimer - 0.05
+    ) {
+      this._reactedToLightSwing = false;
+    }
+    this._lastPlayerComboStep = player?.comboStep ?? 0;
+    this._lastPlayerStateTimer = player?.stateTimer ?? 0;
+
+    // Reactive Hoplite Defense: strictly ONE roll per player swing (never per-frame 60fps stacking!),
+    // preserving the 50/50 Guard vs Parry split so Eldr punishes greedy follow-ups fairly.
     if (
       this.state === 'NEUTRAL' &&
       this.attackCooldown > 0.06 &&
       dist < 4.8 &&
       player &&
       player.state === 'LIGHT' &&
-      player.stateTimer < 0.16
+      player.stateTimer < 0.16 &&
+      !this._reactedToLightSwing
     ) {
+      this._reactedToLightSwing = true;
       const canGuard = this.guardCooldown <= 0;
       const canParry = this.parryCooldown <= 0 && player.comboStep >= 2;
-      const stepScale = Math.min(1, dt * 60);
       if (canGuard && canParry) {
-        if (Math.random() < 0.14 * stepScale) {
+        if (Math.random() < 0.56) {
           if (Math.random() < 0.5) {
             this.state = 'PARRY_STANCE';
             this.stateTimer = 0;
@@ -168,14 +185,14 @@ export class EldrController extends BaseBossController {
             this.sound.playBlock();
           }
         }
-      } else if (canParry && Math.random() < 0.12 * stepScale) {
+      } else if (canParry && Math.random() < 0.46) {
         // Punish R1-spam on 2nd/3rd combo swings with a clearly telegraphed Golden Shield Parry Stance!
         this.state = 'PARRY_STANCE';
         this.stateTimer = 0;
         this.parryDuration = this.phase >= 2 ? 1.45 : 1.55;
         this.sound.playParryAttempt();
         this.vfx.spawnRing(this.pos, { color: 0xffe488, startScale: 0.35, endScale: 3.0, life: 0.35, y: 1.35 });
-      } else if (canGuard && Math.random() < 0.075 * stepScale) {
+      } else if (canGuard && Math.random() < 0.36) {
         this.state = 'GUARDING';
         this.stateTimer = 0;
         this.guardDuration = this.phase >= 2 ? 1.60 : 1.90;

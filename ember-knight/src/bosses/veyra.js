@@ -139,7 +139,7 @@ export class VeyraController extends BaseBossController {
       if (t >= 0.28 && t < 0.52) this._showParryGlint((t - 0.28) / 0.24);
       if (t >= 0.46 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(false, p2);
+        this.sound.playBossSwing(false, p2);
       }
       if (t >= 0.46 && t <= 0.66) {
         trail = true;
@@ -157,7 +157,7 @@ export class VeyraController extends BaseBossController {
       if (t >= 0.78 && t < 1.00) this._showParryGlint((t - 0.78) / 0.22);
       if (t >= 0.94 && !this.swingFlags.s2) {
         this.swingFlags.s2 = true;
-        this.sound.playSwing(false, false);
+        this.sound.playBossSwing(false, false);
       }
       if (t >= 0.94 && t <= 1.14) {
         this.pos.addScaledVector(fwd, 5.2 * dt);
@@ -174,7 +174,7 @@ export class VeyraController extends BaseBossController {
       if (t >= 1.32 && t < 1.58) this._showParryGlint((t - 1.32) / 0.26);
       if (t >= 1.50 && !this.swingFlags.s3) {
         this.swingFlags.s3 = true;
-        this.sound.playSwing(true, p2);
+        this.sound.playBossSwing(true, p2);
       }
       if (t >= 1.50 && t <= 1.76) {
         trail = true;
@@ -221,7 +221,7 @@ export class VeyraController extends BaseBossController {
         trail = true;
         if (!this.swingFlags.s1) {
           this.swingFlags.s1 = true;
-          this.sound.playSwing(true, p2);
+          this.sound.playBossSwing(true, p2);
         }
         this.pos.addScaledVector(fwd, (p2 ? 20.5 : 18.0) * dt);
         if (t >= 0.89 && !this.swingFlags.h1) {
@@ -275,7 +275,7 @@ export class VeyraController extends BaseBossController {
         if (t < 0.58) this._showParryGlint(1.0, true);
         if (!this.swingFlags.s1 && t >= 0.52) {
           this.swingFlags.s1 = true;
-          this.sound.playSwing(true, true);
+          this.sound.playBossSwing(true, true);
         }
         if (!this.swingFlags.bloom && t >= 0.62) {
           this.swingFlags.bloom = true;
@@ -362,7 +362,7 @@ export class VeyraController extends BaseBossController {
         if (t >= c.s - 0.18 && t < c.s + 0.06) this._showParryGlint((t - (c.s - 0.18)) / 0.24);
         if (t >= c.s && !this.swingFlags['s' + c.key]) {
           this.swingFlags['s' + c.key] = true;
-          this.sound.playSwing(c.key === '4', p2);
+          this.sound.playBossSwing(c.key === '4', p2);
         }
         if (t >= c.s && t <= c.e) {
           trail = !c.dagger;
@@ -414,7 +414,7 @@ export class VeyraController extends BaseBossController {
       if (t >= 0.36 && t < 0.54) this._showParryGlint((t - 0.36) / 0.18, true);
       if (!this.swingFlags.d1 && t >= 0.54) {
         this.swingFlags.d1 = true;
-        this.sound.playSwing(false, true);
+        this.sound.playBossSwing(false, true);
         const aim = new THREE.Vector3().subVectors(player.pos, this.pos);
         aim.y = 0;
         if (aim.lengthSq() > 0.01) aim.normalize();
@@ -427,9 +427,10 @@ export class VeyraController extends BaseBossController {
           frost: p2 ? 24 : 0,
         });
       }
+      if (t >= 1.06 && t < 1.24) this._showParryGlint((t - 1.06) / 0.18, true);
       if (!this.swingFlags.d2 && t >= 1.24) {
         this.swingFlags.d2 = true;
-        this.sound.playSwing(true, true);
+        this.sound.playBossSwing(true, true);
         const aim = new THREE.Vector3().subVectors(player.pos, this.pos);
         aim.y = 0;
         if (aim.lengthSq() > 0.01) aim.normalize();

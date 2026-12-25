@@ -105,7 +105,7 @@ export class MalgrathController extends BaseBossController {
         if (t >= sw.s - 0.16 && t < sw.s + 0.05) this._showParryGlint((t - (sw.s - 0.16)) / 0.21);
         if (t >= sw.s && !this.swingFlags['s' + sw.key]) {
           this.swingFlags['s' + sw.key] = true;
-          this.sound.playSwing(sw.key === '4', p2);
+          this.sound.playBossSwing(sw.key === '4', p2);
         }
         if (t >= sw.s && t <= sw.e) {
           trail = !sw.dagger;
@@ -187,7 +187,7 @@ export class MalgrathController extends BaseBossController {
       if (t >= 0.26 && t < 0.52) this._showParryGlint((t - 0.26) / 0.26);
       if (t >= 0.46 && !this.swingFlags.s1) {
         this.swingFlags.s1 = true;
-        this.sound.playSwing(true, p2);
+        this.sound.playBossSwing(true, p2);
       }
       if (t >= 0.46 && t <= 0.68) {
         trail = true;

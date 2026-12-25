@@ -158,23 +158,47 @@ export function getNextPlayableBoss(bossId) {
 export function loadProgress() {
   const fallback = {
     defeated: [],
+    hardDefeated: [],
     bestTimes: {},
+    bestTimesByDiff: { easy: {}, normal: {}, hard: {} },
     noHit: [],
     noFlask: [],
     bossRushBest: null,
+    bossRushBestByDiff: {},
     bossRushNoHit: false,
+    bossRushHard: false,
   };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
+    const byDiff = parsed.bestTimesByDiff && typeof parsed.bestTimesByDiff === 'object' ? parsed.bestTimesByDiff : null;
+    const legacyBestTimes = parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {};
+    const normalTimes =
+      byDiff && byDiff.normal && typeof byDiff.normal === 'object'
+        ? { ...byDiff.normal }
+        : { ...legacyBestTimes };
+    const rushByDiff =
+      parsed.bossRushBestByDiff && typeof parsed.bossRushBestByDiff === 'object'
+        ? { ...parsed.bossRushBestByDiff }
+        : typeof parsed.bossRushBest === 'number'
+        ? { normal: parsed.bossRushBest }
+        : {};
     return {
       defeated: Array.isArray(parsed.defeated) ? parsed.defeated : [],
-      bestTimes: parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {},
+      hardDefeated: Array.isArray(parsed.hardDefeated) ? parsed.hardDefeated : [],
+      bestTimes: legacyBestTimes,
+      bestTimesByDiff: {
+        easy: byDiff?.easy && typeof byDiff.easy === 'object' ? { ...byDiff.easy } : {},
+        normal: normalTimes,
+        hard: byDiff?.hard && typeof byDiff.hard === 'object' ? { ...byDiff.hard } : {},
+      },
       noHit: Array.isArray(parsed.noHit) ? parsed.noHit : [],
       noFlask: Array.isArray(parsed.noFlask) ? parsed.noFlask : [],
       bossRushBest: typeof parsed.bossRushBest === 'number' ? parsed.bossRushBest : null,
+      bossRushBestByDiff: rushByDiff,
       bossRushNoHit: Boolean(parsed.bossRushNoHit),
+      bossRushHard: Boolean(parsed.bossRushHard),
     };
   } catch {
     return fallback;
@@ -192,11 +216,15 @@ export function saveProgress(progress) {
 export function resetProgress() {
   const empty = {
     defeated: [],
+    hardDefeated: [],
     bestTimes: {},
+    bestTimesByDiff: { easy: {}, normal: {}, hard: {} },
     noHit: [],
     noFlask: [],
     bossRushBest: null,
+    bossRushBestByDiff: {},
     bossRushNoHit: false,
+    bossRushHard: false,
   };
   try {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -206,14 +234,29 @@ export function resetProgress() {
   return empty;
 }
 
-export function markBossDefeated(bossId, timeSec, { noHit = false, noFlask = false } = {}) {
+export function markBossDefeated(bossId, timeSec, { noHit = false, noFlask = false, difficulty = 'normal' } = {}) {
   const prog = loadProgress();
+  const diff = ['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal';
+  const rounded = Number(timeSec.toFixed(1));
   if (!prog.defeated.includes(bossId)) {
     prog.defeated.push(bossId);
   }
-  const prevBest = prog.bestTimes[bossId];
-  if (typeof prevBest !== 'number' || timeSec < prevBest) {
-    prog.bestTimes[bossId] = Number(timeSec.toFixed(1));
+  if (diff === 'hard' && !prog.hardDefeated.includes(bossId)) {
+    prog.hardDefeated.push(bossId);
+  }
+  const diffMap = prog.bestTimesByDiff[diff] || (prog.bestTimesByDiff[diff] = {});
+  if (typeof diffMap[bossId] !== 'number' || rounded < diffMap[bossId]) {
+    diffMap[bossId] = rounded;
+  }
+  // Recompute summary bestTimes[bossId] from Standard/Hard clears whenever any exist
+  // (Easy clears never overwrite Standard/Hard or legacy records!).
+  const nonEasy = [prog.bestTimesByDiff.normal?.[bossId], prog.bestTimesByDiff.hard?.[bossId]].filter(
+    (v) => typeof v === 'number'
+  );
+  if (nonEasy.length > 0) {
+    prog.bestTimes[bossId] = Math.min(...nonEasy);
+  } else if (typeof prog.bestTimesByDiff.easy?.[bossId] === 'number') {
+    prog.bestTimes[bossId] = prog.bestTimesByDiff.easy[bossId];
   }
   if (noHit && !prog.noHit.includes(bossId)) {
     prog.noHit.push(bossId);
@@ -225,13 +268,27 @@ export function markBossDefeated(bossId, timeSec, { noHit = false, noFlask = fal
   return prog;
 }
 
-export function markBossRushComplete(totalTimeSec, { noHit = false } = {}) {
+export function markBossRushComplete(totalTimeSec, { noHit = false, difficulty = 'normal' } = {}) {
   const prog = loadProgress();
-  if (typeof prog.bossRushBest !== 'number' || totalTimeSec < prog.bossRushBest) {
-    prog.bossRushBest = Number(totalTimeSec.toFixed(1));
+  const diff = ['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal';
+  const rounded = Number(totalTimeSec.toFixed(1));
+  const prevDiffBest = prog.bossRushBestByDiff[diff];
+  if (typeof prevDiffBest !== 'number' || rounded < prevDiffBest) {
+    prog.bossRushBestByDiff[diff] = rounded;
+  }
+  const nonEasyRush = [prog.bossRushBestByDiff.normal, prog.bossRushBestByDiff.hard].filter(
+    (v) => typeof v === 'number'
+  );
+  if (nonEasyRush.length > 0) {
+    prog.bossRushBest = Math.min(...nonEasyRush);
+  } else if (typeof prog.bossRushBestByDiff.easy === 'number') {
+    prog.bossRushBest = prog.bossRushBestByDiff.easy;
   }
   if (noHit) {
     prog.bossRushNoHit = true;
+  }
+  if (diff === 'hard') {
+    prog.bossRushHard = true;
   }
   saveProgress(prog);
   return prog;
@@ -244,14 +301,27 @@ export function isBossRushUnlocked(progress = loadProgress()) {
 const HUB_LANG_KEY = 'games_hub_lang_v1';
 const VALID_LANGS = ['zh-Hant', 'en', 'ja'];
 
+function detectBrowserLang() {
+  try {
+    const nav = (typeof navigator !== 'undefined' && (navigator.language || navigator.languages?.[0])) || '';
+    const lower = String(nav).toLowerCase();
+    if (lower.startsWith('ja')) return 'ja';
+    if (lower.startsWith('en')) return 'en';
+  } catch {
+    // ignore
+  }
+  return DEFAULT_SETTINGS.lang;
+}
+
 export function loadSettings() {
+  const fallbackLang = detectBrowserLang();
   try {
     const hubLang = window.localStorage.getItem(HUB_LANG_KEY);
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) {
       return {
         ...DEFAULT_SETTINGS,
-        lang: VALID_LANGS.includes(hubLang) ? hubLang : DEFAULT_SETTINGS.lang,
+        lang: VALID_LANGS.includes(hubLang) ? hubLang : fallbackLang,
       };
     }
     const parsed = JSON.parse(raw);
@@ -263,7 +333,7 @@ export function loadSettings() {
         ? hubLang
         : VALID_LANGS.includes(parsed.lang)
         ? parsed.lang
-        : DEFAULT_SETTINGS.lang,
+        : fallbackLang,
       bgmEnabled: Boolean(parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled),
       bgmVolume: Math.max(0, Math.min(100, Number(parsed.bgmVolume ?? DEFAULT_SETTINGS.bgmVolume))),
       sfxEnabled: Boolean(parsed.sfxEnabled ?? DEFAULT_SETTINGS.sfxEnabled),

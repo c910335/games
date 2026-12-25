@@ -1100,6 +1100,11 @@ export function createTrainingDummy() {
   grabLight.position.set(0, -0.82, 0.18);
   leftShoulder.add(grabLight);
 
+  // Zero-intensity 2nd PointLight keeps active scene light count identical to Boss rigs -> 0 WebGL shader recompiles!
+  const bladeLight = new THREE.PointLight(0xffe488, 0, 8, 1.8);
+  bladeLight.position.set(0, 1.6, 0.2);
+  torso.add(bladeLight);
+
   const grabAnchor = new THREE.Object3D();
   grabAnchor.position.set(0, -0.88, 0.24);
   leftShoulder.add(grabAnchor);

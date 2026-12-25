@@ -6,6 +6,23 @@ import * as THREE from 'three';
  * 3 pooled lights in `arena.js` for zero WebGL shader recompilation!).
  */
 export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
+  // Shared reusable BufferGeometries across all 8 arenas (#3–#10) to slash GPU memory & draw calls!
+  const sharedFloorGeo = new THREE.CylinderGeometry(ARENA_RADIUS + 1.5, ARENA_RADIUS + 2.8, 2.2, 24);
+  const sharedInnerDiscGeo = new THREE.CylinderGeometry(6.6, 6.8, 0.08, 18);
+  const sharedCenterSealGeo = new THREE.RingGeometry(6.0, 6.42, 20);
+  const sharedOuterRingGeo = new THREE.RingGeometry(ARENA_RADIUS - 0.48, ARENA_RADIUS + 0.16, 24);
+  const sharedSpokeGeo = new THREE.BoxGeometry(0.16, 0.03, ARENA_RADIUS - 6.8);
+  const sharedSlabGeo = new THREE.CylinderGeometry(1.05, 1.15, 0.08, 6);
+  const sharedCurbGeo = new THREE.BoxGeometry(0.68, 0.24, 2.9);
+  const sharedLampPlinthGeo = new THREE.CylinderGeometry(0.46, 0.56, 0.28, 6);
+  const sharedLampStandGeo = new THREE.CylinderGeometry(0.18, 0.34, 1.32, 6);
+  const sharedLampBowlGeo = new THREE.CylinderGeometry(0.62, 0.24, 0.42, 6);
+  const sharedLampProngGeo = new THREE.ConeGeometry(0.08, 0.42, 4);
+  const sharedLampOuterGeo = new THREE.OctahedronGeometry(0.40, 0);
+  const sharedLampInnerGeo = new THREE.OctahedronGeometry(0.22, 0);
+  const sharedHorizonGeos = {};
+  const _instDummy = new THREE.Object3D();
+
   function makeBaseFloor(
     group,
     floorColor,
@@ -41,15 +58,12 @@ export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
       flatShading: true,
     });
 
-    const floorMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(ARENA_RADIUS + 1.5, ARENA_RADIUS + 2.8, 2.2, 24),
-      floorMat
-    );
+    const floorMesh = new THREE.Mesh(sharedFloorGeo, floorMat);
     floorMesh.position.y = -1.1;
     floorMesh.receiveShadow = true;
     group.add(floorMesh);
 
-    const innerDisc = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.8, 0.08, 18), innerMat);
+    const innerDisc = new THREE.Mesh(sharedInnerDiscGeo, innerMat);
     innerDisc.position.y = 0.01;
     innerDisc.receiveShadow = true;
     group.add(innerDisc);
@@ -59,68 +73,87 @@ export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
     coreSeal.position.y = 0.068;
     group.add(coreSeal);
 
-    const centerSeal = new THREE.Mesh(new THREE.RingGeometry(6.0, 6.42, 20), ringMat);
+    const centerSeal = new THREE.Mesh(sharedCenterSealGeo, ringMat);
     centerSeal.rotation.x = -Math.PI / 2;
     centerSeal.position.y = 0.066;
     group.add(centerSeal);
 
-    // Radial compass inlays / glowing floor fissures
+    // Radial compass inlays / glowing floor fissures (InstancedMesh -> 1 draw call!)
     const spokeLen = ARENA_RADIUS - 6.8;
+    const midR = 6.3 + spokeLen * 0.5;
+    const spokeInst = new THREE.InstancedMesh(sharedSpokeGeo, ringMat, spokeCount);
+    spokeInst.receiveShadow = true;
     for (let s = 0; s < spokeCount; s++) {
       const a = (s / spokeCount) * Math.PI * 2;
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, spokeLen), ringMat);
-      const midR = 6.3 + spokeLen * 0.5;
-      spoke.position.set(Math.sin(a) * midR, 0.042, Math.cos(a) * midR);
-      spoke.rotation.y = a;
-      spoke.receiveShadow = true;
-      group.add(spoke);
+      _instDummy.position.set(Math.sin(a) * midR, 0.042, Math.cos(a) * midR);
+      _instDummy.rotation.set(0, a, 0);
+      _instDummy.scale.set(1, 1, 1);
+      _instDummy.updateMatrix();
+      spokeInst.setMatrixAt(s, _instDummy.matrix);
     }
+    spokeInst.instanceMatrix.needsUpdate = true;
+    group.add(spokeInst);
 
-    const outerRing = new THREE.Mesh(new THREE.RingGeometry(ARENA_RADIUS - 0.48, ARENA_RADIUS + 0.16, 24), ringMat);
+    const outerRing = new THREE.Mesh(sharedOuterRingGeo, ringMat);
     outerRing.rotation.x = -Math.PI / 2;
     outerRing.position.y = 0.045;
     group.add(outerRing);
 
-    // Chamfered perimeter curb stones framing the circular arena edge
+    // Chamfered floor slabs & perimeter curb stones (2 InstancedMeshes instead of 54 separate meshes!)
     const sMat = new THREE.MeshStandardMaterial({
       color: slabColor ?? innerColor,
       roughness: 0.82,
       metalness: 0.16,
       flatShading: true,
     });
-    const slabGeo = new THREE.CylinderGeometry(1.05, 1.15, 0.08, 6);
+    const slabInst = new THREE.InstancedMesh(sharedSlabGeo, sMat, 30);
+    slabInst.receiveShadow = true;
     for (let i = 0; i < 30; i++) {
       const a = (i / 30) * Math.PI * 2 + (i % 3) * 0.1;
       const dist = 7.6 + ((i * 5) % 8);
-      const slab = new THREE.Mesh(slabGeo, sMat);
-      slab.position.set(Math.cos(a) * dist, 0.02, Math.sin(a) * dist);
-      slab.rotation.y = i * 0.9;
-      slab.scale.set(0.8 + (i % 3) * 0.18, 1, 0.78 + ((i + 1) % 3) * 0.2);
-      slab.receiveShadow = true;
-      group.add(slab);
+      _instDummy.position.set(Math.cos(a) * dist, 0.02, Math.sin(a) * dist);
+      _instDummy.rotation.set(0, i * 0.9, 0);
+      _instDummy.scale.set(0.8 + (i % 3) * 0.18, 1, 0.78 + ((i + 1) % 3) * 0.2);
+      _instDummy.updateMatrix();
+      slabInst.setMatrixAt(i, _instDummy.matrix);
     }
+    slabInst.instanceMatrix.needsUpdate = true;
+    group.add(slabInst);
+
+    const curbInst = new THREE.InstancedMesh(sharedCurbGeo, sMat, 24);
+    curbInst.receiveShadow = true;
     for (let c = 0; c < 24; c++) {
       const a = (c / 24) * Math.PI * 2;
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 2.9), sMat);
-      curb.position.set(Math.cos(a) * (ARENA_RADIUS + 0.45), 0.10, Math.sin(a) * (ARENA_RADIUS + 0.45));
-      curb.rotation.y = -a;
-      curb.receiveShadow = true;
-      group.add(curb);
+      _instDummy.position.set(Math.cos(a) * (ARENA_RADIUS + 0.45), 0.10, Math.sin(a) * (ARENA_RADIUS + 0.45));
+      _instDummy.rotation.set(0, -a, 0);
+      _instDummy.scale.set(1, 1, 1);
+      _instDummy.updateMatrix();
+      curbInst.setMatrixAt(c, _instDummy.matrix);
     }
+    curbInst.instanceMatrix.needsUpdate = true;
+    group.add(curbInst);
     return { floorMat, innerMat, ringMat, sMat };
   }
 
   function addHorizonRing(group, color, { count = 18, minR = 38, maxR = 54, minH = 12, maxH = 28, sides = 5 } = {}) {
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.96, flatShading: true });
+    if (!sharedHorizonGeos[sides]) {
+      sharedHorizonGeos[sides] = new THREE.ConeGeometry(1, 1, sides);
+    }
+    const inst = new THREE.InstancedMesh(sharedHorizonGeos[sides], mat, count);
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + 0.14;
       const dist = minR + ((i * 7) % 5) * ((maxR - minR) / 4);
       const h = minH + ((i * 5) % 5) * ((maxH - minH) / 4);
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(4.2 + (i % 4) * 1.8, h, sides), mat);
-      peak.position.set(Math.cos(a) * dist, h * 0.36 - 4.5, Math.sin(a) * dist);
-      peak.rotation.y = i * 0.85;
-      group.add(peak);
+      const rad = 4.2 + (i % 4) * 1.8;
+      _instDummy.position.set(Math.cos(a) * dist, h * 0.36 - 4.5, Math.sin(a) * dist);
+      _instDummy.rotation.set(0, i * 0.85, 0);
+      _instDummy.scale.set(rad, h, rad);
+      _instDummy.updateMatrix();
+      inst.setMatrixAt(i, _instDummy.matrix);
     }
+    inst.instanceMatrix.needsUpdate = true;
+    group.add(inst);
   }
 
   function addPerimeterProps(group, occluders, count, buildPropFn) {
@@ -174,36 +207,36 @@ export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
       const bGroup = new THREE.Group();
       bGroup.position.set(bx, 0, bz);
 
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.28, 6), sMat);
+      const plinth = new THREE.Mesh(sharedLampPlinthGeo, sMat);
       plinth.position.y = 0.14;
       plinth.receiveShadow = true;
       bGroup.add(plinth);
 
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 1.32, 6), sMat);
+      const stand = new THREE.Mesh(sharedLampStandGeo, sMat);
       stand.position.y = 0.92;
       stand.castShadow = true;
       bGroup.add(stand);
 
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.24, 0.42, 6), sMat);
+      const bowl = new THREE.Mesh(sharedLampBowlGeo, sMat);
       bowl.position.y = 1.66;
       bowl.castShadow = true;
       bGroup.add(bowl);
 
       for (let p = 0; p < 3; p++) {
         const pa = (p / 3) * Math.PI * 2;
-        const prong = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 4), sMat);
+        const prong = new THREE.Mesh(sharedLampProngGeo, sMat);
         prong.position.set(Math.cos(pa) * 0.56, 1.98, Math.sin(pa) * 0.56);
         prong.rotation.z = -Math.cos(pa) * 0.25;
         prong.rotation.x = Math.sin(pa) * 0.25;
         bGroup.add(prong);
       }
 
-      const flameOuter = new THREE.Mesh(new THREE.OctahedronGeometry(0.40, 0), oMat);
+      const flameOuter = new THREE.Mesh(sharedLampOuterGeo, oMat);
       flameOuter.position.y = 2.04;
       flameOuter.scale.set(0.85, 1.4, 0.85);
       bGroup.add(flameOuter);
 
-      const flameInner = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), iMat);
+      const flameInner = new THREE.Mesh(sharedLampInnerGeo, iMat);
       flameInner.position.y = 2.00;
       flameInner.scale.set(0.75, 1.2, 0.75);
       bGroup.add(flameInner);
@@ -694,8 +727,8 @@ export function buildExtraArenaThemes(scene, ARENA_RADIUS) {
     const occluders = [];
     const lamps = [];
     makeBaseFloor(group, 0x2b3e52, 0x3e5873, 0x8ce2ff, 0x38a6d6, 0x567594, {
-      floorRoughness: 0.36,
-      floorMetalness: 0.34,
+      floorRoughness: 0.52,
+      floorMetalness: 0.28,
       spokeCount: 6,
       innerRingSides: 6,
     });
