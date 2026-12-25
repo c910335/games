@@ -738,7 +738,7 @@ class EmberKnightGame {
         this.lockedOn = !this.lockedOn;
         if (this.lockedOn) {
           this._exitPointerLock();
-          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+          this.camPitch = 0.28;
         }
         return;
       }
@@ -803,7 +803,7 @@ class EmberKnightGame {
         this.skipIntro();
         return;
       }
-      if (this.settings.pointerLock && !this.lockedOn && document.pointerLockElement !== this.canvas) {
+      if (e.button !== 1 && this.settings.pointerLock && !this.lockedOn && document.pointerLockElement !== this.canvas) {
         try {
           this.canvas.requestPointerLock?.();
         } catch {
@@ -817,7 +817,7 @@ class EmberKnightGame {
         this.lockedOn = !this.lockedOn;
         if (this.lockedOn) {
           this._exitPointerLock();
-          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+          this.camPitch = 0.28;
         }
       } else if (e.button === 2) {
         this.mouseRightDown = true;
@@ -830,25 +830,17 @@ class EmberKnightGame {
       }
     });
 
-    // Camera orbit with mouse movement (full 360° yaw + wide pitch when unlocked; vertical pitch tilt on canvas even when locked-on!)
+    // Free-camera orbit with mouse movement (full 360° yaw + wide vertical pitch only when unlocked!)
     window.addEventListener('mousemove', (e) => {
-      if (this.mode !== 'PLAYING' || this.paused) return;
+      if (this.mode !== 'PLAYING' || this.paused || this.lockedOn) return;
+      const dx = THREE.MathUtils.clamp(e.movementX || 0, -80, 80);
       const dy = THREE.MathUtils.clamp(e.movementY || 0, -60, 60);
-      if (!this.lockedOn) {
-        const dx = THREE.MathUtils.clamp(e.movementX || 0, -80, 80);
-        this.camYaw -= dx * 0.0045 * this.settings.mouseSensitivity;
-        this.camPitch = THREE.MathUtils.clamp(
-          this.camPitch + dy * 0.0042 * this.settings.mouseSensitivity,
-          -0.68,
-          1.08
-        );
-      } else if (document.pointerLockElement || e.target === this.renderer.domElement) {
-        this.camPitch = THREE.MathUtils.clamp(
-          this.camPitch + dy * 0.0036 * this.settings.mouseSensitivity,
-          -0.48,
-          0.88
-        );
-      }
+      this.camYaw -= dx * 0.0045 * this.settings.mouseSensitivity;
+      this.camPitch = THREE.MathUtils.clamp(
+        this.camPitch + dy * 0.0042 * this.settings.mouseSensitivity,
+        -0.68,
+        1.08
+      );
     });
 
     // Mouse wheel switches lock-on target during Twin Boss (#9 Nox & Luna)
@@ -883,7 +875,11 @@ class EmberKnightGame {
 
   switchLockTarget() {
     if (this.isTraining || !this.boss || !this.boss.partner || this.boss.state === 'DEAD') return false;
-    this.lockedOn = true;
+    if (!this.lockedOn) {
+      this.lockedOn = true;
+      this._exitPointerLock();
+      this.camPitch = 0.28;
+    }
     this.lockTargetIndex = this.lockTargetIndex === 0 ? 1 : 0;
     return true;
   }
@@ -1037,18 +1033,16 @@ class EmberKnightGame {
     if (this.keys.has('KeyW')) moveY += 1;
     if (this.keys.has('KeyS')) moveY -= 1;
 
-    // Keyboard camera rotation & vertical pitch (yaw when unlocked; pitch works both unlocked & locked-on)
+    // Unlocked keyboard camera rotation & vertical pitch
     if (!this.lockedOn) {
       if (this.keys.has('ArrowLeft')) this.camYaw += 2.4 * dt;
       if (this.keys.has('ArrowRight')) this.camYaw -= 2.4 * dt;
-    }
-    const minPitch = this.lockedOn ? -0.48 : -0.68;
-    const maxPitch = this.lockedOn ? 0.88 : 1.08;
-    if (this.keys.has('ArrowUp')) {
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 1.65 * dt, minPitch, maxPitch);
-    }
-    if (this.keys.has('ArrowDown')) {
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + 1.65 * dt, minPitch, maxPitch);
+      if (this.keys.has('ArrowUp')) {
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch - 1.65 * dt, -0.68, 1.08);
+      }
+      if (this.keys.has('ArrowDown')) {
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + 1.65 * dt, -0.68, 1.08);
+      }
     }
 
     let block = this.mouseRightDown || this.keys.has('KeyL');
@@ -1080,9 +1074,9 @@ class EmberKnightGame {
           this.padRightStickSwitchLatch = false;
         }
       }
-      // Right-stick vertical smoothly tilts camera up/down (works both unlocked & locked-on!)
-      if (Math.abs(ry) > 0.2) {
-        this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 2.1 * dt, minPitch, maxPitch);
+      // Right-stick vertical tilts camera up/down only in Free Camera (unlocked)
+      if (!this.lockedOn && Math.abs(ry) > 0.2) {
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 2.1 * dt, -0.68, 1.08);
       }
 
       const pressed = (idx) => Boolean(pad.buttons[idx]?.pressed);
@@ -1123,7 +1117,7 @@ class EmberKnightGame {
         this.lockedOn = !this.lockedOn; // R3 Lock-on toggle
         if (this.lockedOn) {
           this._exitPointerLock();
-          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+          this.camPitch = 0.28;
         }
       }
       if (edgeDown(14) || edgeDown(15)) this.switchLockTarget(); // D-Pad Left/Right switches Twin target
@@ -1297,12 +1291,15 @@ class EmberKnightGame {
       if (didNav && unlocked.length > 0) {
         let curIdx = unlocked.findIndex((b) => b.id === this.selectedBossId);
         if (curIdx < 0) curIdx = 0;
-        if (navDown || navRight) curIdx = (curIdx + 1) % unlocked.length;
-        else if (navUp || navLeft) curIdx = (curIdx - 1 + unlocked.length) % unlocked.length;
-        this.sound.unlock();
-        this.selectBoss(unlocked[curIdx].id);
-        const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[curIdx].id}"]`);
-        selCard?.scrollIntoView({ block: 'nearest' });
+        let nextIdx = curIdx;
+        if (navDown || navRight) nextIdx = Math.min(unlocked.length - 1, curIdx + 1);
+        else if (navUp || navLeft) nextIdx = Math.max(0, curIdx - 1);
+        if (nextIdx !== curIdx) {
+          this.sound.unlock();
+          this.selectBoss(unlocked[nextIdx].id);
+          const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[nextIdx].id}"]`);
+          selCard?.scrollIntoView({ block: 'nearest' });
+        }
       }
       if (edgeDown(0)) {
         // A / Cross: Challenge selected Boss
@@ -1678,40 +1675,25 @@ class EmberKnightGame {
     const rightZ = -Math.sin(this.camYaw);
     const shoulderOffset = this.lockedOn && !isCrit && !isGrab ? 0.72 : 0;
 
-    // Apply player vertical camera pitch (free-cam full sky-to-overhead panorama; locked-on wide elevation tilt!)
-    const activePitch = isCrit || isGrab
-      ? 0.28
-      : this.lockedOn
-      ? THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88)
-      : THREE.MathUtils.clamp(this.camPitch, -0.68, 1.08);
-    const pitchOffset = activePitch - 0.28;
+    // Apply player vertical camera pitch only in Free Camera (unlocked) — Locked-On stays steady on combat framing!
+    const activePitch = !this.lockedOn && !isCrit && !isGrab
+      ? THREE.MathUtils.clamp(this.camPitch, -0.68, 1.08)
+      : 0.28;
 
     let camDistHoriz = targetDist;
     let camHeight = targetHeight;
     let skyLookBoost = 0;
 
-    if (!isCrit && !isGrab) {
-      if (!this.lockedOn) {
-        const orbitDist = Math.hypot(targetDist, Math.max(0.5, targetHeight - 1.65));
-        if (activePitch >= 0) {
-          camDistHoriz = Math.cos(activePitch) * orbitDist;
-          camHeight = 1.65 + Math.sin(activePitch) * orbitDist;
-        } else {
-          const skyTilt = -activePitch;
-          camDistHoriz = Math.cos(skyTilt * 0.85) * orbitDist;
-          camHeight = Math.max(0.75, 1.65 - Math.sin(skyTilt) * 1.9);
-          skyLookBoost = Math.tan(skyTilt) * 13.5;
-        }
+    if (!this.lockedOn && !isCrit && !isGrab) {
+      const orbitDist = Math.hypot(targetDist, Math.max(0.5, targetHeight - 1.65));
+      if (activePitch >= 0) {
+        camDistHoriz = Math.cos(activePitch) * orbitDist;
+        camHeight = 1.65 + Math.sin(activePitch) * orbitDist;
       } else {
-        // Locked-on: preserve default framing at pitch=0.28, allow wide upward sky-gaze or overhead arena overview
-        if (pitchOffset >= 0) {
-          camHeight = targetHeight + pitchOffset * 9.5;
-          camDistHoriz = targetDist * Math.cos(pitchOffset * 0.78);
-        } else {
-          const upTilt = -pitchOffset;
-          camHeight = Math.max(1.05, targetHeight - upTilt * 3.4);
-          skyLookBoost = Math.tan(upTilt) * 5.2;
-        }
+        const skyTilt = -activePitch;
+        camDistHoriz = Math.cos(skyTilt * 0.85) * orbitDist;
+        camHeight = Math.max(0.75, 1.65 - Math.sin(skyTilt) * 1.9);
+        skyLookBoost = Math.tan(skyTilt) * 13.5;
       }
     }
 
@@ -1749,7 +1731,7 @@ class EmberKnightGame {
       desiredLook.y += this.player.stateTimer >= 1.54 ? 1.25 : 1.85;
     } else if (this.lockedOn && activeTarget && activeTarget.state !== 'DEAD') {
       desiredLook.lerpVectors(this.player.pos, activeTarget.pos, 0.42);
-      desiredLook.y += baseLookY + airborneLift * 0.26 + skyLookBoost;
+      desiredLook.y += baseLookY + airborneLift * 0.26;
     } else {
       const lookAhead = activePitch < 0 ? 14.0 * Math.min(1, -activePitch / 0.35) : 0;
       desiredLook.set(
