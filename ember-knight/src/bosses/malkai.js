@@ -447,36 +447,55 @@ export class MalkaiController extends BaseBossController {
     } else if (this.currentAttack === 'REAPER_GRAB') {
       this._poseScytheHookGrab(pose, t);
     } else if (this.currentAttack === 'WRAITH_SPIN') {
-      const endSpin = 0.76 * 14.5;
-      const endTorsoY = -1.25 * Math.cos(endSpin);
-      const endRShZ = -1.18 * Math.cos(endSpin);
+      // TRUE 2x360° Levitating Spectral Scythe Cyclone (no left-right wobble!)
       if (t < 0.50) {
         const e = smoothstep(t / 0.50);
-        pose.bodyY = this.baseBodyY + 0.25 * e;
-        pose.torsoY = -1.25 * e;
+        pose.bodyY = this.baseBodyY + 0.24 * e;
+        pose.bodyZ = -0.18 * e;
+        pose.torsoY = -0.82 * e;
         pose.torsoX = lerp(0.14, 0.24, e);
-        pose.rShX = lerp(-0.32, -0.84, e);
-        pose.rShZ = lerp(-0.48, -1.18, e);
-        pose.swX = lerp(-0.35, 1.08, e);
+        pose.rShX = lerp(-0.32, -0.82, e);
+        pose.rShZ = lerp(-0.48, -0.88, e);
+        pose.swX = lerp(-0.35, 1.24, e);
+        pose.lShX = lerp(-0.68, -1.55, e);
+        pose.lShZ = lerp(0.42, 0.92, e);
       } else if (t <= 1.26) {
-        const spin = (t - 0.50) * 14.5;
-        pose.bodyY = this.baseBodyY + 0.25;
-        pose.torsoY = -1.25 * Math.cos(spin);
+        const p = (t - 0.50) / 0.76;
+        const e = smoothstep(p);
+        const bIn = smoothstep(Math.min(1, p / 0.20));
+        pose.bodyY = this.baseBodyY + 0.24 + Math.sin(p * Math.PI) * 0.14;
+        pose.bodyYRot = e * Math.PI * 4.38;
+        pose.bodyZ = -0.18 * (1 - bIn) + 0.24 * Math.sin(p * Math.PI);
+        pose.torsoY = lerp(-0.82, -0.35, bIn);
         pose.torsoX = 0.24;
-        pose.rShX = -0.84;
-        pose.rShZ = -1.18 * Math.cos(spin);
-        pose.swX = 1.08;
+        pose.rShX = -0.82;
+        pose.rShZ = -0.88;
+        pose.swX = 1.24;
+        pose.lShX = -1.55;
+        pose.lShZ = 0.92;
       } else {
-        const e = smoothstep((t - 1.26) / 0.62);
-        pose.bodyY = lerp(this.baseBodyY + 0.25, this.baseBodyY, e);
-        pose.torsoY = endTorsoY * (1 - e);
+        const e = smoothstep(Math.min(1, (t - 1.26) / 0.68));
+        pose.bodyY = lerp(this.baseBodyY + 0.24, this.baseBodyY, e);
+        pose.bodyYRot = Math.PI * 0.38 * (1 - e);
+        pose.torsoY = -0.35 * (1 - e);
         pose.torsoX = lerp(0.24, 0.14, e);
-        pose.rShX = lerp(-0.84, -0.32, e);
-        pose.rShZ = lerp(endRShZ, -0.48, e);
-        pose.swX = lerp(1.08, -0.35, e);
+        pose.rShX = lerp(-0.82, -0.32, e);
+        pose.rShZ = lerp(-0.88, -0.48, e);
+        pose.swX = lerp(1.24, -0.35, e);
+        pose.lShX = lerp(-1.55, -0.68, e);
+        pose.lShZ = lerp(0.92, 0.42, e);
       }
+      pose.leftLegX = 0.22;
+      pose.rightLegX = 0.36;
     } else if (this.currentAttack === 'PHANTOM_GUILLOTINE') {
       this._poseOverheadSlam(pose, Math.max(0, t - 0.42), 0.30, 0.58, 0.72);
+      pose.leftLegX = 0.24;
+      pose.rightLegX = 0.38;
+    }
+    // Preserve hovering wraith silhouette on shared archetypes
+    if (this.currentAttack === 'SOUL_HARVEST' || this.currentAttack === 'SPECTRAL_WAVE' || this.currentAttack === 'SHADOW_BLINK') {
+      pose.leftLegX = 0.18;
+      pose.rightLegX = 0.30;
     }
   }
 }

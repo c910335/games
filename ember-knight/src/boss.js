@@ -72,6 +72,7 @@ export class BossController {
     this.leapStart = new THREE.Vector3();
     this.leapTarget = new THREE.Vector3();
     this.walkCycle = 0;
+    this._capeX = 0.14;
 
     // Reset Phase 2, Grab & Death dissolution visuals
     this.rig.bladeCoreMat.emissiveIntensity = 0.25;
@@ -1410,82 +1411,123 @@ export class BossController {
       const t = this.attackTimer;
       if (this.currentAttack === 'SLASH_COMBO') {
         if (t < 0.56) {
-          // Windup 1: Raise greatsword high over right shoulder for diagonal cleave
+          // Windup 1: Raise greatsword high over right shoulder with grounded athletic weight transfer
           const p = t / 0.56;
           const e = p * (2 - p);
           const tX = -0.12 * e;
+          r.body.position.y = 1.48 - 0.06 * e;
+          r.body.rotation.z = -0.08 * e;
           r.torso.rotation.y = -0.85 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.32 * e;
+          r.rightLeg.rotation.x = 0.36 * e;
           rShX = -0.32 + (-1.95 - -0.32) * e;
           rShY = -0.45 * e;
           rShZ = -0.22 + (-0.45 - -0.22) * e;
           const targetSwX = -(tX + rShX) - 0.30;
           swX = 0.45 + (targetSwX - 0.45) * e;
           swZ = -0.35 * e;
+          lShX = -0.25 + (-0.72 - -0.25) * e;
+          lShZ = 0.25 + (0.18 - 0.25) * e;
         } else if (t < 0.86) {
-          // Swing 1: Heavy High-Right -> Center Chest -> Low-Left Diagonal Cleave!
+          // Swing 1: Heavy High-Right -> Center Chest -> Low-Left Diagonal Cleave with forward stride!
           const p = Math.min(1, (t - 0.56) / 0.22);
           const e = p * p * (3 - 2 * p);
           const tX = -0.12 + 0.36 * e;
+          r.body.position.y = 1.42 - 0.10 * e;
+          r.body.rotation.z = -0.08 + 0.22 * e;
           r.torso.rotation.y = -0.85 + 1.85 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.32 + 0.80 * e;
+          r.rightLeg.rotation.x = 0.36 - 0.82 * e;
+          r.capePivot.rotation.x = 0.42 + 0.34 * Math.sin(e * Math.PI);
           rShX = -1.95 + 1.30 * e;
           rShY = -0.45 + 1.15 * e;
           rShZ = -0.45 + 0.85 * e;
           swX = -(tX + rShX) + (-0.30 + 0.62 * e);
           swZ = -0.35 + 0.83 * e;
+          lShX = -0.72 + (-0.14 - -0.72) * e;
+          lShZ = 0.18 + (0.72 - 0.18) * e;
         } else if (t < 1.14) {
           // Windup 2: Coil low-left for rising diagonal backhand
           const p = (t - 0.86) / 0.28;
           const tX = 0.24;
+          r.body.position.y = 1.32 - 0.04 * p;
+          r.body.rotation.z = 0.14 + 0.04 * p;
           r.torso.rotation.y = 1.00 + p * 0.08;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = 0.48;
+          r.rightLeg.rotation.x = -0.46;
           rShX = -0.65;
           rShY = 0.70 + p * 0.08;
           rShZ = 0.40 + p * 0.06;
           swX = -(tX + rShX) + 0.32;
           swZ = 0.48;
+          lShX = -0.14;
+          lShZ = 0.72;
         } else if (t < 1.44) {
           // Swing 2: Low-Left -> Center Chest -> High-Right Rising Diagonal Backhand!
           const p = Math.min(1, (t - 1.14) / 0.22);
           const e = p * p * (3 - 2 * p);
           const tX = 0.24 - 0.38 * e;
+          r.body.position.y = 1.28 + 0.20 * e;
+          r.body.rotation.z = 0.18 - 0.30 * e;
           r.torso.rotation.y = 1.08 - 1.95 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = 0.48 - 0.94 * e;
+          r.rightLeg.rotation.x = -0.46 + 0.96 * e;
+          r.capePivot.rotation.x = 0.45 + 0.35 * Math.sin(e * Math.PI);
           rShX = -0.65 - 1.25 * e;
           rShY = 0.78 - 1.25 * e;
           rShZ = 0.46 - 0.90 * e;
           swX = -(tX + rShX) + (0.32 - 0.64 * e);
           swZ = 0.48 - 0.86 * e;
+          lShX = -0.14 + (-0.62 - -0.14) * e;
+          lShZ = 0.72 + (0.18 - 0.72) * e;
         } else if (this.phase === 1) {
           // Phase 1 smooth recovery back from Hit 2's high-right finish to combat stance!
           const p = Math.min(1, (t - 1.44) / 0.61);
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.48;
+          r.body.rotation.z = -0.12 * (1 - e);
           r.torso.rotation.y = -0.87 * (1 - e);
           r.torso.rotation.x = -0.14 * (1 - e);
+          r.leftLeg.rotation.x = -0.46 * (1 - e);
+          r.rightLeg.rotation.x = 0.50 * (1 - e);
           rShX = -1.90 + (-0.32 - -1.90) * e;
           rShY = -0.47 * (1 - e);
           rShZ = -0.44 + (-0.22 - -0.44) * e;
           swX = 1.72 + (0.45 - 1.72) * e;
           swZ = -0.38 * (1 - e);
+          lShX = -0.62 + (-0.25 - -0.62) * e;
+          lShZ = 0.18 + (0.25 - 0.18) * e;
         } else if (t < 1.88) {
           // Phase 2: Raise high overhead from Hit 2's high-right finish for Hit 3 Finisher!
           const p = (t - 1.44) / 0.44;
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.48 + 0.08 * e;
+          r.body.rotation.z = -0.12 * (1 - e);
           r.torso.rotation.y = -0.87 + (0.14 - -0.87) * e;
           r.torso.rotation.x = -0.14 + (-0.22 - -0.14) * e;
+          r.leftLeg.rotation.x = -0.46 + (-0.28 - -0.46) * e;
+          r.rightLeg.rotation.x = 0.50 + (0.32 - 0.50) * e;
           rShX = -1.90 + (-2.45 - -1.90) * e;
           rShY = -0.47 + (0.14 - -0.47) * e;
           rShZ = -0.44 + (0.12 - -0.44) * e;
           swX = 1.72 + (0.65 - 1.72) * e;
           swZ = -0.38 + (-Math.PI * 0.5 - -0.38) * e;
-          lShX = -0.25 + (-1.25 - -0.25) * e;
+          lShX = -0.62 + (-1.25 - -0.62) * e;
+          lShZ = 0.18 + (0.25 - 0.18) * e;
         } else if (t < 2.24) {
           // Phase 2 Hit 3: Crushing centerline overhead slam planting blade edge onto the stones!
           const p = Math.min(1, (t - 1.88) / 0.18);
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.56 - 0.30 * e;
           r.torso.rotation.y = 0.14 + 0.04 * e;
           r.torso.rotation.x = -0.22 + (0.38 - -0.22) * e;
+          r.leftLeg.rotation.x = -0.28 + (-0.58 - -0.28) * e;
+          r.rightLeg.rotation.x = 0.32 + (0.62 - 0.32) * e;
+          r.capePivot.rotation.x = 0.55 + 0.38 * Math.sin(e * Math.PI);
           rShX = -2.45 + (-0.82 - -2.45) * e;
           rShY = 0.14 + 0.04 * e;
           rShZ = 0.12 + 0.04 * e;
@@ -1496,8 +1538,11 @@ export class BossController {
           // Phase 2 Hit 3 smooth recovery pulling greatsword back up to neutral!
           const p = Math.min(1, (t - 2.24) / 0.61);
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.26 + 0.22 * e;
           r.torso.rotation.y = 0.18 * (1 - e);
           r.torso.rotation.x = 0.38 * (1 - e);
+          r.leftLeg.rotation.x = -0.58 * (1 - e);
+          r.rightLeg.rotation.x = 0.62 * (1 - e);
           rShX = -0.82 + (-0.32 - -0.82) * e;
           rShY = 0.18 * (1 - e);
           rShZ = 0.16 + (-0.22 - 0.16) * e;
@@ -1511,8 +1556,11 @@ export class BossController {
           const p = Math.min(1, t / 0.48);
           const e = p * p * (3 - 2 * p);
           const tremor = t > 0.52 ? Math.sin(t * 28) * 0.015 : 0;
+          r.body.position.y = 1.48 + 0.08 * e;
           r.torso.rotation.y = 0.14 * e;
           r.torso.rotation.x = -0.22 * e + tremor;
+          r.leftLeg.rotation.x = -0.26 * e;
+          r.rightLeg.rotation.x = 0.30 * e;
           rShX = -0.32 + (-2.45 - -0.32) * e;
           rShY = 0.14 * e;
           rShZ = -0.22 + (0.12 - -0.22) * e;
@@ -1523,8 +1571,12 @@ export class BossController {
           // Explosive centerline overhead slam planting blade edge onto the stones!
           const p = Math.min(1, (t - 0.96) / 0.18);
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.56 - 0.30 * e;
           r.torso.rotation.y = 0.14 + 0.04 * e;
           r.torso.rotation.x = -0.22 + (0.38 - -0.22) * e;
+          r.leftLeg.rotation.x = -0.26 + (-0.58 - -0.26) * e;
+          r.rightLeg.rotation.x = 0.30 + (0.62 - 0.30) * e;
+          r.capePivot.rotation.x = 0.55 + 0.38 * Math.sin(e * Math.PI);
           rShX = -2.45 + (-0.82 - -2.45) * e;
           rShY = 0.14 + 0.04 * e;
           rShZ = 0.12 + 0.04 * e;
@@ -1535,8 +1587,11 @@ export class BossController {
           // Smooth recovery pulling greatsword up from the flagstones
           const p = Math.min(1, (t - 1.38) / 0.70);
           const e = p * p * (3 - 2 * p);
+          r.body.position.y = 1.26 + 0.22 * e;
           r.torso.rotation.y = 0.18 * (1 - e);
           r.torso.rotation.x = 0.38 * (1 - e);
+          r.leftLeg.rotation.x = -0.58 * (1 - e);
+          r.rightLeg.rotation.x = 0.62 * (1 - e);
           rShX = -0.82 + (-0.32 - -0.82) * e;
           rShY = 0.18 * (1 - e);
           rShZ = 0.16 + (-0.22 - 0.16) * e;
@@ -1553,9 +1608,13 @@ export class BossController {
           r.body.position.y = 1.48 - 0.36 * e;
           r.torso.rotation.y = -0.68 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.44 * e;
+          r.rightLeg.rotation.x = 0.48 * e;
           rShX = -0.32 + (0.48 - -0.32) * e;
           rShZ = -0.22 - 0.15 * e;
           swX = -(tX + rShX) + 0.04;
+          lShX = -0.25 + (-0.82 - -0.25) * e;
+          lShZ = 0.25 + 0.38 * e;
         } else if (t < 0.96) {
           // Explosive forward thrust driving the 3.35m greatsword HORIZONTALLY straight at chest height (~1.4m)!
           const p = Math.min(1, (t - 0.54) / 0.16);
@@ -1564,10 +1623,15 @@ export class BossController {
           r.body.position.y = 1.12;
           r.torso.rotation.y = -0.68 + 0.92 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.44 - 0.34 * e;
+          r.rightLeg.rotation.x = 0.48 + 0.34 * e;
+          r.capePivot.rotation.x = 0.65 + 0.30 * e;
           rShX = 0.48 + (-1.42 - 0.48) * e;
           rShY = 0.16 * e;
           rShZ = -0.37 + 0.30 * e;
           swX = -(tX + rShX) + 0.02;
+          lShX = -0.82 + (-0.08 - -0.82) * e;
+          lShZ = 0.63 + 0.26 * e;
         } else {
           // Smooth recovery back to combat stance
           const p = Math.min(1, (t - 0.96) / 0.62);
@@ -1576,10 +1640,14 @@ export class BossController {
           r.body.position.y = 1.12 + 0.36 * e;
           r.torso.rotation.y = 0.24 * (1 - e);
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.78 * (1 - e);
+          r.rightLeg.rotation.x = 0.82 * (1 - e);
           rShX = -1.42 + (-0.32 - -1.42) * e;
           rShY = 0.16 * (1 - e);
           rShZ = -0.07 + (-0.22 - -0.07) * e;
           swX = 1.02 * (1 - e) + 0.45 * e;
+          lShX = -0.08 + (-0.25 - -0.08) * e;
+          lShZ = 0.89 + (0.25 - 0.89) * e;
         }
       } else if (this.currentAttack === 'CINDER_RAKE') {
         if (t < 0.56) {
@@ -1774,63 +1842,102 @@ export class BossController {
         if (t < 0.34) {
           const e = smoothstep(t / 0.34);
           r.body.position.y = 1.48 - 0.24 * Math.sin(e * Math.PI);
+          r.body.rotation.z = -0.14 * e;
           r.torso.rotation.x = 0.22 * e;
           r.torso.rotation.y = -0.65 * e;
+          r.leftLeg.rotation.x = 0.45 * Math.sin(e * Math.PI);
+          r.rightLeg.rotation.x = -0.45 * Math.sin(e * Math.PI);
           rShX = -0.32 + (-0.65 - -0.32) * e;
           rShZ = -0.22 + (-0.82 - -0.22) * e;
           swX = 0.45 + (0.98 - 0.45) * e;
+          lShX = -0.25 + (-0.75 - -0.25) * e;
         } else if (t < 0.68) {
           const e = smoothstep((t - 0.34) / 0.34);
           r.body.position.y = 1.48 - 0.18 * e;
-          r.torso.rotation.x = 0.24;
+          r.body.rotation.z = -0.14;
+          r.torso.rotation.x = 0.22 + 0.02 * e;
           r.torso.rotation.y = -0.65 + (-0.98 - -0.65) * e;
+          r.leftLeg.rotation.x = -0.36 * e;
+          r.rightLeg.rotation.x = 0.40 * e;
           rShX = -0.65 + (-0.92 - -0.65) * e;
           rShZ = -0.82 + (-0.98 - -0.82) * e;
           swX = 0.98 + (1.06 - 0.98) * e;
+          lShX = -0.75;
         } else if (t < 0.96) {
           const e = smoothstep((t - 0.68) / 0.28);
           r.body.position.y = 1.30 + 0.14 * e;
+          r.body.rotation.z = -0.14 + 0.30 * e;
           r.torso.rotation.x = 0.24 + (0.28 - 0.24) * e;
           r.torso.rotation.y = -0.98 + 2.02 * e;
+          r.leftLeg.rotation.x = -0.36 + 0.88 * e;
+          r.rightLeg.rotation.x = 0.40 - 0.90 * e;
+          r.capePivot.rotation.x = 0.50 + 0.36 * Math.sin(e * Math.PI);
           rShX = -0.92 + (-0.72 - -0.92) * e;
           rShZ = -0.98 + 1.82 * e;
           swX = 1.06;
+          lShX = -0.75 + (-0.12 - -0.75) * e;
+          lShZ = 0.25 + 0.62 * e;
         } else {
           const e = smoothstep((t - 0.96) / 0.72);
           r.body.position.y = 1.44 + 0.04 * e;
+          r.body.rotation.z = 0.16 * (1 - e);
           r.torso.rotation.x = 0.28 * (1 - e);
           r.torso.rotation.y = 1.04 * (1 - e);
+          r.leftLeg.rotation.x = 0.52 * (1 - e);
+          r.rightLeg.rotation.x = -0.50 * (1 - e);
           rShX = -0.72 + (-0.32 - -0.72) * e;
           rShZ = 0.84 + (-0.22 - 0.84) * e;
           swX = 1.06 + (0.45 - 1.06) * e;
+          lShX = -0.12 + (-0.25 - -0.12) * e;
+          lShZ = 0.87 + (0.25 - 0.87) * e;
         }
       } else if (this.currentAttack === 'ASHEN_UPPERCUT_SLAM') {
         if (t < 0.48) {
           const e = smoothstep(t / 0.48);
+          r.body.position.y = 1.48 - 0.16 * e;
+          r.body.rotation.z = -0.12 * e;
           r.torso.rotation.y = -0.88 * e;
           r.torso.rotation.x = 0.26 * e;
+          r.leftLeg.rotation.x = -0.40 * e;
+          r.rightLeg.rotation.x = 0.44 * e;
           rShX = -0.32 + (-0.28 - -0.32) * e;
           rShZ = -0.22 + (-0.88 - -0.22) * e;
           swX = 0.45 + (1.18 - 0.45) * e;
+          lShX = -0.25 + (-0.72 - -0.25) * e;
         } else if (t < 0.74) {
           const e = smoothstep((t - 0.48) / 0.26);
+          r.body.position.y = 1.32 + 0.20 * e;
+          r.body.rotation.z = -0.12 + 0.26 * e;
           r.torso.rotation.y = -0.88 + 1.65 * e;
           r.torso.rotation.x = 0.26 + (-0.06 - 0.26) * e;
+          r.leftLeg.rotation.x = -0.40 + 0.78 * e;
+          r.rightLeg.rotation.x = 0.44 - 0.80 * e;
           rShX = -0.28 + (-1.35 - -0.28) * e;
           rShZ = -0.88 + 1.50 * e;
           swX = 1.18 + (0.72 - 1.18) * e;
+          lShX = -0.72 + (-0.18 - -0.72) * e;
+          lShZ = 0.25 + 0.55 * e;
         } else if (t < 1.06) {
           const e = smoothstep((t - 0.74) / 0.32);
+          r.body.position.y = 1.52 + 0.08 * e;
+          r.body.rotation.z = 0.14 * (1 - e);
           r.torso.rotation.y = 0.77 * (1 - e);
           r.torso.rotation.x = -0.06 + (-0.24 - -0.06) * e;
+          r.leftLeg.rotation.x = 0.38 + (-0.26 - 0.38) * e;
+          r.rightLeg.rotation.x = -0.36 + (0.30 - -0.36) * e;
           rShX = -1.35 + (-2.32 - -1.35) * e;
           rShZ = 0.62 + (-0.22 - 0.62) * e;
           swX = 0.72 + (-0.08 - 0.72) * e;
           swZ = -Math.PI * 0.5 * e;
-          lShX = -0.25 + (-1.55 - -0.25) * e;
+          lShX = -0.18 + (-1.55 - -0.18) * e;
+          lShZ = 0.80 + (0.25 - 0.80) * e;
         } else if (t < 1.34) {
           const e = smoothstep((t - 1.06) / 0.28);
+          r.body.position.y = 1.60 - 0.34 * e;
           r.torso.rotation.x = -0.24 + (0.38 - -0.24) * e;
+          r.leftLeg.rotation.x = -0.26 + (-0.60 - -0.26) * e;
+          r.rightLeg.rotation.x = 0.30 + (0.64 - 0.30) * e;
+          r.capePivot.rotation.x = 0.55 + 0.38 * Math.sin(e * Math.PI);
           rShX = -2.32 + (-0.78 - -2.32) * e;
           rShZ = -0.22 + (0.08 - -0.22) * e;
           swX = -0.08 + (0.82 - -0.08) * e;
@@ -1838,7 +1945,10 @@ export class BossController {
           lShX = -1.55 + (-0.55 - -1.55) * e;
         } else {
           const e = smoothstep((t - 1.34) / 0.74);
+          r.body.position.y = 1.26 + 0.22 * e;
           r.torso.rotation.x = 0.38 * (1 - e);
+          r.leftLeg.rotation.x = -0.60 * (1 - e);
+          r.rightLeg.rotation.x = 0.64 * (1 - e);
           rShX = -0.78 + (-0.32 - -0.78) * e;
           rShZ = 0.08 + (-0.22 - 0.08) * e;
           swX = 0.82 + (0.45 - 0.82) * e;
@@ -1851,5 +1961,10 @@ export class BossController {
     r.rightShoulder.rotation.set(rShX, rShY, rShZ);
     r.swordPivot.rotation.set(swX, swY, swZ);
     r.leftShoulder.rotation.set(lShX, 0, lShZ);
+    if (dt > 0) {
+      const targetCapeX = r.capePivot.rotation.x;
+      this._capeX += (targetCapeX - this._capeX) * (1 - Math.exp(-14 * dt));
+    }
+    r.capePivot.rotation.x = this._capeX;
   }
 }

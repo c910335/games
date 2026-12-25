@@ -487,15 +487,63 @@ export class KaelvosController extends BaseBossController {
         pose.wingFlap = Math.sin(t * 5) * 0.15;
       }
     } else if (this.currentAttack === 'SPEAR_COMBO') {
-      if (t < 0.78) this._poseThrustLunge(pose, t, 0.46, 0.68, 0.10);
-      else if (t < 1.32) this._poseSlash1(pose, t - 0.78, 0.20, 0.44, 0.20, 0.10);
-      else this._poseThrustLunge(pose, t - 1.32, 0.22, 0.50, 0.64);
-      pose.wingSpread = 0.45;
-      pose.wingFlap = Math.sin(t * 12) * 0.22;
+      if (t < 0.68) {
+        this._poseThrustLunge(pose, t, 0.46, 0.68, 0.50);
+        pose.wingSpread = 0.55;
+      } else if (t < 1.32) {
+        // Hit 2: Sweeping 360° Storm-Dragoon Lance Spin flowing seamlessly out of Hit 1's thrust!
+        const lt = t - 0.68;
+        if (lt < 0.30) {
+          const e = smoothstep(lt / 0.30);
+          pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY + 0.08, e);
+          pose.bodyZ = -0.16 * e;
+          pose.torsoY = lerp(0.32, -0.35, e);
+          pose.torsoX = lerp(0.28, 0.22, e);
+          pose.leftLegX = -0.68 * (1 - e);
+          pose.rightLegX = 0.74 * (1 - e);
+          pose.rShX = lerp(-1.10, -0.84, e);
+          pose.rShZ = lerp(0.12, -0.82, e);
+          pose.swX = lerp(1.08, 1.24, e);
+          pose.lShX = lerp(-0.15, -1.45, e);
+          pose.lShZ = lerp(0.78, 0.85, e);
+        } else if (lt <= 0.54) {
+          const p = (lt - 0.30) / 0.24;
+          const e = smoothstep(p);
+          pose.bodyY = this.baseBodyY + 0.08 * (1 - p);
+          pose.bodyYRot = e * Math.PI * 2.26;
+          pose.bodyZ = lerp(-0.16, 0.22, e);
+          pose.torsoY = -0.35;
+          pose.torsoX = 0.22;
+          pose.leftLegX = -0.42 * Math.sin(p * Math.PI);
+          pose.rightLegX = 0.46 * Math.sin(p * Math.PI);
+          pose.rShX = -0.84;
+          pose.rShZ = -0.82;
+          pose.swX = 1.24;
+          pose.lShX = -1.45;
+          pose.lShZ = 0.85;
+        } else {
+          const e = smoothstep((lt - 0.54) / 0.10);
+          pose.bodyY = this.baseBodyY;
+          pose.bodyYRot = Math.PI * 0.26 * (1 - e);
+          pose.bodyZ = 0.22 * (1 - e);
+          pose.torsoY = -0.35 * (1 - e);
+          pose.torsoX = 0.22 * (1 - e);
+          pose.rShX = lerp(-0.84, -0.42, e);
+          pose.rShZ = lerp(-0.82, -0.18, e);
+          pose.swX = lerp(1.24, 0.30, e);
+          pose.lShX = lerp(-1.45, -0.35, e);
+          pose.lShZ = lerp(0.85, 0.25, e);
+        }
+        pose.wingSpread = 1.10;
+      } else {
+        this._poseThrustLunge(pose, t - 1.32, 0.22, 0.50, 0.64);
+        pose.wingSpread = 0.72;
+      }
+      pose.wingFlap = Math.sin(t * 13) * 0.30;
     } else if (this.currentAttack === 'THUNDER_DIVE') {
       this._posePlungeGround(pose, t, 0.88, 1.12, 0.86);
       pose.wingFlap = t < 1.08 ? Math.sin(t * 18) * 0.65 : 0.1;
-      pose.wingSpread = t < 1.08 ? 0.9 : 0.25;
+      pose.wingSpread = t < 1.08 ? 0.95 : 0.25;
     } else if (this.currentAttack === 'STORM_PILLARS') {
       this._posePlungeGround(pose, t, 0.56, 0.80, 0.86);
     } else if (this.currentAttack === 'STORM_BOLT_WAVE') {
@@ -503,18 +551,29 @@ export class KaelvosController extends BaseBossController {
     } else if (this.currentAttack === 'LIGHTNING_SKEWER') {
       if (t < 0.84) this._poseThrustLunge(pose, t, 0.48, 0.76, 0.08);
       else this._poseThrustLunge(pose, t - 0.84, 0.22, 0.52, 0.66);
-      pose.wingSpread = 0.75;
-      pose.wingFlap = -0.3;
+      pose.wingSpread = 0.88;
+      pose.wingFlap = -0.45;
     } else if (this.currentAttack === 'WING_GALE_SLAM') {
       if (t < 0.52) {
         const e = smoothstep(t / 0.46);
-        pose.torsoX = lerp(-0.18, 0.24, e);
-        pose.wingSpread = lerp(0.3, 1.25, e);
-        pose.wingFlap = Math.sin(e * Math.PI) * 0.85;
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.26, e);
+        pose.torsoX = lerp(0, -0.28, e);
+        pose.leftLegX = 0.35 * e;
+        pose.rightLegX = 0.48 * e;
+        pose.wingSpread = lerp(0.3, 1.28, e);
+        pose.wingFlap = Math.sin(e * Math.PI) * 0.92;
       } else {
-        this._poseOverheadSlam(pose, t - 0.52, 0.50, 0.78, 0.72);
-        pose.wingSpread = 0.95;
-        pose.wingFlap = t < 1.02 ? Math.sin(t * 16) * 0.55 : 0.1;
+        const lt = t - 0.52;
+        this._poseOverheadSlam(pose, lt, 0.50, 0.78, 0.72);
+        if (lt < 0.50) {
+          const rem = 1 - smoothstep(lt / 0.50);
+          pose.bodyY += 0.26 * rem;
+          pose.torsoX += -0.28 * rem;
+          pose.leftLegX += 0.35 * rem;
+          pose.rightLegX += 0.48 * rem;
+        }
+        pose.wingSpread = 1.02;
+        pose.wingFlap = t < 1.02 ? Math.sin(t * 16) * 0.58 : 0.1;
       }
     }
   }

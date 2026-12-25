@@ -73,6 +73,7 @@ export class VeyraController {
 
     this.rig.bladeCoreMat.emissiveIntensity = 0.35;
     this.rig.emberMat.emissiveIntensity = 1.7;
+    this._capeX = 0.22;
     this.rig.bladeLight.intensity = 0;
     this.rig.daggerLight.intensity = 0;
     this.rig.critSigilMat.opacity = 0;
@@ -772,14 +773,28 @@ export class VeyraController {
       }
     }
 
-    // 6. CRESCENT_WALTZ — Graceful spinning twin-blade pirouette advancing in 3 rhythmic cuts + thrust finisher!
+    // 6. CRESCENT_WALTZ — Balletic 3-Pirouette Ice-Moon Waltz (360° rising spin -> low reverse spin -> aerial grand jeté twirl -> deep arabesque lunge!)
     else if (this.currentAttack === 'CRESCENT_WALTZ') {
       const cuts = [
         { s: 0.44, e: 0.62, key: '1', dagger: false, dmg: p2 ? 140 : 115, spd: 6.8, kb: 1.2 },
         { s: 0.78, e: 0.96, key: '2', dagger: true, dmg: p2 ? 140 : 115, spd: 7.4, kb: 1.2 },
-        { s: 1.12, e: 1.32, key: '3', dagger: false, dmg: p2 ? 160 : 135, spd: 7.8, kb: 1.4 },
-        { s: 1.60, e: 1.86, key: '4', dagger: false, dmg: p2 ? 235 : 195, spd: 12.5, kb: 3.2 },
+        { s: 1.12, e: 1.32, key: '3', dagger: false, dmg: p2 ? 160 : 135, spd: 8.2, kb: 1.4 },
+        { s: 1.60, e: 1.86, key: '4', dagger: false, dmg: p2 ? 235 : 195, spd: 13.0, kb: 3.2 },
       ];
+      // Flowing moonlit ribbon sparkles trailing her balletic pirouettes!
+      if (t >= 0.22 && t <= 1.36 && Math.random() < 0.72) {
+        const bladeTip = new THREE.Vector3();
+        (t >= 0.62 && t < 0.98 ? this.rig.daggerTip : this.rig.swordTip).getWorldPosition(bladeTip);
+        this.vfx.spawnBurst(bladeTip, {
+          count: 1,
+          color: p2 ? 0x7ce6ff : 0xe4f4ff,
+          speed: 1.8,
+          life: 0.34,
+          gravity: -1.4,
+          size: 0.72,
+          upBias: 0.5,
+        });
+      }
       for (const c of cuts) {
         if (t > c.s - 0.24 && t < c.s - 0.02) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 12);
         if (t >= c.s - 0.18 && t < c.s + 0.06) this._showParryGlint((t - (c.s - 0.18)) / 0.24);
@@ -796,7 +811,7 @@ export class VeyraController {
                 player,
                 {
                   useDagger: c.dagger,
-                  radius: 0.92,
+                  radius: 0.96,
                   damage: c.dmg,
                   staminaDrain: 24,
                   parryable: true,
@@ -961,7 +976,7 @@ export class VeyraController {
     }
   }
 
-  _animatePose() {
+  _animatePose(dt = 0) {
     const r = this.rig;
     r.body.position.y = 1.30;
     r.body.rotation.set(0, 0, 0);
@@ -971,23 +986,28 @@ export class VeyraController {
       r.critSigilMat.opacity = 0;
     }
 
-    // Poised fencer neutral stance (rapier forward-ready, offhand dagger angled out)
-    let rShX = -0.45;
+    // Poised balletic fencer neutral stance (angled silhouette, rapier poised forward, offhand dagger arched gracefully)
+    let rShX = -0.52;
     let rShY = 0;
-    let rShZ = -0.18;
-    let swX = 0.35;
+    let rShZ = -0.22;
+    let swX = 0.42;
     let swY = 0;
     let swZ = 0;
-    let lShX = -0.38;
+    let lShX = -0.46;
     let lShY = 0;
-    let lShZ = 0.28;
-    let dgX = 0.42;
-    let dgZ = 0.15;
+    let lShZ = 0.42;
+    let dgX = 0.36;
+    let dgZ = 0.18;
 
     const legSwing = Math.sin(this.walkCycle) * 0.45;
     r.leftLeg.rotation.x = legSwing;
     r.rightLeg.rotation.x = -legSwing;
-    r.capePivot.rotation.x = 0.18 + Math.abs(legSwing) * 0.38;
+    r.capePivot.rotation.x = 0.22 + Math.abs(legSwing) * 0.42;
+    if (this.state === 'NEUTRAL') {
+      r.torso.rotation.y = -0.22;
+      rShY = 0.12;
+      lShY = -0.18;
+    }
 
     if (this.state === 'FLINCH') {
       const p = this.stateTimer / 0.40;
@@ -1181,100 +1201,134 @@ export class VeyraController {
     } else if (this.state === 'ATTACK') {
       const t = this.attackTimer;
       if (this.currentAttack === 'RAPIER_FLURRY') {
+        // Balletic 3-beat fencing waltz: sweeping slash -> spinning dagger cross-cut -> deep arabesque lunge!
         if (t < 0.46) {
-          // Windup 1: Elegant high-right rapier coil
           const p = t / 0.46;
           const e = p * (2 - p);
           const tX = -0.10 * e;
+          r.body.position.y = 1.30 + 0.08 * e;
+          r.body.rotation.z = -0.16 * e;
           r.torso.rotation.y = -0.82 * e;
           r.torso.rotation.x = tX;
-          rShX = -0.45 + (-1.85 - -0.45) * e;
+          r.leftLeg.rotation.x = -0.32 * e;
+          r.rightLeg.rotation.x = 0.36 * e;
+          rShX = -0.52 + (-1.88 - -0.52) * e;
           rShY = -0.48 * e;
-          rShZ = -0.18 + (-0.45 - -0.18) * e;
-          swX = 0.35 + (-(tX + rShX) - 0.24 - 0.35) * e;
+          rShZ = -0.22 + (-0.52 - -0.22) * e;
+          swX = 0.42 + (-(tX + rShX) - 0.24 - 0.42) * e;
           swZ = -0.32 * e;
+          lShX = -0.46 + (-1.55 - -0.46) * e;
+          lShZ = 0.42 + (0.68 - 0.42) * e;
         } else if (t < 0.72) {
-          // Swing 1: Fast diagonal rapier slash
           const p = Math.min(1, (t - 0.46) / 0.20);
           const e = p * p * (3 - 2 * p);
-          const tX = -0.10 + 0.30 * e;
+          const tX = -0.10 + 0.28 * e;
+          r.body.position.y = 1.38 - 0.14 * e;
+          r.body.rotation.z = -0.16 + 0.34 * e;
           r.torso.rotation.y = -0.82 + 1.72 * e;
           r.torso.rotation.x = tX;
-          rShX = -1.85 + 1.20 * e;
+          r.leftLeg.rotation.x = -0.32 + 0.68 * e;
+          r.rightLeg.rotation.x = 0.36 - 0.78 * e;
+          r.capePivot.rotation.x = 0.68;
+          rShX = -1.88 + 1.24 * e;
           rShY = -0.48 + 1.18 * e;
-          rShZ = -0.45 + 0.82 * e;
+          rShZ = -0.52 + 0.90 * e;
           swX = -(tX + rShX) + (-0.24 + 0.50 * e);
           swZ = -0.32 + 0.76 * e;
+          lShX = -1.55 + (-0.65 - -1.55) * e;
+          lShZ = 0.68 + 0.24 * e;
         } else if (t < 0.94) {
-          // Windup 2: Coil left dagger for cross-cut
+          // Graceful demi-turn rising into reverse Moonlit Dagger sweep!
           const p = (t - 0.72) / 0.22;
           const e = p * (2 - p);
-          const tX = 0.20 * (1 - e * 0.5);
-          r.torso.rotation.y = 0.90 + 0.15 * e;
+          const tX = 0.18 * (1 - e * 0.5);
+          r.body.position.y = 1.24 + 0.14 * e;
+          r.body.rotation.z = 0.18 * (1 - e) - 0.14 * e;
+          r.torso.rotation.y = 0.90 + 0.22 * e;
           r.torso.rotation.x = tX;
-          rShX = -0.65;
-          rShY = 0.70;
-          rShZ = 0.37;
-          swX = -(tX + rShX) + 0.26;
-          lShX = -0.38 + (-1.62 - -0.38) * e;
-          lShY = 0.65 * e;
-          lShZ = 0.28 + 0.45 * e;
-          dgX = 0.42 + (-(tX + lShX) - 0.15 - 0.42) * e;
-        } else if (t < 1.22) {
-          // Swing 2: Reverse offhand Moonlit Dagger cross-cut!
-          const p = Math.min(1, (t - 0.94) / 0.20);
-          const e = p * p * (3 - 2 * p);
-          const tX = 0.10 + 0.16 * e;
-          r.torso.rotation.y = 1.05 - 1.92 * e;
-          r.torso.rotation.x = tX;
-          rShX = -0.65 + (0.35 - -0.65) * e;
+          r.leftLeg.rotation.x = 0.36 * (1 - e) - 0.45 * e;
+          r.rightLeg.rotation.x = -0.42 * (1 - e) + 0.38 * e;
+          r.capePivot.rotation.x = 0.74;
+          rShX = -0.64 + (-1.72 - -0.64) * e;
           rShY = 0.70 * (1 - e);
-          rShZ = 0.37 + (-0.32 - 0.37) * e;
-          swX = -(tX + rShX) + 0.04;
-          lShX = -1.62 + 1.05 * e;
+          rShZ = 0.38 + (-0.75 - 0.38) * e;
+          swX = -(tX + rShX) + (0.26 - 0.22 * e);
+          swZ = 0.44 * (1 - e);
+          lShX = -0.65 + (-1.62 - -0.65) * e;
+          lShY = 0.65 * e;
+          lShZ = 0.92 - 0.18 * e;
+          dgX = 0.36 + (-(tX + lShX) - 0.15 - 0.36) * e;
+        } else if (t < 1.22) {
+          // Sweeping 360° reverse ballerina dagger cross-cut!
+          const p = Math.min(1, (t - 0.94) / 0.22);
+          const e = p * p * (3 - 2 * p);
+          const tX = 0.09 + 0.17 * e;
+          r.body.position.y = 1.38 - 0.14 * e;
+          r.body.rotation.y = -e * Math.PI * 2;
+          r.body.rotation.z = -0.14 + 0.30 * e;
+          r.torso.rotation.y = 1.12 - 1.96 * e;
+          r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.45 + 0.85 * e;
+          r.rightLeg.rotation.x = 0.38 - 0.72 * e;
+          r.capePivot.rotation.x = 0.88;
+          rShX = -1.72 + (0.35 - -1.72) * e;
+          rShZ = -0.75 + (-0.32 - -0.75) * e;
+          swX = -(tX + rShX) + (0.04 - 0.02 * e);
+          lShX = -1.62 + 1.02 * e;
           lShY = 0.65 - 1.45 * e;
-          lShZ = 0.73 - 0.85 * e;
+          lShZ = 0.74 - 0.86 * e;
           dgX = -(tX + lShX) + (-0.15 + 0.40 * e);
         } else if (t < 1.50) {
-          // Windup 3: Pull silver rapier back horizontally at waist aimed dead-center
+          // Poised ballet en-garde crouch drawing silver rapier back horizontally at waist
           const p = (t - 1.22) / 0.28;
           const e = p * (2 - p);
           const tX = 0.26;
-          r.body.position.y = 1.30 - 0.20 * e;
-          r.torso.rotation.y = -0.87 + 0.15 * e;
+          r.body.position.y = 1.24 - 0.16 * e;
+          r.body.rotation.z = 0.16 * (1 - e);
+          r.torso.rotation.y = -0.84 + 0.14 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = 0.40 + (-0.64 - 0.40) * e;
+          r.rightLeg.rotation.x = -0.34 + (0.68 - -0.34) * e;
           rShX = 0.35 + (0.45 - 0.35) * e;
           rShZ = -0.32;
-          swX = -(tX + rShX) + 0.02;
-          lShX = -0.57 + (-0.38 - -0.57) * e;
+          swX = -(tX + rShX) + (0.02 - 0.01 * e);
+          lShX = -0.60 + (-1.85 - -0.60) * e;
           lShY = -0.80 * (1 - e);
-          lShZ = -0.12 + (0.45 - -0.12) * e;
+          lShZ = -0.12 + (0.78 - -0.12) * e;
+          dgX = 0.59 + (0.36 - 0.59) * e;
         } else if (t < 1.82) {
-          // Hit 3: Explosive horizontal chest-height rapier thrust!
+          // Deep full-extension fencer's arabesque lunge!
           const p = Math.min(1, (t - 1.50) / 0.16);
           const e = 1 - Math.pow(1 - p, 2.5);
           const tX = 0.26 + 0.14 * e;
-          r.body.position.y = 1.10;
-          r.torso.rotation.y = -0.72 + 1.00 * e;
+          r.body.position.y = 1.08;
+          r.torso.rotation.y = -0.70 + 1.00 * e;
           r.torso.rotation.x = tX;
+          r.leftLeg.rotation.x = -0.64 + (-0.82 - -0.64) * e;
+          r.rightLeg.rotation.x = 0.68 + (0.86 - 0.68) * e;
+          r.capePivot.rotation.x = 0.85;
           rShX = 0.45 + (-1.45 - 0.45) * e;
           rShY = 0.18 * e;
           rShZ = -0.32 + 0.26 * e;
           swX = -(tX + rShX) + 0.01;
-          lShZ = 0.45 + 0.35 * e;
+          lShX = -1.85 + (-1.42 - -1.85) * e;
+          lShZ = 0.78 + 0.30 * e;
         } else {
-          // Smooth recovery back to fencer stance
+          // Graceful curtsy-rise recovery back to poised fencer stance
           const p = Math.min(1, (t - 1.82) / 0.56);
           const e = p * p * (3 - 2 * p);
           const tX = 0.40 * (1 - e);
-          r.body.position.y = 1.10 + 0.20 * e;
-          r.torso.rotation.y = 0.28 * (1 - e);
+          r.body.position.y = 1.08 + 0.22 * e;
+          r.torso.rotation.y = 0.30 * (1 - e) - 0.22 * e;
           r.torso.rotation.x = tX;
-          rShX = -1.45 + (-0.45 - -1.45) * e;
-          rShY = 0.18 * (1 - e);
-          rShZ = -0.06 + (-0.18 - -0.06) * e;
-          swX = 1.06 * (1 - e) + 0.35 * e;
-          lShZ = 0.80 + (0.28 - 0.80) * e;
+          r.leftLeg.rotation.x = -0.82 * (1 - e);
+          r.rightLeg.rotation.x = 0.86 * (1 - e);
+          rShX = -1.45 + (-0.52 - -1.45) * e;
+          rShY = 0.18 * (1 - e) + 0.12 * e;
+          rShZ = -0.06 + (-0.22 - -0.06) * e;
+          swX = 1.06 * (1 - e) + 0.42 * e;
+          lShX = -1.42 + (-0.46 - -1.42) * e;
+          lShZ = 1.08 + (0.42 - 1.08) * e;
         }
       } else if (this.currentAttack === 'SIDESTEP_FEINT') {
         if (t < 0.40) {
@@ -1375,161 +1429,313 @@ export class VeyraController {
         }
       } else if (this.currentAttack === 'BLOSSOM_NOVA') {
         if (t < 0.44) {
-          // Graceful hop-back raising rapier high
+          // Aerial 360° Moonlit Ballet Pirouette Leap raising icy rapier skyward!
           const p = t / 0.44;
           const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.30 + Math.sin(p * Math.PI) * 0.45;
-          r.torso.rotation.x = -0.18 * e;
-          rShX = -0.45 + (-2.35 - -0.45) * e;
-          swX = 0.35 + (0.85 - 0.35) * e;
-          lShX = -0.38 + (-1.20 - -0.38) * e;
+          r.body.position.y = 1.30 + Math.sin(p * Math.PI) * 0.58;
+          r.body.rotation.y = e * Math.PI * 2;
+          r.body.rotation.z = Math.sin(p * Math.PI) * 0.18;
+          r.torso.rotation.x = -0.22 * e;
+          r.leftLeg.rotation.x = -0.58 * Math.sin(p * Math.PI);
+          r.rightLeg.rotation.x = 0.48 * Math.sin(p * Math.PI);
+          r.capePivot.rotation.x = 0.92;
+          rShX = -0.52 + (-2.42 - -0.52) * e;
+          rShZ = -0.22 - 0.22 * e;
+          swX = 0.42 + (0.85 - 0.42) * e;
+          lShX = -0.46 + (-1.92 - -0.46) * e;
+          lShZ = 0.42 + 0.72 * e;
         } else if (t < 0.92) {
-          // Plunge silver rapier cleanly down toward marble to bloom 360° crystal ring!
+          // Land softly into a dramatic one-knee dancer curtsy, plunging silver rapier into marble to bloom 360° crystal ring!
           const p = Math.min(1, (t - 0.44) / 0.20);
           const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.30 - 0.28 * e;
-          r.torso.rotation.x = -0.18 + (0.40 - -0.18) * e;
-          rShX = -2.35 + (-0.82 - -2.35) * e;
-          rShZ = -0.18 + 0.24 * e;
-          swX = 0.85 + (0.72 - 0.85) * e;
-          lShX = -1.20 + (0.15 - -1.20) * e;
-          lShZ = 0.28 + 0.45 * e;
+          r.body.position.y = 1.30 - 0.34 * e;
+          r.torso.rotation.x = -0.22 + (0.38 - -0.22) * e;
+          r.leftLeg.rotation.x = -0.72 * e;
+          r.rightLeg.rotation.x = 0.80 * e;
+          r.capePivot.rotation.x = 0.65;
+          rShX = -2.42 + (-0.82 - -2.42) * e;
+          rShZ = -0.44 + (0.14 - -0.44) * e;
+          swX = 0.85 + (0.76 - 0.85) * e;
+          lShX = -1.92 + (-1.35 - -1.92) * e;
+          lShZ = 1.14 + 0.18 * e;
         } else {
           const p = Math.min(1, (t - 0.92) / 0.70);
           const e = p * p * (3 - 2 * p);
-          r.body.position.y = 1.02 + 0.28 * e;
-          r.torso.rotation.x = 0.40 * (1 - e);
-          rShX = -0.82 + (-0.45 - -0.82) * e;
-          rShZ = 0.06 + (-0.18 - 0.06) * e;
-          swX = 0.72 + (0.35 - 0.72) * e;
-          lShX = 0.15 + (-0.38 - 0.15) * e;
-          lShZ = 0.73 + (0.28 - 0.73) * e;
+          r.body.position.y = 0.96 + 0.34 * e;
+          r.torso.rotation.x = 0.38 * (1 - e);
+          r.leftLeg.rotation.x = -0.72 * (1 - e);
+          r.rightLeg.rotation.x = 0.80 * (1 - e);
+          rShX = -0.82 + (-0.52 - -0.82) * e;
+          rShZ = 0.14 + (-0.22 - 0.14) * e;
+          swX = 0.76 + (0.42 - 0.76) * e;
+          lShX = -1.35 + (-0.46 - -1.35) * e;
+          lShZ = 1.32 + (0.42 - 1.32) * e;
         }
       } else if (this.currentAttack === 'MOONBEAM_ARC') {
+        // Sweeping 360° Crescent Moon Pirouette launching an icy silver-cyan Moonlight Wave!
         if (t < 0.56) {
           const p = t / 0.56;
           const e = p * (2 - p);
-          const tX = -0.12 * e;
+          const tX = -0.14 * e;
+          r.body.position.y = 1.30 + 0.12 * e;
+          r.body.rotation.z = -0.18 * e;
           r.torso.rotation.y = -0.92 * e;
           r.torso.rotation.x = tX;
-          rShX = -0.45 + (-1.88 - -0.45) * e;
+          r.leftLeg.rotation.x = -0.35 * e;
+          r.rightLeg.rotation.x = 0.42 * e;
+          rShX = -0.52 + (-1.88 - -0.52) * e;
           rShY = -0.52 * e;
-          rShZ = -0.18 + (-0.48 - -0.18) * e;
-          swX = 0.35 + (-(tX + rShX) - 0.24 - 0.35) * e;
+          rShZ = -0.22 + (-0.58 - -0.22) * e;
+          swX = 0.42 + (-(tX + rShX) - 0.24 - 0.42) * e;
           swZ = -0.35 * e;
-        } else if (t < 0.86) {
-          const p = Math.min(1, (t - 0.56) / 0.22);
+          lShX = -0.46 + (-1.75 - -0.46) * e;
+          lShZ = 0.42 + 0.72 * e;
+        } else if (t < 0.88) {
+          const p = Math.min(1, (t - 0.56) / 0.26);
           const e = p * p * (3 - 2 * p);
-          const tX = -0.12 + 0.32 * e;
+          const tX = -0.14 + 0.34 * e;
+          r.body.position.y = 1.42 - 0.18 * e;
+          r.body.rotation.y = e * Math.PI * 2;
+          r.body.rotation.z = -0.18 + 0.38 * e;
           r.torso.rotation.y = -0.92 + 1.92 * e;
           r.torso.rotation.x = tX;
-          rShX = -1.88 + 1.24 * e;
+          r.leftLeg.rotation.x = -0.35 + 0.78 * e;
+          r.rightLeg.rotation.x = 0.42 - 0.82 * e;
+          r.capePivot.rotation.x = 0.94;
+          rShX = -1.88 + 1.22 * e;
           rShY = -0.52 + 1.24 * e;
-          rShZ = -0.48 + 0.88 * e;
+          rShZ = -0.58 + 0.96 * e;
           swX = -(tX + rShX) + (-0.24 + 0.52 * e);
           swZ = -0.35 + 0.80 * e;
+          lShX = -1.75 + (-0.82 - -1.75) * e;
+          lShZ = 1.14 - 0.22 * e;
         } else {
-          const p = Math.min(1, (t - 0.86) / 0.62);
+          const p = Math.min(1, (t - 0.88) / 0.60);
           const e = p * p * (3 - 2 * p);
-          r.torso.rotation.y = 1.00 * (1 - e);
+          r.body.position.y = 1.24 + 0.06 * e;
+          r.body.rotation.z = 0.20 * (1 - e);
+          r.torso.rotation.y = 1.00 * (1 - e) - 0.22 * e;
           r.torso.rotation.x = 0.20 * (1 - e);
-          rShX = -0.64 + (-0.45 - -0.64) * e;
-          rShY = 0.72 * (1 - e);
-          rShZ = 0.40 + (-0.18 - 0.40) * e;
-          swX = 0.72 + (0.35 - 0.72) * e;
+          r.leftLeg.rotation.x = 0.43 * (1 - e);
+          r.rightLeg.rotation.x = -0.40 * (1 - e);
+          rShX = -0.66 + (-0.52 - -0.66) * e;
+          rShY = 0.72 * (1 - e) + 0.12 * e;
+          rShZ = 0.38 + (-0.22 - 0.38) * e;
+          swX = 0.72 + (0.42 - 0.72) * e;
           swZ = 0.45 * (1 - e);
+          lShX = -0.82 + (-0.46 - -0.82) * e;
+          lShZ = 0.92 + (0.42 - 0.92) * e;
         }
       } else if (this.currentAttack === 'CRESCENT_WALTZ') {
-        const endSpin = 1.38 * 11.5;
-        const endTorsoY = Math.sin(endSpin) * 1.15;
-        const endRShZ = Math.cos(endSpin) * 0.92;
-        const endLShZ = -endRShZ;
-        if (t < 1.38) {
-          const intro = Math.min(1, t / 0.26);
-          const eIn = intro * intro * (3 - 2 * intro);
-          const spin = t * 11.5;
-          r.torso.rotation.y = Math.sin(spin) * 1.15 * eIn;
-          r.torso.rotation.x = 0.24 * eIn;
-          rShX = -0.45 + (-0.82 - -0.45) * eIn;
-          rShZ = -0.18 + (Math.cos(spin) * 0.92 - -0.18) * eIn;
-          swX = 0.35 + (1.05 - 0.35) * eIn;
-          lShX = -0.38 + (-0.82 - -0.38) * eIn;
-          lShZ = 0.28 + (-Math.cos(spin) * 0.92 - 0.28) * eIn;
-          dgX = 0.35 + (1.05 - 0.35) * eIn;
+        // TRUE 3-PIROUETTE BALLET WALTZ + DEEP ARABESQUE LUNGE FINISHER!
+        // Beat 1 (0.00->0.62s): Rising demi-pointe 360° right-rapier pirouette (left dagger arched high overhead!)
+        // Beat 2 (0.62->0.98s): Low crouched figure-skater REVERSE 360° left-dagger sweep!
+        // Beat 3 (0.98->1.36s): Airborne grand jeté 360° twin-wing ballet twirl!
+        // Beat 4 (1.36->1.88s): Poised en-garde beat -> deep full-extension fencer's arabesque lunge!
+        // Beat 5 (1.88->2.84s): Graceful curtain-call flourish back to neutral stance
+        if (t < 0.18) {
+          // Plié prep coil before launching into Waltz Beat 1!
+          const e = smoothstep(t / 0.18);
+          r.body.position.y = 1.30 - 0.16 * e;
+          r.body.rotation.z = -0.12 * e;
+          r.torso.rotation.x = 0.18 * e;
+          r.torso.rotation.y = -0.45 * e;
+          r.leftLeg.rotation.x = -0.42 * e;
+          r.rightLeg.rotation.x = 0.46 * e;
+          rShX = -0.52 + (-1.05 - -0.52) * e;
+          rShZ = -0.22 + (-0.85 - -0.22) * e;
+          swX = 0.42 + (0.78 - 0.42) * e;
+          lShX = -0.46 + (-1.95 - -0.46) * e;
+          lShZ = 0.42 + (0.55 - 0.42) * e;
+        } else if (t < 0.62) {
+          // Beat 1: Rising demi-pointe 360°+ pirouette sweeping right rapier dead-center across front during 0.44->0.62s!
+          const p = (t - 0.18) / 0.44;
+          const e = smoothstep(p);
+          const bIn = smoothstep(Math.min(1, p / 0.32));
+          r.body.position.y = 1.14 + 0.24 * Math.sin(p * Math.PI * 0.85);
+          r.body.rotation.y = e * Math.PI * 2.38;
+          r.body.rotation.z = -0.12 + 0.30 * Math.sin(p * Math.PI);
+          r.torso.rotation.x = 0.18 * (1 - e) + 0.14 * e;
+          r.torso.rotation.y = -0.45 * (1 - e) + 0.25 * e;
+          r.leftLeg.rotation.x = -0.42 * (1 - bIn) - 0.56 * Math.sin(p * Math.PI);
+          r.rightLeg.rotation.x = 0.46 + (0.22 - 0.46) * bIn;
+          r.capePivot.rotation.x = 0.94;
+          rShX = -1.05 + (-0.82 - -1.05) * bIn;
+          rShZ = -0.85 + (-0.78 - -0.85) * bIn;
+          swX = 0.78 + (1.34 - 0.78) * bIn;
+          swZ = -0.22 * bIn;
+          // Ballerina crown arm holding moonlit dagger gracefully overhead!
+          lShX = -1.95 + (-2.28 - -1.95) * bIn;
+          lShZ = 0.55 + (0.42 - 0.55) * bIn;
+          dgX = 0.36 + (0.32 - 0.36) * bIn;
+        } else if (t < 0.98) {
+          // Beat 2: Sweeping low figure-skater REVERSE pirouette slashing left Moonlit Dagger dead-center during 0.78->0.96s!
+          const p = (t - 0.62) / 0.36;
+          const e = smoothstep(p);
+          const bIn = smoothstep(Math.min(1, p / 0.36));
+          r.body.position.y = 1.249 - 0.189 * Math.sin(p * Math.PI * 0.75);
+          r.body.rotation.y = Math.PI * 2.38 + (-Math.PI * 0.42 - Math.PI * 2.38) * e;
+          r.body.rotation.z = -0.12 * (1 - bIn) - 0.24 * Math.sin(p * Math.PI);
+          r.torso.rotation.x = 0.14 + (0.32 - 0.14) * bIn;
+          r.torso.rotation.y = 0.25 + (-0.28 - 0.25) * bIn;
+          r.leftLeg.rotation.x = 0.35 * bIn;
+          r.rightLeg.rotation.x = 0.22 * (1 - bIn) - 0.64 * Math.sin(p * Math.PI);
+          r.capePivot.rotation.x = 0.98;
+          // Right rapier tucked gracefully back as counterweight while left dagger sweeps wide & low!
+          rShX = -0.82 + (-0.35 - -0.82) * bIn;
+          rShZ = -0.78 + (-1.14 - -0.78) * bIn;
+          swX = 1.34 + (0.55 - 1.34) * bIn;
+          swZ = -0.22 * (1 - bIn);
+          lShX = -2.28 + (-0.76 - -2.28) * bIn;
+          lShZ = 0.42 + (0.72 - 0.42) * bIn;
+          dgX = 0.32 + (1.36 - 0.32) * bIn;
+        } else if (t < 1.36) {
+          // Beat 3: Airy Grand Jeté Twin-Wing Ballet Twirl sweeping cleanly dead-center during 1.12->1.32s!
+          const p = (t - 0.98) / 0.38;
+          const e = smoothstep(p);
+          const bIn = smoothstep(Math.min(1, p / 0.34));
+          const lift = Math.sin(p * Math.PI);
+          r.body.position.y = 1.115 + (1.24 - 1.115) * bIn + lift * 0.34;
+          r.body.rotation.y = -Math.PI * 0.42 + (Math.PI * 2.36 - -Math.PI * 0.42) * e;
+          r.body.rotation.z = 0.20 * lift;
+          r.torso.rotation.x = 0.32 + (0.16 - 0.32) * bIn - 0.10 * lift;
+          r.torso.rotation.y = -0.28 * (1 - bIn);
+          r.leftLeg.rotation.x = 0.35 * (1 - bIn) - 0.68 * lift;
+          r.rightLeg.rotation.x = 0.68 * lift;
+          r.capePivot.rotation.x = 1.05;
+          // Twin blades spread wide like soaring silver-ice wings angled at chest level!
+          rShX = -0.35 + (-0.78 - -0.35) * bIn;
+          rShZ = -1.14 + (-0.78 - -1.14) * bIn;
+          swX = 0.55 + (1.38 - 0.55) * bIn;
+          lShX = -0.76 + (-0.78 - -0.76) * bIn;
+          lShZ = 0.72 + (0.78 - 0.72) * bIn;
+          dgX = 1.36 + (1.38 - 1.36) * bIn;
         } else if (t < 1.60) {
-          const p = (t - 1.38) / 0.22;
-          const e = p * p * (3 - 2 * p);
-          r.torso.rotation.y = endTorsoY + (-0.42 - endTorsoY) * e;
-          r.torso.rotation.x = 0.24 + (0.20 - 0.24) * e;
-          rShX = -0.82 + (-0.95 - -0.82) * e;
-          rShZ = endRShZ + (-0.18 - endRShZ) * e;
-          swX = 1.05 + (1.02 - 1.05) * e;
-          lShX = -0.82 + (-0.45 - -0.82) * e;
-          lShZ = endLShZ + (0.55 - endLShZ) * e;
-          dgX = 1.05 + (0.55 - 1.05) * e;
+          // Beat 4a: Crisp en-garde landing poise smoothly unwinding spin & drawing rapier horizontally back!
+          const e = smoothstep((t - 1.36) / 0.24);
+          r.body.position.y = 1.24 + (1.08 - 1.24) * e;
+          r.body.rotation.y = Math.PI * 0.36 * (1 - e);
+          r.torso.rotation.y = -0.74 * e;
+          r.torso.rotation.x = 0.16 + (0.26 - 0.16) * e;
+          r.leftLeg.rotation.x = -0.58 * e;
+          r.rightLeg.rotation.x = 0.64 * e;
+          rShX = -0.78 + (0.42 - -0.78) * e;
+          rShZ = -0.78 + (-0.32 - -0.78) * e;
+          swX = 1.38 + (-(0.26 + 0.42) + 0.04 - 1.38) * e;
+          lShX = -0.78 + (-1.92 - -0.78) * e;
+          lShZ = 0.78;
+          dgX = 1.38 + (0.45 - 1.38) * e;
         } else if (t < 1.88) {
-          const p = (t - 1.60) / 0.28;
-          const e = p * p * (3 - 2 * p);
-          r.torso.rotation.y = -0.42 + (0.35 - -0.42) * e;
-          r.torso.rotation.x = 0.20 + (0.28 - 0.20) * e;
-          rShX = -0.95 + (-1.12 - -0.95) * e;
-          rShZ = -0.18 + (0.14 - -0.18) * e;
-          swX = -(r.torso.rotation.x + rShX) + 0.24;
-          lShX = -0.45;
-          lShZ = 0.55 + (0.65 - 0.55) * e;
-          dgX = 0.55;
+          // Beat 4b: Deep full-extension balletic arabesque lunge driving silver rapier straight forward!
+          const p = Math.min(1, (t - 1.60) / 0.18);
+          const e = 1 - Math.pow(1 - p, 2.5);
+          r.body.position.y = 1.08;
+          r.torso.rotation.y = -0.74 + 1.04 * e;
+          r.torso.rotation.x = 0.26 + 0.14 * e;
+          r.leftLeg.rotation.x = -0.58 + (-0.84 - -0.58) * e;
+          r.rightLeg.rotation.x = 0.64 + (0.88 - 0.64) * e;
+          r.capePivot.rotation.x = 0.88;
+          rShX = 0.42 + (-1.46 - 0.42) * e;
+          rShY = 0.18 * e;
+          rShZ = -0.32 + 0.26 * e;
+          swX = -(r.torso.rotation.x + rShX) + 0.02;
+          lShX = -1.92 + (-1.38 - -1.92) * e;
+          lShZ = 0.78 + 0.34 * e;
+          dgX = 0.45;
         } else {
-          const p = Math.min(1, (t - 1.88) / 0.54);
-          const e = p * p * (3 - 2 * p);
-          r.torso.rotation.y = 0.35 * (1 - e);
-          r.torso.rotation.x = 0.28 * (1 - e);
-          rShX = -1.12 + (-0.45 - -1.12) * e;
-          rShZ = 0.14 + (-0.18 - 0.14) * e;
-          swX = 1.08 + (0.35 - 1.08) * e;
-          lShX = -0.45 + (-0.38 - -0.45) * e;
-          lShZ = 0.65 + (0.28 - 0.65) * e;
-          dgX = 0.55 + (0.35 - 0.55) * e;
+          // Beat 5: Graceful rising curtsy flourish back to neutral stance
+          const e = smoothstep(Math.min(1, (t - 1.88) / 0.66));
+          r.body.position.y = 1.08 + (1.30 - 1.08) * e;
+          r.torso.rotation.y = 0.30 * (1 - e) - 0.22 * e;
+          r.torso.rotation.x = 0.40 * (1 - e);
+          r.leftLeg.rotation.x = -0.84 * (1 - e);
+          r.rightLeg.rotation.x = 0.88 * (1 - e);
+          rShX = -1.46 + (-0.52 - -1.46) * e;
+          rShY = 0.18 * (1 - e) + 0.12 * e;
+          rShZ = -0.06 + (-0.22 - -0.06) * e;
+          swX = 1.08 * (1 - e) + 0.42 * e;
+          lShX = -1.38 + (-0.46 - -1.38) * e;
+          lShZ = 1.12 + (0.42 - 1.12) * e;
+          dgX = 0.45 + (0.36 - 0.45) * e;
         }
       } else if (this.currentAttack === 'BACKFLIP_DART') {
+        // Acrobat somersault -> crisp right-hand crescent flick -> graceful 360° pirouette -> sweeping left-hand finale!
         if (t < 0.44) {
           const p = t / 0.44;
           const eIn = Math.min(1, t / 0.12);
           r.body.rotation.x = -p * Math.PI * 2;
-          // Tuck blades closely alongside body during the aerial flip so rapier never clips underground!
-          rShX = -0.45 + (-0.25 - -0.45) * eIn;
-          rShZ = -0.18 + (-0.55 - -0.18) * eIn;
-          swX = 0.35 + (-0.35 - 0.35) * eIn;
-          lShX = -0.38 + (-0.25 - -0.38) * eIn;
-          lShZ = 0.28 + (0.55 - 0.28) * eIn;
-          dgX = 0.35 + (-0.35 - 0.35) * eIn;
-        } else if (t < 0.62) {
-          const e = smoothstep((t - 0.44) / 0.18);
+          r.torso.rotation.y = -0.68 * smoothstep(Math.max(0, (t - 0.22) / 0.22));
+          r.capePivot.rotation.x = 1.05;
+          r.leftLeg.rotation.x = -0.52 * Math.sin(p * Math.PI);
+          r.rightLeg.rotation.x = 0.52 * Math.sin(p * Math.PI);
+          rShX = -0.52 + (-0.25 - -0.52) * eIn;
+          rShZ = -0.22 + (-0.55 - -0.22) * eIn;
+          swX = 0.42 + (-0.35 - 0.42) * eIn;
+          lShX = -0.46 + (-0.25 - -0.46) * eIn;
+          lShZ = 0.42 + (0.55 - 0.42) * eIn;
+          dgX = 0.36 + (-0.35 - 0.36) * eIn;
+        } else if (t < 0.72) {
+          // Dart 1: Crisp right-hand horizontal crescent whip (t = 0.54s) with skater lean!
+          const e = smoothstep((t - 0.44) / 0.24);
+          r.body.position.y = 1.30 - 0.12 * Math.sin(e * Math.PI);
+          r.body.rotation.z = 0.18 * Math.sin(e * Math.PI);
           r.torso.rotation.x = 0.18 * e;
-          rShX = -0.25 + (-0.95 - -0.25) * e;
-          rShZ = -0.55 + (-0.18 - -0.55) * e;
-          swX = -0.35 + (1.0 - -0.35) * e;
-          lShX = -0.25 + (-0.95 - -0.25) * e;
-          lShZ = 0.55 + (0.28 - 0.55) * e;
-          dgX = -0.35 + (1.0 - -0.35) * e;
-        } else if (t < 1.44) {
-          const flick = Math.sin(Math.min(1, (t - 0.62) / 0.82) * Math.PI * 2);
-          r.torso.rotation.y = flick * 0.72;
+          r.torso.rotation.y = -0.68 + 1.48 * e;
+          r.leftLeg.rotation.x = -0.38 * e;
+          r.rightLeg.rotation.x = 0.44 * e;
+          rShX = -0.25 + (-1.12 - -0.25) * e;
+          rShZ = -0.55 + (0.68 - -0.55) * e;
+          swX = -0.35 + (1.02 - -0.35) * e;
+          lShX = -0.25 + (-1.68 - -0.25) * e;
+          lShZ = 0.55 + (0.68 - 0.55) * e;
+          dgX = -0.35 + (0.55 - -0.35) * e;
+        } else if (t < 1.24) {
+          // Graceful 360° moonlit setup pirouette leading into Dart 2!
+          const p = (t - 0.72) / 0.52;
+          const e = smoothstep(p);
+          const bIn = smoothstep(Math.min(1, p / 0.25));
+          r.body.position.y = 1.30 + 0.16 * Math.sin(p * Math.PI);
+          r.body.rotation.y = -e * Math.PI * 2;
+          r.body.rotation.z = -0.20 * Math.sin(p * Math.PI);
           r.torso.rotation.x = 0.18;
-          rShX = -0.95;
-          rShZ = -0.18 - 0.52 * flick;
-          swX = 1.0;
-          lShX = -0.95;
-          lShZ = 0.28 + 0.52 * flick;
-          dgX = 1.0;
+          r.torso.rotation.y = 0.80 * (1 - e) + 0.65 * e;
+          r.leftLeg.rotation.x = -0.38 * (1 - bIn) - 0.45 * Math.sin(p * Math.PI);
+          r.rightLeg.rotation.x = 0.44 + (0.32 - 0.44) * bIn;
+          r.capePivot.rotation.x = 0.92;
+          rShX = -1.12 + (-1.75 - -1.12) * e;
+          rShZ = 0.68 + (-0.88 - 0.68) * e;
+          swX = 1.02 + (0.45 - 1.02) * e;
+          lShX = -1.68 + (-1.15 - -1.68) * e;
+          lShZ = 0.68 + (0.95 - 0.68) * e;
+          dgX = 0.55 + (0.98 - 0.55) * e;
+        } else if (t < 1.56) {
+          // Dart 2: Sweeping left-hand crescent flourish (t = 1.24s) with outstretched dancer finale!
+          const e = smoothstep((t - 1.24) / 0.28);
+          r.body.position.y = 1.30 - 0.10 * Math.sin(e * Math.PI);
+          r.body.rotation.z = -0.18 * Math.sin(e * Math.PI);
+          r.torso.rotation.x = 0.18 + 0.08 * e;
+          r.torso.rotation.y = 0.65 - 1.45 * e;
+          r.leftLeg.rotation.x = 0.45 * e;
+          r.rightLeg.rotation.x = 0.32 + (-0.42 - 0.32) * e;
+          r.capePivot.rotation.x = 0.78;
+          rShX = -1.75 + (-0.85 - -1.75) * e;
+          rShZ = -0.88 + (-0.62 - -0.88) * e;
+          swX = 0.45 + (0.62 - 0.45) * e;
+          lShX = -1.15 + (-1.05 - -1.15) * e;
+          lShZ = 0.95 + (-0.52 - 0.95) * e;
+          dgX = 0.98;
         } else {
-          const e = smoothstep((t - 1.44) / 0.44);
-          r.torso.rotation.x = 0.18 * (1 - e);
-          rShX = -0.95 + (-0.45 - -0.95) * e;
-          rShZ = -0.18;
-          swX = 1.0 + (0.35 - 1.0) * e;
-          lShX = -0.95 + (-0.38 - -0.95) * e;
-          lShZ = 0.28;
-          dgX = 1.0 + (0.35 - 1.0) * e;
+          const e = smoothstep(Math.min(1, (t - 1.56) / 0.52));
+          r.torso.rotation.x = 0.26 * (1 - e);
+          r.torso.rotation.y = -0.80 * (1 - e) - 0.22 * e;
+          r.leftLeg.rotation.x = 0.45 * (1 - e);
+          r.rightLeg.rotation.x = -0.42 * (1 - e);
+          rShX = -0.85 + (-0.52 - -0.85) * e;
+          rShZ = -0.62 + (-0.22 - -0.62) * e;
+          swX = 0.62 + (0.42 - 0.62) * e;
+          lShX = -1.05 + (-0.46 - -1.05) * e;
+          lShZ = -0.52 + (0.42 - -0.52) * e;
+          dgX = 0.98 + (0.36 - 0.98) * e;
         }
       }
     }
@@ -1538,5 +1744,10 @@ export class VeyraController {
     r.swordPivot.rotation.set(swX, swY, swZ);
     r.leftShoulder.rotation.set(lShX, lShY, lShZ);
     r.daggerPivot.rotation.set(dgX, 0, dgZ);
+    if (dt > 0) {
+      const targetCapeX = r.capePivot.rotation.x;
+      this._capeX += (targetCapeX - this._capeX) * (1 - Math.exp(-14 * dt));
+    }
+    r.capePivot.rotation.x = this._capeX;
   }
 }

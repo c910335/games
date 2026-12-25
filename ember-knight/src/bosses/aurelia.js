@@ -343,7 +343,7 @@ export class AureliaController extends BaseBossController {
       }
       if (t >= 0.48 && t <= 0.84) {
         trail = true;
-        this.pos.y = Math.sin(((t - 0.48) / 0.36) * Math.PI) * 1.15;
+        this.pos.y = Math.sin(((t - 0.48) / 0.36) * Math.PI) * 0.72;
         this.pos.addScaledVector(fwd, 13.5 * dt);
         if (t >= 0.52 && !this.swingFlags.h1) {
           if (this._tryBladeSegmentHit(player, { radius: 1.04, damage: p2 ? 225 : 185, staminaDrain: 36, parryable: true, knockback: 1.6 }, callbacks, dt)) {
@@ -445,10 +445,67 @@ export class AureliaController extends BaseBossController {
         pose.lShZ = lerp(0.78, 0.42, e);
       }
     } else if (this.currentAttack === 'HALBERD_JUDGMENT') {
-      if (t < 0.84) this._poseSlash1(pose, t, 0.50, 0.74, 0.50, 0.10);
-      else if (t < 1.42) this._poseSlash1(pose, t - 0.84, 0.24, 0.48, 0.24, 0.10);
-      else this._poseOverheadSlam(pose, t - 1.42, 0.30, 0.56, 0.64);
-      pose.wingSpread = 0.65;
+      if (t < 0.74) {
+        this._poseSlash1(pose, t, 0.50, 0.74, 0.50, 0.50);
+        pose.wingSpread = 0.70;
+      } else if (t < 1.42) {
+        // Hit 2: Graceful 360° Angelic Reverse Halberd Pirouette flowing seamlessly out of Hit 1's follow-through!
+        const lt = t - 0.74;
+        if (lt < 0.34) {
+          const e = smoothstep(lt / 0.34);
+          pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY + 0.16, e);
+          pose.bodyZ = lerp(0.14, -0.18, e);
+          pose.torsoY = lerp(0.82, 0.32, e);
+          pose.torsoX = lerp(0.24, 0.18, e);
+          pose.leftLegX = 0.46 * (1 - e);
+          pose.rightLegX = -0.44 * (1 - e);
+          pose.rShX = lerp(-0.68, -0.86, e);
+          pose.rShZ = lerp(0.56, -0.78, e);
+          pose.swX = lerp(0.92, 1.24, e);
+          pose.swZ = -0.32 * (1 - e);
+          pose.lShX = lerp(-0.18, -1.78, e);
+          pose.lShZ = lerp(0.65, 0.82, e);
+        } else if (lt <= 0.58) {
+          const p = (lt - 0.34) / 0.24;
+          const e = smoothstep(p);
+          pose.bodyY = this.baseBodyY + 0.16 * (1 - p * 0.5);
+          pose.bodyYRot = e * Math.PI * 2.24;
+          pose.bodyZ = lerp(-0.18, 0.18, e);
+          pose.torsoY = 0.32;
+          pose.torsoX = 0.18;
+          pose.leftLegX = -0.42 * Math.sin(p * Math.PI);
+          pose.rightLegX = 0.48 * Math.sin(p * Math.PI);
+          pose.rShX = -0.86;
+          pose.rShZ = -0.78;
+          pose.swX = 1.24;
+          pose.lShX = -1.78;
+          pose.lShZ = 0.82;
+        } else {
+          const e = smoothstep((lt - 0.58) / 0.10);
+          pose.bodyY = lerp(this.baseBodyY + 0.08, this.baseBodyY, e);
+          pose.bodyYRot = Math.PI * 0.24 * (1 - e);
+          pose.bodyZ = 0.18 * (1 - e);
+          pose.torsoY = 0.32 * (1 - e);
+          pose.torsoX = 0.18 * (1 - e);
+          pose.rShX = lerp(-0.86, -0.42, e);
+          pose.rShZ = lerp(-0.78, -0.18, e);
+          pose.swX = lerp(1.24, 0.30, e);
+          pose.lShX = lerp(-1.78, -0.35, e);
+          pose.lShZ = lerp(0.82, 0.25, e);
+        }
+        pose.wingSpread = 1.15;
+        pose.wingFlap = Math.sin(t * 14) * 0.42;
+      } else {
+        const lt3 = t - 1.42;
+        this._poseOverheadSlam(pose, lt3, 0.30, 0.56, 0.64);
+        if (lt3 < 0.30) {
+          pose.bodyY += 0.22 * smoothstep(lt3 / 0.30);
+        } else if (lt3 < 0.56) {
+          pose.bodyY += 0.22 * (1 - smoothstep((lt3 - 0.30) / 0.26));
+        }
+        pose.wingSpread = 0.95;
+        pose.wingFlap = lt3 < 0.56 ? Math.sin(t * 15) * 0.45 : 0.12;
+      }
     } else if (this.currentAttack === 'RADIANT_THRUST') {
       this._poseThrustLunge(pose, t, 0.56, 0.86, 0.70);
       pose.wingSpread = 0.85;
@@ -462,34 +519,64 @@ export class AureliaController extends BaseBossController {
     } else if (this.currentAttack === 'SERAPH_SWOOP_CLEAVE') {
       if (t < 0.84) {
         this._poseSlash1(pose, t, 0.48, 0.84, 0.48, 0.20);
+        if (t < 0.48) {
+          pose.bodyZ = -0.18 * smoothstep(t / 0.48);
+        } else {
+          // Aerodynamic low Valkyrie swoop-dive: glide above floor while angling halberd cleanly through chest height!
+          const p = (t - 0.48) / 0.36;
+          const swoop = Math.sin(p * Math.PI);
+          pose.bodyZ = lerp(-0.18, 0.24, smoothstep(p));
+          pose.torsoX += 0.16 * swoop;
+          pose.rShX += 0.12 * swoop;
+          pose.swX += 0.18 * swoop;
+        }
       } else if (t < 1.12) {
-        // Smooth coil from Hit 1 follow-through directly into Hit 2 rising golden cleave!
+        // Bank smoothly into reverse Valkyrie backhand coil at chest height!
         const e = smoothstep((t - 0.84) / 0.28);
-        pose.torsoY = lerp(0.82, -0.68, e);
-        pose.torsoX = lerp(0.24, -0.04, e);
-        pose.rShX = lerp(-0.68, -1.55, e);
-        pose.rShZ = lerp(0.56, -0.76, e);
-        pose.swX = lerp(0.92, 0.35, e);
-        pose.swZ = lerp(-0.32, 0.24, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.04, e);
+        pose.bodyZ = lerp(0.24, -0.22, e);
+        pose.torsoY = lerp(0.82, 1.02, e);
+        pose.torsoX = lerp(0.24, 0.22, e);
+        pose.leftLegX = lerp(0.46, -0.38, e);
+        pose.rightLegX = lerp(-0.44, 0.42, e);
+        pose.rShX = lerp(-0.68, -0.64, e);
+        pose.rShZ = lerp(0.56, 0.78, e);
+        pose.swX = lerp(0.92, 0.96, e);
+        pose.swZ = lerp(-0.32, -0.18, e);
+        pose.lShX = lerp(-0.18, -1.45, e);
+        pose.lShZ = lerp(0.65, 0.82, e);
       } else if (t <= 1.38) {
+        // Hit 2: Sweeping reverse rising golden backhand cleave cleanly through chest height!
         const e = smoothstep((t - 1.12) / 0.26);
-        pose.torsoY = lerp(-0.68, 0.82, e);
-        pose.torsoX = lerp(-0.04, 0.24, e);
-        pose.rShX = lerp(-1.55, -0.68, e);
-        pose.rShZ = lerp(-0.76, 0.56, e);
-        pose.swX = lerp(0.35, 0.92, e);
-        pose.swZ = lerp(0.24, -0.32, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.04, this.baseBodyY - 0.14, e);
+        pose.bodyZ = lerp(-0.22, 0.22, e);
+        pose.torsoY = lerp(1.02, -0.88, e);
+        pose.torsoX = lerp(0.22, 0.14, e);
+        pose.leftLegX = lerp(-0.38, 0.44, e);
+        pose.rightLegX = lerp(0.42, -0.42, e);
+        pose.rShX = lerp(-0.64, -0.86, e);
+        pose.rShZ = lerp(0.78, -0.76, e);
+        pose.swX = lerp(0.96, 1.02, e);
+        pose.swZ = lerp(-0.18, 0.24, e);
+        pose.lShX = lerp(-1.45, -0.45, e);
+        pose.lShZ = 0.82;
       } else {
         const e = smoothstep((t - 1.38) / 0.64);
-        pose.torsoY = 0.82 * (1 - e);
-        pose.torsoX = 0.24 * (1 - e);
-        pose.rShX = lerp(-0.68, -0.62, e);
-        pose.rShZ = lerp(0.56, -0.32, e);
-        pose.swX = lerp(0.92, -0.45, e);
-        pose.swZ = -0.32 * (1 - e);
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY, e);
+        pose.bodyZ = 0.22 * (1 - e);
+        pose.torsoY = -0.88 * (1 - e);
+        pose.torsoX = 0.14 * (1 - e);
+        pose.leftLegX = 0.44 * (1 - e);
+        pose.rightLegX = -0.42 * (1 - e);
+        pose.rShX = lerp(-0.86, -0.62, e);
+        pose.rShZ = lerp(-0.76, -0.32, e);
+        pose.swX = lerp(1.02, -0.45, e);
+        pose.swZ = 0.24 * (1 - e);
+        pose.lShX = lerp(-0.45, -0.22, e);
+        pose.lShZ = lerp(0.82, 0.42, e);
       }
-      pose.wingSpread = 1.05;
-      pose.wingFlap = Math.sin(t * 14) * 0.45;
+      pose.wingSpread = 1.08;
+      pose.wingFlap = Math.sin(t * 14) * 0.48;
     } else if (this.currentAttack === 'JUDGMENT_SPEAR_RAIN') {
       const e = t < 0.54 ? smoothstep(t / 0.54) : t > 2.52 ? 1 - smoothstep((t - 2.52) / 0.60) : 1;
       pose.torsoX = -0.14 * e;

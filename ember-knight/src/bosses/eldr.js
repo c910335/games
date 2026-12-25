@@ -530,8 +530,11 @@ export class EldrController extends BaseBossController {
     if (this.currentAttack === 'GLACIAL_SHIELD_SLAM') {
       if (t < 0.68) {
         const e = smoothstep(t / 0.68);
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.06, e);
         pose.torsoX = -0.22 * e;
         pose.torsoY = lerp(-0.18, -0.42, e);
+        pose.leftLegX = -0.26 * e;
+        pose.rightLegX = 0.28 * e;
         pose.lShX = lerp(-0.58, -2.32, e);
         pose.lShY = lerp(-0.18, -0.22, e);
         pose.lShZ = lerp(0.08, -0.28, e);
@@ -543,9 +546,11 @@ export class EldrController extends BaseBossController {
         pose.swX = 0.45;
       } else if (t <= 0.94) {
         const e = smoothstep((t - 0.68) / 0.26);
-        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.22, e);
+        pose.bodyY = lerp(this.baseBodyY + 0.06, this.baseBodyY - 0.24, e);
         pose.torsoX = lerp(-0.22, 0.42, e);
         pose.torsoY = lerp(-0.42, 0.12, e);
+        pose.leftLegX = lerp(-0.26, -0.58, e);
+        pose.rightLegX = lerp(0.28, 0.62, e);
         pose.lShX = lerp(-2.32, -0.86, e);
         pose.lShY = lerp(-0.22, -0.18, e);
         pose.lShZ = lerp(-0.28, -0.12, e);
@@ -557,9 +562,11 @@ export class EldrController extends BaseBossController {
         pose.swX = 0.45;
       } else if (t < 1.34) {
         const e = smoothstep((t - 0.94) / 0.40);
-        pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.24, this.baseBodyY - 0.06, e);
         pose.torsoX = lerp(0.42, -0.04, e);
         pose.torsoY = lerp(0.12, -0.68, e);
+        pose.leftLegX = lerp(-0.58, -0.24, e);
+        pose.rightLegX = lerp(0.62, 0.28, e);
         pose.lShX = lerp(-0.86, -0.58, e);
         pose.lShY = -0.18;
         pose.lShZ = lerp(-0.12, 0.08, e);
@@ -572,8 +579,12 @@ export class EldrController extends BaseBossController {
         pose.swZ = -0.58 * e;
       } else if (t <= 1.60) {
         const e = smoothstep((t - 1.34) / 0.26);
+        pose.bodyY = lerp(this.baseBodyY - 0.06, this.baseBodyY - 0.14, e);
+        pose.bodyZ = 0.12 * e;
         pose.torsoX = lerp(-0.04, 0.24, e);
         pose.torsoY = lerp(-0.68, 0.82, e);
+        pose.leftLegX = lerp(-0.24, 0.42, e);
+        pose.rightLegX = lerp(0.28, -0.40, e);
         pose.lShX = -0.58;
         pose.lShY = -0.18;
         pose.lShZ = 0.08;
@@ -586,8 +597,12 @@ export class EldrController extends BaseBossController {
         pose.swZ = lerp(-0.58, -0.22, e);
       } else {
         const e = smoothstep((t - 1.60) / 0.66);
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY, e);
+        pose.bodyZ = 0.12 * (1 - e);
         pose.torsoX = 0.24 * (1 - e);
         pose.torsoY = lerp(0.82, -0.18, e);
+        pose.leftLegX = 0.42 * (1 - e);
+        pose.rightLegX = -0.40 * (1 - e);
         pose.lShX = -0.58;
         pose.lShY = -0.18;
         pose.lShZ = 0.08;
@@ -600,7 +615,6 @@ export class EldrController extends BaseBossController {
         pose.swZ = -0.22 * (1 - e);
       }
     } else if (this.currentAttack === 'AXE_CLEAVE') {
-      pose.shX = 0.32;
       if (t < 0.94) {
         this._poseSlash1(pose, t, 0.60, 0.84, 0.60, 0.10);
         // Align frost greataxe cutting edge cleanly along the diagonal-horizontal sweep arc!
@@ -612,11 +626,21 @@ export class EldrController extends BaseBossController {
         this._poseOverheadSlam(pose, t2, 0.34, 0.60, 0.70);
         if (t2 < 0.34) pose.swZ = lerp(-0.52, -Math.PI * 0.5, smoothstep(t2 / 0.34));
       }
+      // Keep Eldr's Glacial Tower Shield locked upright & braced in disciplined hoplite guard!
+      pose.lShX = -0.62;
+      pose.lShY = -0.16;
+      pose.lShZ = 0.12;
+      pose.shX = 0.58;
+      pose.shY = 0.12;
+      pose.shZ = -0.06;
     } else if (this.currentAttack === 'SHIELD_BASH') {
       if (t < 0.54) {
         const e = smoothstep(t / 0.54);
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.14, e);
         pose.torsoY = lerp(-0.18, -0.48, e);
         pose.torsoX = 0.16 * e;
+        pose.leftLegX = -0.34 * e;
+        pose.rightLegX = 0.38 * e;
         pose.lShX = lerp(-0.58, -1.20, e);
         pose.lShY = lerp(-0.18, -0.42, e);
         pose.lShZ = lerp(0.08, -0.34, e);
@@ -625,8 +649,11 @@ export class EldrController extends BaseBossController {
         pose.shZ = lerp(-0.06, 0.16, e);
       } else if (t <= 0.84) {
         const e = smoothstep((t - 0.54) / 0.30);
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.22, e);
         pose.torsoY = lerp(-0.48, 0.28, e);
         pose.torsoX = lerp(0.16, 0.32, e);
+        pose.leftLegX = lerp(-0.34, -0.62, e);
+        pose.rightLegX = lerp(0.38, 0.66, e);
         pose.lShX = lerp(-1.20, -1.42, e);
         pose.lShY = lerp(-0.42, -0.18, e);
         pose.lShZ = lerp(-0.34, 0.12, e);
@@ -635,8 +662,11 @@ export class EldrController extends BaseBossController {
         pose.shZ = lerp(0.16, -0.04, e);
       } else {
         const e = smoothstep((t - 0.84) / 0.74);
+        pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY, e);
         pose.torsoY = lerp(0.28, -0.18, e);
         pose.torsoX = 0.32 * (1 - e);
+        pose.leftLegX = -0.62 * (1 - e);
+        pose.rightLegX = 0.66 * (1 - e);
         pose.lShX = lerp(-1.42, -0.58, e);
         pose.lShY = -0.18;
         pose.lShZ = lerp(0.12, 0.08, e);
@@ -645,15 +675,25 @@ export class EldrController extends BaseBossController {
         pose.shZ = lerp(-0.04, -0.06, e);
       }
     } else if (this.currentAttack === 'FROST_SPIKES') {
-      pose.shX = 0.32;
       this._posePlungeGround(pose, t, 0.58, 0.84, 0.86);
+      pose.lShX = -0.62;
+      pose.lShY = -0.16;
+      pose.lShZ = 0.12;
+      pose.shX = 0.58;
+      pose.shY = 0.12;
+      pose.shZ = -0.06;
     } else if (this.currentAttack === 'GLACIAL_WAVE') {
-      pose.shX = 0.32;
       this._poseSlash1(pose, t, 0.58, 0.84, 0.58, 0.68);
       // Align greataxe blade cleanly along the sweeping glacial wave arc!
       if (t < 0.58) pose.swZ = -0.58 * smoothstep(t / 0.58);
       else if (t <= 0.84) pose.swZ = lerp(-0.58, -0.22, smoothstep((t - 0.58) / 0.26));
       else pose.swZ = -0.22 * (1 - smoothstep((t - 0.84) / 0.68));
+      pose.lShX = -0.62;
+      pose.lShY = -0.16;
+      pose.lShZ = 0.12;
+      pose.shX = 0.58;
+      pose.shY = 0.12;
+      pose.shZ = -0.06;
     }
   }
 }

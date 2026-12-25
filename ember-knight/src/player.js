@@ -18,10 +18,10 @@ export class PlayerController {
     this.maxStamina = 100;
     this.maxFlasks = 3;
 
-    // Single source of truth for Parry timing (animation, glow, and hitbox are 100% locked to these)
-    this.parryStartup = 0.08;
-    this.parryActiveEnd = 0.34;
-    this.parryDuration = 0.56;
+    // Single source of truth for Parry timing (60fps frame-tuned: 10f startup 0.167s, 12f active 0.200s -> 0.367s, 0.253s recovery)
+    this.parryStartup = 0.167;
+    this.parryActiveEnd = 0.367;
+    this.parryDuration = 0.62;
 
     this.reset();
   }
@@ -116,7 +116,12 @@ export class PlayerController {
       lShZ: 0.2,
       shRotX: 0.25,
       shRotY: 0.3,
+      shRotZ: 0,
+      leftLegX: 0,
+      rightLegX: 0,
     };
+    this._capeX = 0.12;
+    this.rollExitRotX = 0;
     this.blendFrom = { ...this.curPose };
     this.blendTimer = 1;
     this.blendDuration = 0.001;
@@ -126,6 +131,13 @@ export class PlayerController {
 
   _beginPoseBlend(duration = 0.14) {
     this.blendFrom = { ...this.curPose };
+    if (this.state === 'ROLL') {
+      // Capture shortest signed residual somersault pitch so early ROLL -> ROLL_ATTACK cancel rolls smoothly upright!
+      const raw = this.rig.body.rotation.x;
+      this.rollExitRotX = ((((raw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+    } else {
+      this.rollExitRotX = 0;
+    }
     this.blendTimer = 0;
     this.blendDuration = Math.max(0.001, duration);
   }
@@ -493,7 +505,7 @@ export class PlayerController {
         this.state = 'IDLE';
       }
     } else if (this.state === 'PARRY') {
-      if (boss && this.stateTimer < 0.14 && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.5)) {
+      if (boss && this.stateTimer < this.parryStartup && (input.lockedOn || this.pos.distanceTo(boss.pos) < 4.5)) {
         const targetYaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 16));
       }
@@ -1092,6 +1104,7 @@ export class PlayerController {
       this.vfx.spawnBurst(sparkPos, { count: 42, color: 0xffe27a, speed: 12, life: 0.62, size: 1.25 });
       this.vfx.spawnRing(this.pos, { color: 0xffe07d, startScale: 0.4, endScale: 5.8, life: 0.44, y: 1.15 });
       // Enter crisp deflection follow-through pose (cancellable into Riposte/move quickly)
+      this._beginPoseBlend(0.06);
       this.state = 'PARRY_SUCCESS';
       this.stateTimer = 0;
       this.stateDuration = 0.34;
@@ -1121,16 +1134,19 @@ export class PlayerController {
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const facingThreat = fwd.dot(toBoss) > -0.15;
 
-    // 1b. Check Partial Parry! (Souls-style: hitting an unparryable attack during active parry frames,
-    // or grazing the late edge of a parryable attack -> partial damage reduction, heavier stamina drain than Block!)
+    // 1b. Check Partial Parry! (Souls-style: raised-shield startup guard, hitting an unparryable attack
+    // during active parry frames, or grazing the late edge -> partial damage reduction, heavier stamina drain than Block!)
     const isUnparryableActiveHit = !parryable && this.isParryActive();
+    const isEarlyParryStartup =
+      this.state === 'PARRY' &&
+      this.stateTimer < this.parryStartup;
     const isLateParryGraze =
       parryable &&
       this.state === 'PARRY' &&
       this.stateTimer > this.parryActiveEnd &&
-      this.stateTimer <= this.parryActiveEnd + 0.09;
+      this.stateTimer <= this.parryActiveEnd + 0.06;
 
-    if (facingThreat && (isUnparryableActiveHit || isLateParryGraze)) {
+    if (facingThreat && (isUnparryableActiveHit || isEarlyParryStartup || isLateParryGraze)) {
       const partialDmgRatio = fire ? 0.5 : 0.45;
       const partialDamage = Math.round(damage * partialDmgRatio);
       const heavyStaminaDrain = Math.round(staminaDrain * 1.55);
@@ -1388,6 +1404,7 @@ export class PlayerController {
     let lShZ = 0.2;
     let shRotX = 0.25;
     let shRotY = 0.3;
+    let shRotZ = 0;
 
     // Leg walk cycle
     const legSwing = Math.sin(this.walkCycle) * 0.58;
@@ -1397,217 +1414,306 @@ export class PlayerController {
 
     if (this.state === 'IDLE') {
       if (this.isBlocking) {
-        // Shield raised upright squarely across the knight's chest
+        // Disciplined upright Knight Kite-Shield Guard: front emblem 100% straight forward, tip vertical across center-chest!
+        torsoX = 0.08;
+        torsoY = -0.34;
         lShX = -1.18;
-        lShY = -0.62;
-        lShZ = -0.15;
-        shRotX = 1.12;
-        shRotY = -0.28;
+        lShY = -0.20;
+        lShZ = -0.58;
+        shRotX = 0.927;
+        shRotY = 0.934;
+        shRotZ = 0.203;
         rShX = -0.52;
-        torsoY = 0.2;
       } else if (this.isSprinting) {
-        torsoX = 0.25;
-        rShX = 0.45;
+        // Athletic Souls-like forward-leaning sprint: sword swept back along hip, shield tucked tight to flank!
+        torsoX = 0.28;
+        torsoY = Math.sin(this.walkCycle) * 0.10;
+        rShX = 0.56;
+        rShZ = -0.28;
+        swX = 0.52;
+        lShX = -0.68 + Math.sin(this.walkCycle) * 0.14;
+        lShY = -0.18;
+        lShZ = 0.32;
+        shRotX = 0.45;
       }
     } else if (this.state === 'ROLL') {
+      // Dynamic athletic shoulder-tuck combat roll: crouch -> tight tucked somersault -> agile landing stride!
       const t = this.stateTimer / this.stateDuration;
+      const tuck = Math.sin(t * Math.PI);
       r.body.rotation.x = t * Math.PI * 2;
-      bodyY = 0.92 - Math.sin(t * Math.PI) * 0.34;
-      r.leftLeg.rotation.x = 0.9;
-      r.rightLeg.rotation.x = 0.9;
-      rShX = -1.1;
-      lShX = -1.1;
+      bodyY = 0.92 - tuck * 0.36;
+      torsoX = 0.28 * tuck;
+      r.leftLeg.rotation.x = 1.05 * tuck - 0.22 * (1 - tuck) * (t > 0.5 ? 1 : 0);
+      r.rightLeg.rotation.x = 0.82 * tuck + 0.26 * (1 - tuck) * (t > 0.5 ? 1 : 0);
+      rShX = -0.35 + (0.48 - -0.35) * tuck;
+      rShZ = -0.18 - 0.35 * tuck;
+      swX = 0.25 + 0.55 * tuck;
+      lShX = -0.38 + (-1.18 - -0.38) * tuck;
+      lShZ = 0.20 - 0.48 * tuck;
+      shRotX = 0.25 + 0.72 * tuck;
     } else if (this.state === 'ROLL_ATTACK') {
-      // Crisp crouched spring-poke thrust out of roll (翻滾突刺)!
+      // Crisp crouched spring-poke thrust out of roll (翻滾突刺) with grounded deep lunge footwork!
       const t = this.stateTimer / this.stateDuration;
       if (t < 0.22) {
         const e = t / 0.22;
-        bodyY = 0.78 + 0.06 * e;
+        bodyY = 0.76 + 0.06 * e;
         torsoX = 0.34;
-        torsoY = -0.42 * e;
+        torsoY = -0.44 * e;
+        r.leftLeg.rotation.x = -0.58 * e;
+        r.rightLeg.rotation.x = 0.62 * e;
         rShX = -0.65 - 0.35 * e;
         rShY = 0.15;
         rShZ = -0.15;
         swX = 0.85;
-        lShX = -0.55;
-        lShZ = 0.42;
+        lShX = -0.58;
+        lShZ = 0.38;
       } else if (t < 0.56) {
         const s = (t - 0.22) / 0.34;
         const e = 1 - Math.pow(1 - s, 2.5);
-        bodyY = 0.84 + 0.06 * e;
-        torsoX = 0.34 - 0.12 * e;
-        torsoY = -0.42 + 0.84 * e;
+        bodyY = 0.82 + 0.06 * e;
+        torsoX = 0.34 - 0.10 * e;
+        torsoY = -0.44 + 0.88 * e;
+        r.leftLeg.rotation.x = -0.58 - 0.24 * e;
+        r.rightLeg.rotation.x = 0.62 + 0.24 * e;
+        r.capePivot.rotation.x = 0.72 * e + 0.25;
         rShX = -1.00 - 0.62 * e;
         rShY = 0.15 + 0.12 * e;
         rShZ = -0.15 + 0.12 * e;
         swX = 0.85 + 0.62 * e;
-        lShX = -0.55 + 0.35 * e;
-        lShZ = 0.42 + 0.25 * e;
+        lShX = -0.58 + 0.42 * e;
+        lShZ = 0.38 + 0.42 * e;
       } else {
         const rec = (t - 0.56) / 0.44;
         const e = rec * rec * (3 - 2 * rec);
-        bodyY = 0.90 + 0.02 * e;
-        torsoX = 0.22 * (1 - e);
-        torsoY = 0.42 * (1 - e);
+        bodyY = 0.88 + 0.04 * e;
+        torsoX = 0.24 * (1 - e);
+        torsoY = 0.44 * (1 - e);
+        r.leftLeg.rotation.x = -0.82 * (1 - e);
+        r.rightLeg.rotation.x = 0.86 * (1 - e);
         rShX = -1.62 + (-0.35 - -1.62) * e;
         rShY = 0.27 * (1 - e);
         rShZ = -0.03 + (-0.18 - -0.03) * e;
         swX = 1.47 + (0.25 - 1.47) * e;
-        lShX = -0.20 + (-0.38 - -0.20) * e;
-        lShZ = 0.67 + (0.20 - 0.67) * e;
+        lShX = -0.16 + (-0.38 - -0.16) * e;
+        lShZ = 0.80 + (0.20 - 0.80) * e;
       }
     } else if (this.state === 'RUN_ATTACK') {
-      // High-momentum running lunge diagonal cleave (衝刺突進斬)!
+      // High-momentum running lunge diagonal cleave (衝刺突進斬) with explosive stride & shield counterweight!
       const t = this.stateTimer / this.stateDuration;
       if (t < 0.22) {
         const e = t / 0.22;
-        bodyY = 0.86;
-        torsoX = 0.28 * e;
+        bodyY = 0.86 - 0.04 * e;
+        torsoX = 0.28;
         torsoY = -0.78 * e;
+        r.leftLeg.rotation.x = -0.56 * e;
+        r.rightLeg.rotation.x = 0.60 * e;
+        r.capePivot.rotation.x = 0.62 + 0.20 * e;
         rShX = -1.75 * e - 0.35 * (1 - e);
         rShY = -0.52 * e;
         rShZ = -0.68 * e;
         swX = 0.25 + 0.18 * e;
         swZ = -0.48 * e;
+        lShX = -0.38 + (-0.82 - -0.38) * e;
+        lShZ = 0.20 + (-0.18 - 0.20) * e;
       } else if (t < 0.58) {
         const s = (t - 0.22) / 0.36;
         const e = 1 - Math.pow(1 - s, 2.3);
-        bodyY = 0.86 + 0.04 * e;
+        bodyY = 0.82 + 0.06 * e;
         torsoX = 0.28 + 0.12 * e;
         torsoY = -0.78 + 1.62 * e;
+        r.leftLeg.rotation.x = -0.56 + 1.08 * e;
+        r.rightLeg.rotation.x = 0.60 - 1.10 * e;
+        r.capePivot.rotation.x = 0.82 + 0.16 * Math.sin(e * Math.PI);
         rShX = -1.75 + 1.45 * e;
         rShY = -0.52 + 1.56 * e;
         rShZ = -0.68 + 1.32 * e;
         swX = 0.43 + 0.24 * e;
         swZ = -0.48 + 1.04 * e;
+        lShX = -0.82 + (-0.14 - -0.82) * e;
+        lShZ = -0.18 + (0.78 - -0.18) * e;
       } else {
         const rec = (t - 0.58) / 0.42;
         const e = rec * rec * (3 - 2 * rec);
-        bodyY = 0.90 + 0.02 * e;
+        bodyY = 0.88 + 0.04 * e;
         torsoX = 0.40 * (1 - e);
         torsoY = 0.84 * (1 - e);
+        r.leftLeg.rotation.x = 0.52 * (1 - e);
+        r.rightLeg.rotation.x = -0.50 * (1 - e);
         rShX = -0.30 + (-0.35 - -0.30) * e;
         rShY = 1.04 * (1 - e);
         rShZ = 0.64 + (-0.18 - 0.64) * e;
         swX = 0.67 + (0.25 - 0.67) * e;
         swZ = 0.56 * (1 - e);
+        lShX = -0.14 + (-0.38 - -0.14) * e;
+        lShZ = 0.78 + (0.20 - 0.78) * e;
       }
     } else if (this.state === 'LIGHT') {
       const t = this.stateTimer / this.stateDuration;
       if (this.comboStep === 1) {
-        // Hit 1: High-Right -> Low-Left Weighty Diagonal Cleave (右上往左下斜劈)
+        // Hit 1: High-Right -> Low-Left Weighty Diagonal Cleave (右上往左下斜劈) with grounded martial footwork & shield counterweight!
         if (t < 0.28) {
           const w = t / 0.28;
           const e = w * w * (3 - 2 * w);
+          bodyY = 0.92 - 0.04 * e;
           torsoY = -0.56 * e;
           torsoX = -0.09 * e;
-          rShX = -2.28;
-          rShY = -0.66;
-          rShZ = -0.58;
-          swX = 0.12;
-          swZ = -0.45;
+          r.leftLeg.rotation.x = -0.28 * e;
+          r.rightLeg.rotation.x = 0.32 * e;
+          rShX = -0.35 + (-2.28 - -0.35) * e;
+          rShY = -0.66 * e;
+          rShZ = -0.18 + (-0.58 - -0.18) * e;
+          swX = 0.25 + (0.12 - 0.25) * e;
+          swZ = -0.45 * e;
+          lShX = -0.38 + (-0.72 - -0.38) * e;
+          lShZ = 0.20 + (-0.12 - 0.20) * e;
         } else if (t < 0.62) {
           const s = (t - 0.28) / 0.34;
           const e = 1 - Math.pow(1 - s, 2.2);
+          bodyY = 0.88 - 0.05 * e;
           torsoY = -0.56 + 1.16 * e;
           torsoX = -0.09 + 0.29 * e;
+          r.leftLeg.rotation.x = -0.28 + 0.72 * e;
+          r.rightLeg.rotation.x = 0.32 - 0.74 * e;
+          r.capePivot.rotation.x = 0.45 + 0.28 * Math.sin(e * Math.PI);
           rShX = -2.28 + 1.92 * e;
           rShY = -0.66 + 1.58 * e;
           rShZ = -0.58 + 1.04 * e;
           swX = 0.12 + 0.22 * e;
           swZ = -0.45 + 0.96 * e;
+          lShX = -0.72 + (-0.20 - -0.72) * e;
+          lShZ = -0.12 + (0.70 - -0.12) * e;
         } else {
           // Settled low-left follow-through — feeds directly into Hit 2!
           const rec = (t - 0.62) / 0.38;
           const settle = rec * (2 - rec);
+          bodyY = 0.83 + 0.04 * settle;
           torsoY = 0.60 - 0.08 * settle;
           torsoX = 0.20 - 0.04 * settle;
+          r.leftLeg.rotation.x = 0.44 - 0.08 * settle;
+          r.rightLeg.rotation.x = -0.42 + 0.08 * settle;
           rShX = -0.36;
           rShY = 0.92 - 0.08 * settle;
           rShZ = 0.46;
           swX = 0.34;
           swZ = 0.51;
+          lShX = -0.20 + (-0.34 - -0.20) * settle;
+          lShZ = 0.70 + (0.58 - 0.70) * settle;
         }
       } else if (this.comboStep === 2) {
         // Hit 2: High-Left -> Low-Right Diagonal Cleave (承接第 1 擊左側順勢舉高，由左上往右下斜劈！)
         if (t < 0.28) {
           const w = t / 0.28;
           const e = w * w * (3 - 2 * w);
+          bodyY = 0.87 + 0.03 * e;
           torsoY = 0.54 + 0.06 * e;
           torsoX = 0.14 + (-0.09 - 0.14) * e;
+          r.leftLeg.rotation.x = 0.36 + (0.18 - 0.36) * e;
+          r.rightLeg.rotation.x = -0.34 + (-0.18 - -0.34) * e;
           rShX = -0.36 + (-2.22 - -0.36) * e;
           rShY = 0.86 + (0.74 - 0.86) * e;
           rShZ = 0.46 + (0.58 - 0.46) * e;
           swX = 0.34 + (0.14 - 0.34) * e;
           swZ = 0.50;
+          lShX = -0.34 + (-0.24 - -0.34) * e;
+          lShZ = 0.58 + (0.76 - 0.58) * e;
         } else if (t < 0.62) {
           const s = (t - 0.28) / 0.34;
           const e = 1 - Math.pow(1 - s, 2.2);
+          bodyY = 0.90 - 0.07 * e;
           torsoY = 0.60 - 1.18 * e;
           torsoX = -0.09 + 0.30 * e;
+          r.leftLeg.rotation.x = 0.18 + (-0.48 - 0.18) * e;
+          r.rightLeg.rotation.x = -0.18 + (0.50 - -0.18) * e;
+          r.capePivot.rotation.x = 0.46 + 0.28 * Math.sin(e * Math.PI);
           rShX = -2.22 + 1.88 * e;
           rShY = 0.74 - 1.60 * e;
           rShZ = 0.58 - 1.06 * e;
           swX = 0.14 + 0.20 * e;
           swZ = 0.50 - 1.00 * e;
+          lShX = -0.24 + (-0.72 - -0.24) * e;
+          lShZ = 0.76 + (-0.08 - 0.76) * e;
         } else {
           // Settled low-right follow-through — lifts smoothly up right side into Hit 3!
           const rec = (t - 0.62) / 0.38;
           const settle = rec * (2 - rec);
+          bodyY = 0.83 + 0.04 * settle;
           torsoY = -0.58 + 0.06 * settle;
           torsoX = 0.21 - 0.05 * settle;
+          r.leftLeg.rotation.x = -0.48 + 0.12 * settle;
+          r.rightLeg.rotation.x = 0.50 - 0.12 * settle;
           rShX = -0.34;
           rShY = -0.86 + 0.08 * settle;
           rShZ = -0.48;
           swX = 0.34;
           swZ = -0.50;
+          lShX = -0.72 + (-0.64 - -0.72) * settle;
+          lShZ = -0.08 + (0.04 - -0.08) * settle;
         }
       } else {
         // Hit 3: Lift smoothly up right side -> Steep Overhead Diagonal Cleave -> Sweep Back to Right Shoulder!
         if (t < 0.28) {
           const w = t / 0.28;
           const e = w * w * (3 - 2 * w);
+          bodyY = 0.87 + 0.09 * e;
           torsoY = -0.52 + 0.12 * e;
           torsoX = 0.14 + (-0.20 - 0.14) * e;
+          r.leftLeg.rotation.x = -0.36 + (-0.28 - -0.36) * e;
+          r.rightLeg.rotation.x = 0.38 + (0.32 - 0.38) * e;
           rShX = -0.38 + (-2.70 - -0.38) * e;
           rShY = -0.78 + 0.44 * e;
           rShZ = -0.48 + 0.18 * e;
           swX = 0.32 + (0.10 - 0.32) * e;
           swZ = -0.48 + 0.18 * e;
+          lShX = -0.64 + (-0.92 - -0.64) * e;
+          lShZ = 0.04 + (-0.18 - 0.04) * e;
         } else if (t < 0.56) {
           const s = (t - 0.28) / 0.28;
           const e = 1 - Math.pow(1 - s, 2.4);
+          bodyY = 0.96 - 0.16 * e;
           torsoY = -0.40 + 0.90 * e;
           torsoX = -0.20 + 0.52 * e;
+          r.leftLeg.rotation.x = -0.28 + (-0.66 - -0.28) * e;
+          r.rightLeg.rotation.x = 0.32 + (0.70 - 0.32) * e;
+          r.capePivot.rotation.x = 0.52 + 0.36 * Math.sin(e * Math.PI);
           rShX = -2.70 + 2.48 * e;
           rShY = -0.34 + 1.02 * e;
           rShZ = -0.30 + 0.72 * e;
           swX = 0.10 + 0.32 * e;
           swZ = -0.30 + 0.76 * e;
+          lShX = -0.92 + (-0.16 - -0.92) * e;
+          lShZ = -0.18 + (0.82 - -0.18) * e;
         } else {
           // Smooth martial recovery arc: draws sword back up across body toward Right Shoulder
           // so chaining Hit 3 -> Hit 1 feels completely continuous!
           const rec = (t - 0.56) / 0.44;
           const e = rec * rec * (3 - 2 * rec);
+          bodyY = 0.80 + 0.12 * e;
           torsoY = 0.50 + (-0.42 - 0.50) * e;
           torsoX = 0.32 + (-0.05 - 0.32) * e;
+          r.leftLeg.rotation.x = -0.66 * (1 - e);
+          r.rightLeg.rotation.x = 0.70 * (1 - e);
           rShX = -0.22 + (-1.65 - -0.22) * e;
           rShY = 0.68 + (-0.54 - 0.68) * e;
           rShZ = 0.42 + (-0.42 - 0.42) * e;
           swX = 0.42 + (0.16 - 0.42) * e;
           swZ = 0.46 + (-0.34 - 0.46) * e;
+          lShX = -0.16 + (-0.38 - -0.16) * e;
+          lShZ = 0.82 + (0.20 - 0.82) * e;
         }
       }
     } else if (this.state === 'HEAVY_CHARGE') {
       const pull = Math.min(1, this.chargeTime / this.minChargeTime);
       const extra = this.chargeRatio;
-      bodyY = 0.92 - 0.08 * pull - 0.06 * extra;
+      bodyY = 0.92 - 0.08 * pull - 0.08 * extra;
       torsoY = -0.75 * pull - 0.35 * extra;
       torsoX = -0.1 * extra;
+      r.leftLeg.rotation.x = -0.42 * pull - 0.18 * extra;
+      r.rightLeg.rotation.x = 0.46 * pull + 0.20 * extra;
       rShX = -2.15 * pull - 0.45 * extra + (extra > 0.2 ? Math.sin(this.chargeTime * 48) * 0.03 * extra : 0);
       rShZ = -0.35 * pull - 0.25 * extra;
       swX = 0.25 - 0.35 * extra;
-      lShX = -0.65 * pull;
+      lShX = -0.38 - 0.42 * pull - 0.14 * extra;
+      lShZ = 0.20 - 0.28 * pull;
 
       if (this.chargeTime > 0.14) {
         r.chargeAuraMat.opacity = Math.min(0.92, 0.18 + extra * 0.74);
@@ -1622,18 +1728,29 @@ export class PlayerController {
       const rawRec = t > 0.54 ? (t - 0.54) / 0.46 : 0;
       const re = rawRec * rawRec * (3 - 2 * rawRec);
       const power = 1 + this.chargeRatio * 0.28;
+      const swingBodyY = 0.82 - 0.06 * e;
       const swingTorsoY = -1.05 + e * 1.85;
       const swingTorsoX = 0.36 * power * e;
       const swingRShX = -2.55 + e * 2.95;
       const swingRShY = -0.40 + e * 1.10;
       const swingRShZ = -0.55 + e * 0.95;
       const swingSwZ = -0.40 + e * 0.85;
+      const swingLLeg = -0.56 + 1.12 * e;
+      const swingRLeg = 0.60 - 1.14 * e;
+      const swingLShX = -0.84 + 0.70 * e;
+      const swingLShZ = -0.08 + 0.94 * e;
+      bodyY = swingBodyY + (0.92 - swingBodyY) * re;
       torsoY = swingTorsoY * (1 - re);
       torsoX = swingTorsoX * (1 - re);
+      r.leftLeg.rotation.x = swingLLeg * (1 - re);
+      r.rightLeg.rotation.x = swingRLeg * (1 - re);
+      r.capePivot.rotation.x = (0.58 + 0.36 * Math.sin(e * Math.PI)) * (1 - re) + 0.12 * re;
       rShX = swingRShX + (-0.35 - swingRShX) * re;
       rShY = swingRShY * (1 - re);
       rShZ = swingRShZ + (-0.18 - swingRShZ) * re;
       swZ = swingSwZ * (1 - re);
+      lShX = swingLShX + (-0.38 - swingLShX) * re;
+      lShZ = swingLShZ + (0.20 - swingLShZ) * re;
       if (this.chargeRatio > 0.2 && t < 0.52) {
         r.chargeAuraMat.opacity = (1 - t / 0.52) * (0.35 + this.chargeRatio * 0.55);
       }
@@ -1644,74 +1761,100 @@ export class PlayerController {
       const dur = this.parryDuration;
 
       if (st < start) {
-        const p = st / start;
-        const ease = p * p;
-        torsoY = -0.34 * ease;
-        lShX = -0.38 + (-1.18 - -0.38) * ease;
-        lShY = 0.15 + (-0.95 - 0.15) * ease;
-        lShZ = 0.2 + (-0.15 - 0.2) * ease;
-        shRotX = 0.25 + (1.12 - 0.25) * ease;
-        shRotY = 0.3 + (-0.55 - 0.3) * ease;
+        // Startup (10f): briskly raise shield upright across right-chest with FRONT FACE 100% straight forward (early partial block!), then hold coiled!
+        const p = Math.min(1, st / (start * 0.45));
+        const ease = 1 - (1 - p) * (1 - p);
+        torsoY = -0.62 * ease;
+        torsoX = 0.08 * ease;
+        lShX = -0.38 + (-1.20 - -0.38) * ease;
+        lShY = 0.15 + (-0.15 - 0.15) * ease;
+        lShZ = 0.2 + (-0.88 - 0.2) * ease;
+        shRotX = 0.25 + (-0.074 - 0.25) * ease;
+        shRotY = 0.3 + (1.289 - 0.3) * ease;
+        shRotZ = 1.297 * ease;
         r.parryGlowMat.opacity = 0;
       } else if (st <= activeEnd) {
+        // Active (12f): ease-in whip acceleration (deliberate coiled push-off -> explosive upward-left-forward snap into recovery freeze!), synced 1:1 with golden glow!
         const p = (st - start) / (activeEnd - start);
-        const sweepEase = 1 - Math.pow(1 - p, 2.2);
-        torsoY = -0.34 + sweepEase * 0.96;
-        lShX = -1.18;
-        lShY = -0.95 + sweepEase * 2.05;
-        lShZ = -0.15 + sweepEase * 0.55;
-        shRotX = 1.12;
-        shRotY = -0.55 + sweepEase * 1.15;
+        const sweepEase = Math.pow(p, 1.85);
+        const arcLift = Math.sin(sweepEase * Math.PI);
+        torsoY = -0.62 + sweepEase * 0.66;
+        torsoX = 0.08 - sweepEase * 0.12;
+        lShX = -1.20 + (-1.78 - -1.20) * sweepEase - 0.16 * arcLift;
+        lShY = -0.15;
+        lShZ = -0.88 + (0.30 - -0.88) * sweepEase;
+        shRotX = -0.074 + (-0.240 - -0.074) * sweepEase;
+        shRotY = 1.289 + (0.541 - 1.289) * sweepEase;
+        shRotZ = 1.297 + (0.133 - 1.297) * sweepEase;
 
         const glowEnvelope = Math.sin(p * Math.PI);
         r.parryGlowMat.opacity = 0.25 + glowEnvelope * 0.7;
         r.parryGlow.scale.setScalar(0.85 + glowEnvelope * 0.45);
       } else {
-        const p = Math.min(1, (st - activeEnd) / (dur - activeEnd));
-        const ease = p * (2 - p);
-        torsoY = 0.62 * (1 - ease);
-        lShX = -1.18 + (-0.38 - -1.18) * ease;
-        lShY = 1.1 + (0.15 - 1.1) * ease;
-        lShZ = 0.4 + (0.2 - 0.4) * ease;
-        shRotX = 1.12 + (0.25 - 1.12) * ease;
-        shRotY = 0.6 + (0.3 - 0.6) * ease;
+        // Recovery: freeze visibly at extended upper-left-front pose (tip forward-upper-left, inner face downward + 20° right, glow off) for ~45%, then smoothly retract!
+        const recP = Math.min(1, (st - activeEnd) / (dur - activeEnd));
+        const holdFrac = 0.45;
+        const retract = recP <= holdFrac ? 0 : (recP - holdFrac) / (1 - holdFrac);
+        const ease = retract * retract * (3 - 2 * retract);
+        torsoY = 0.04 * (1 - ease);
+        torsoX = -0.04 * (1 - ease);
+        lShX = -1.78 + (-0.38 - -1.78) * ease;
+        lShY = -0.15 + (0.15 - -0.15) * ease;
+        lShZ = 0.30 + (0.20 - 0.30) * ease;
+        shRotX = -0.240 + (0.25 - -0.240) * ease;
+        shRotY = 0.541 + (0.30 - 0.541) * ease;
+        shRotZ = 0.133 * (1 - ease);
         r.parryGlowMat.opacity = 0;
       }
     } else if (this.state === 'PARRY_SUCCESS') {
       const p = Math.min(1, this.stateTimer / this.stateDuration);
       const snap = 1 - Math.pow(1 - Math.min(1, p / 0.35), 2.5);
       const easeOut = p > 0.55 ? (p - 0.55) / 0.45 : 0;
-      torsoY = (0.76 * snap) * (1 - easeOut * 0.5);
+      torsoY = (0.12 * snap) * (1 - easeOut * 0.5);
       torsoX = -0.08 * snap * (1 - easeOut);
-      lShX = -1.24 * (1 - easeOut * 0.4) - 0.38 * easeOut * 0.4;
-      lShY = (1.35 * snap) * (1 - easeOut * 0.55);
-      lShZ = 0.55 * snap * (1 - easeOut * 0.5);
-      shRotX = 1.15 * (1 - easeOut * 0.45);
-      shRotY = 0.78 * snap * (1 - easeOut * 0.5);
+      lShX = (-1.62 - 0.24 * snap) * (1 - easeOut * 0.5) - 0.38 * easeOut * 0.5;
+      lShY = (-0.12 * snap) * (1 - easeOut * 0.5) + 0.15 * easeOut * 0.5;
+      lShZ = (0.36 * snap) * (1 - easeOut * 0.5) + 0.20 * easeOut * 0.5;
+      shRotX = -0.240 * (1 - easeOut * 0.5) + 0.25 * easeOut * 0.5;
+      shRotY = 0.541 * (1 - easeOut * 0.5) + 0.30 * easeOut * 0.5;
+      shRotZ = 0.133 * (1 - easeOut * 0.5);
       rShX = -0.35 - 0.65 * snap * (1 - easeOut * 0.5);
       rShY = -0.45 * snap * (1 - easeOut * 0.5);
       r.parryGlowMat.opacity = (1 - p) * 0.9;
       r.parryGlow.scale.setScalar(1.25 + p * 0.65);
     } else if (this.state === 'HEAL') {
+      // 3-Stage Estus Flask Drink: brisk lift to visor -> held head-tilt drink -> smooth lower!
       const t = this.stateTimer / this.stateDuration;
-      const lift = Math.sin(Math.min(1, t) * Math.PI);
-      lShX = -0.38 - 1.52 * lift;
-      lShY = 0.15 - 0.60 * lift;
-      shRotX = 0.25 - 0.55 * lift;
-      shRotY = 0.30 + 0.55 * lift;
-      r.head.rotation.x = -0.25 * lift;
+      const lift =
+        t < 0.28
+          ? (t / 0.28) * (t / 0.28) * (3 - 2 * (t / 0.28))
+          : t <= 0.68
+            ? 1
+            : 1 - ((t - 0.68) / 0.32) * ((t - 0.68) / 0.32) * (3 - 2 * ((t - 0.68) / 0.32));
+      const sip = t >= 0.28 && t <= 0.68 ? Math.sin(((t - 0.28) / 0.40) * Math.PI) : 0;
+      torsoX = -0.08 * lift - 0.06 * sip;
+      lShX = -0.38 - 1.56 * lift;
+      lShY = 0.15 - 0.62 * lift;
+      lShZ = 0.20 - 0.14 * lift;
+      shRotX = 0.25 - 0.58 * lift;
+      shRotY = 0.30 + 0.58 * lift;
+      rShX = -0.35 + 0.18 * lift;
+      swX = 0.25 + 0.22 * lift;
+      r.head.rotation.x = -0.26 * lift - 0.12 * sip;
     } else if (this.state === 'CRITICAL') {
-      // 4-Stage Precision Chest Impale:
+      // 4-Stage Precision Chest Impale with grounded deep-lunge & extraction footwork:
       // Total blade pitch = torsoX + rShX + swX. Setting swX = -(torsoX + rShX) - 0.08 keeps blade
-      // aimed horizontally / slightly upward directly through the center of kneeling Ashval's chest!
+      // aimed horizontally / slightly upward directly through the center of kneeling Boss's chest!
       const t = this.stateTimer;
       if (t < 0.24) {
-        // Stage 1 (0 -> 0.24s): Draw sword back horizontally aimed squarely at Ashval's chest sigil
+        // Stage 1 (0 -> 0.24s): Draw sword back horizontally aimed squarely at chest sigil
         const p = t / 0.24;
         const e = p * (2 - p);
-        bodyY = 0.94;
+        bodyY = 0.94 - 0.04 * e;
         torsoY = -0.22 * e;
         torsoX = 0.02 * e;
+        r.leftLeg.rotation.x = -0.32 * e;
+        r.rightLeg.rotation.x = 0.36 * e;
         rShX = -0.35 + (-0.65 - -0.35) * e;
         rShY = 0.14 * e;
         rShZ = -0.18 + (-0.08 - -0.18) * e;
@@ -1720,49 +1863,57 @@ export class PlayerController {
         lShZ = 0.42 * e;
         r.body.position.z = -0.42 * e;
       } else if (t < 0.42) {
-        // Stage 2 (0.24 -> 0.42s): Explosive straight thrust plunging blade horizontally into Ashval's chest!
+        // Stage 2 (0.24 -> 0.42s): Explosive deep-lunge straight thrust plunging blade into chest!
         const p = (t - 0.24) / 0.18;
         const e = 1 - Math.pow(1 - p, 2.8);
-        bodyY = 0.94 + 0.02 * e;
-        torsoY = -0.22 + 0.56 * e; // Brings right shoulder cleanly to center line!
+        bodyY = 0.90 + 0.04 * e;
+        torsoY = -0.22 + 0.56 * e;
         torsoX = 0.02 + 0.08 * e;
-        rShX = -0.65 + (-1.78 - -0.65) * e; // Raises arm squarely to chest height (~1.55m)
+        r.leftLeg.rotation.x = -0.32 - 0.34 * e;
+        r.rightLeg.rotation.x = 0.36 + 0.34 * e;
+        r.capePivot.rotation.x = 0.35 + 0.42 * e;
+        rShX = -0.65 + (-1.78 - -0.65) * e;
         rShY = 0.14 + 0.08 * e;
         rShZ = -0.08 + 0.06 * e;
         swX = -(torsoX + rShX) - 0.06;
         swZ = 0.0;
         lShX = -0.45 + 0.45 * e;
-        lShZ = 0.42;
-        r.body.position.z = -0.42 + 0.72 * e; // Stops with crossguard pressed right against chest armor
+        lShZ = 0.42 + 0.24 * e;
+        r.body.position.z = -0.42 + 0.72 * e;
       } else if (t < 0.92) {
         // Stage 3 (0.42 -> 0.92s): Blade buried deep in center of chest, twisting under tension!
         const p = (t - 0.42) / 0.50;
         const shake = Math.sin(t * 52) * 0.02;
-        bodyY = 0.96;
+        bodyY = 0.94;
         torsoY = 0.34 + 0.05 * p;
         torsoX = 0.10 + 0.04 * p;
+        r.leftLeg.rotation.x = -0.66;
+        r.rightLeg.rotation.x = 0.70;
         rShX = -1.78 - 0.04 * p;
         rShY = 0.22;
         rShZ = -0.02;
         swX = -(torsoX + rShX) - 0.06;
-        swZ = p * 0.55; // Subtle blade twist inside chest!
+        swZ = p * 0.55;
         lShX = 0.0;
-        lShZ = 0.45;
+        lShZ = 0.66;
         r.body.position.z = 0.30 + 0.06 * p + shake;
       } else if (t < 1.24) {
         // Stage 4 (0.92 -> 1.24s): Violent straight-line yank pulling the blade cleanly back out of the chest!
         const p = (t - 0.92) / 0.32;
         const e = 1 - Math.pow(1 - p, 2.4);
-        bodyY = 0.96 - 0.04 * e;
+        bodyY = 0.94 - 0.02 * e;
         torsoY = 0.39 + (-0.20 - 0.39) * e;
         torsoX = 0.14 + (-0.12 - 0.14) * e;
+        r.leftLeg.rotation.x = -0.66 + 1.06 * e;
+        r.rightLeg.rotation.x = 0.70 - 1.08 * e;
+        r.capePivot.rotation.x = 0.70 * (1 - e * 0.5);
         rShX = -1.82 + (-0.52 - -1.82) * e;
         rShY = 0.22 + (0.04 - 0.22) * e;
         rShZ = -0.02 + (-0.22 - -0.02) * e;
-        swX = -(torsoX + rShX) - 0.04; // Keeps blade aligned straight along the extraction axis!
+        swX = -(torsoX + rShX) - 0.04;
         swZ = 0.55 * (1 - e);
         lShX = -0.45 * e;
-        lShZ = 0.45;
+        lShZ = 0.66 + (0.45 - 0.66) * e;
         r.body.position.z = 0.36 + (-0.52 - 0.36) * e;
       } else {
         // Stage 5 (1.24 -> 1.55s): Smooth settle back into ready combat stance
@@ -1771,6 +1922,8 @@ export class PlayerController {
         bodyY = 0.92;
         torsoY = -0.20 * (1 - e);
         torsoX = -0.12 * (1 - e);
+        r.leftLeg.rotation.x = 0.40 * (1 - e);
+        r.rightLeg.rotation.x = -0.38 * (1 - e);
         rShX = -0.52 + (-0.35 - -0.52) * e;
         rShY = 0.04 * (1 - e);
         rShZ = -0.22 + (-0.18 - -0.22) * e;
@@ -1782,28 +1935,32 @@ export class PlayerController {
     } else if (this.state === 'HITSTUN') {
       const t = this.stateTimer / this.stateDuration;
       const recoil = Math.sin(t * Math.PI);
+      bodyY = 0.92 - 0.08 * recoil;
       torsoX = -0.42 * recoil;
+      r.leftLeg.rotation.x = 0.32 * recoil;
+      r.rightLeg.rotation.x = -0.26 * recoil;
       lShX = -0.38 - 0.28 * recoil;
       lShZ = 0.20 + 0.75 * recoil;
       rShX = -0.35 - 0.22 * recoil;
       rShZ = -0.18 - 0.62 * recoil;
     } else if (this.state === 'GUARD_BREAK') {
-      // Dramatic 3-Stage Souls Guard Break: Shield violently flung wide left -> Staggered wide open -> Pull shield back!
+      // Dramatic 3-Stage Souls Guard Break starting seamlessly from our upright Guard pose!
       const t = this.stateTimer / this.stateDuration;
       if (t < 0.24) {
         // Stage 1: Shield arm violently blasted wide open to the far left, chest exposed!
         const p = t / 0.24;
         const whip = 1 - Math.pow(1 - p, 3);
         bodyY = 0.92 - 0.08 * whip;
-        torsoX = -0.44 * whip;
-        torsoY = 0.86 * whip;
+        torsoX = 0.08 + (-0.44 - 0.08) * whip;
+        torsoY = -0.34 + (0.86 - -0.34) * whip;
         r.head.rotation.x = -0.34 * whip;
         lShX = -1.18 + (-1.42 - -1.18) * whip;
-        lShY = -0.62 + (1.68 - -0.62) * whip;
-        lShZ = -0.15 + (1.38 - -0.15) * whip;
-        shRotX = 1.12 + (0.20 - 1.12) * whip;
-        shRotY = -0.28 + (1.32 - -0.28) * whip;
-        rShX = -0.35 + (-0.20 - -0.35) * whip;
+        lShY = -0.20 + (1.68 - -0.20) * whip;
+        lShZ = -0.58 + (1.38 - -0.58) * whip;
+        shRotX = 0.927 + (0.20 - 0.927) * whip;
+        shRotY = 0.934 + (1.32 - 0.934) * whip;
+        shRotZ = 0.203 * (1 - whip);
+        rShX = -0.52 + (-0.20 - -0.52) * whip;
         rShZ = -0.18 + (-1.05 - -0.18) * whip;
         r.leftLeg.rotation.x = -0.32 * whip;
         r.rightLeg.rotation.x = 0.38 * whip;
@@ -2174,7 +2331,11 @@ export class PlayerController {
       lShZ,
       shRotX,
       shRotY,
+      shRotZ,
+      leftLegX: r.leftLeg.rotation.x,
+      rightLegX: r.rightLeg.rotation.x,
     };
+    const targetCapeX = r.capePivot.rotation.x;
 
     // Apply smooth pose crossfading across combo transitions & state changes!
     if (this.state === 'ROLL' || this.state === 'CRITICAL' || this.state === 'GRABBED') {
@@ -2186,13 +2347,18 @@ export class PlayerController {
       for (const k in target) {
         this.curPose[k] = this.blendFrom[k] + (target[k] - this.blendFrom[k]) * alpha;
       }
+      if (this.rollExitRotX !== 0) {
+        r.body.rotation.x = this.rollExitRotX * (1 - alpha);
+      }
     } else if (this.state === 'IDLE') {
+      this.rollExitRotX = 0;
       // Smooth continuous damping in IDLE (e.g. raising/lowering shield or sprinting)
       const damp = 1 - Math.exp(-16 * dt);
       for (const k in target) {
         this.curPose[k] += (target[k] - this.curPose[k]) * damp;
       }
     } else {
+      this.rollExitRotX = 0;
       Object.assign(this.curPose, target);
     }
 
@@ -2202,7 +2368,14 @@ export class PlayerController {
     r.rightShoulder.rotation.set(p.rShX, p.rShY, p.rShZ);
     r.swordPivot.rotation.set(p.swX, p.swY, p.swZ);
     r.leftShoulder.rotation.set(p.lShX, p.lShY, p.lShZ);
-    r.shieldPivot.rotation.set(p.shRotX, p.shRotY, 0);
+    r.shieldPivot.rotation.set(p.shRotX, p.shRotY, p.shRotZ);
+    r.leftLeg.rotation.x = p.leftLegX;
+    r.rightLeg.rotation.x = p.rightLegX;
+    if (dt > 0) {
+      const capeDamp = 1 - Math.exp(-15 * dt);
+      this._capeX += (targetCapeX - this._capeX) * capeDamp;
+    }
+    r.capePivot.rotation.x = this._capeX;
     if (this.state !== 'CRITICAL') {
       r.body.position.z = 0;
     }

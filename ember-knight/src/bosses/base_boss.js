@@ -1396,6 +1396,7 @@ export class BaseBossController {
     return {
       bodyY: this.baseBodyY,
       bodyX: 0,
+      bodyYRot: 0,
       bodyZ: 0,
       torsoX: 0,
       torsoY: 0,
@@ -2126,7 +2127,7 @@ export class BaseBossController {
     }
 
     r.body.position.y = pose.bodyY;
-    r.body.rotation.set(pose.bodyX, 0, pose.bodyZ);
+    r.body.rotation.set(pose.bodyX, pose.bodyYRot, pose.bodyZ);
     r.torso.rotation.set(pose.torsoX, pose.torsoY, pose.torsoZ);
     r.head.rotation.set(pose.headX, 0, 0);
     if (r.jawPivot) r.jawPivot.rotation.x = Math.max(0, pose.jawX);
@@ -2147,40 +2148,61 @@ export class BaseBossController {
   _animateAttackPose() {}
   _animateCustomStatePose() {}
 
-  // Reusable smooth animation archetypes for Boss subclasses
+  // Reusable smooth animation archetypes for Boss subclasses (with grounded athletic footwork & weight transfer!)
   _poseSlash1(pose, t, start, end, windup, recover) {
     if (t < start) {
       const e = smoothstep(t / Math.max(0.01, start));
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.08, e);
+      pose.bodyZ = -0.10 * e;
       pose.torsoY = -0.68 * e;
       pose.torsoX = -0.04 * e;
+      pose.leftLegX = -0.28 * e;
+      pose.rightLegX = 0.34 * e;
       pose.rShX = lerp(-0.42, -1.55, e);
       pose.rShZ = lerp(-0.18, -0.76, e);
       pose.swX = lerp(0.30, 0.35, e);
       pose.swZ = 0.24 * e;
+      pose.lShX = lerp(-0.35, -0.65, e);
+      pose.lShZ = lerp(0.25, 0.45, e);
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
+      pose.bodyY = lerp(this.baseBodyY - 0.08, this.baseBodyY - 0.14, e);
+      pose.bodyZ = lerp(-0.10, 0.14, e);
       pose.torsoY = lerp(-0.68, 0.82, e);
       pose.torsoX = lerp(-0.04, 0.24, e);
+      pose.leftLegX = lerp(-0.28, 0.46, e);
+      pose.rightLegX = lerp(0.34, -0.44, e);
       pose.rShX = lerp(-1.55, -0.68, e);
       pose.rShZ = lerp(-0.76, 0.56, e);
       pose.swX = lerp(0.35, 0.92, e);
       pose.swZ = lerp(0.24, -0.32, e);
+      pose.lShX = lerp(-0.65, -0.18, e);
+      pose.lShZ = lerp(0.45, 0.65, e);
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
+      pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY, e);
+      pose.bodyZ = 0.14 * (1 - e);
       pose.torsoY = 0.82 * (1 - e);
       pose.torsoX = 0.24 * (1 - e);
+      pose.leftLegX = 0.46 * (1 - e);
+      pose.rightLegX = -0.44 * (1 - e);
       pose.rShX = lerp(-0.68, -0.42, e);
       pose.rShZ = lerp(0.56, -0.18, e);
       pose.swX = lerp(0.92, 0.30, e);
       pose.swZ = -0.32 * (1 - e);
+      pose.lShX = lerp(-0.18, -0.35, e);
+      pose.lShZ = lerp(0.65, 0.25, e);
     }
   }
 
   _poseOverheadSlam(pose, t, start, end, recover) {
     if (t < start) {
       const e = smoothstep(t / Math.max(0.01, start));
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.08, e);
       pose.torsoX = -0.22 * e;
       pose.torsoY = -0.14 * e;
+      pose.leftLegX = -0.24 * e;
+      pose.rightLegX = 0.28 * e;
       pose.rShX = lerp(-0.42, -2.25, e);
       pose.rShZ = lerp(-0.18, -0.24, e);
       pose.swX = lerp(0.30, -0.15, e);
@@ -2189,9 +2211,12 @@ export class BaseBossController {
       pose.lShX = lerp(-0.35, -1.65, e);
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
+      pose.bodyY = lerp(this.baseBodyY + 0.08, this.baseBodyY - 0.20, e);
       pose.torsoX = lerp(-0.22, 0.34, e);
       // Bring slamming arm inward across boss centerline so vertical chops strike straight onto frontal targets at all rigScales!
       pose.torsoY = lerp(-0.14, 0.24, e);
+      pose.leftLegX = lerp(-0.24, -0.52, e);
+      pose.rightLegX = lerp(0.28, 0.56, e);
       pose.rShX = lerp(-2.25, -0.78, e);
       pose.rShZ = lerp(-0.24, 0.26, e);
       pose.swX = lerp(-0.15, 0.72, e);
@@ -2199,8 +2224,11 @@ export class BaseBossController {
       pose.lShX = lerp(-1.65, -0.65, e);
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
+      pose.bodyY = lerp(this.baseBodyY - 0.20, this.baseBodyY, e);
       pose.torsoX = 0.34 * (1 - e);
       pose.torsoY = 0.24 * (1 - e);
+      pose.leftLegX = -0.52 * (1 - e);
+      pose.rightLegX = 0.56 * (1 - e);
       pose.rShX = lerp(-0.78, -0.42, e);
       pose.rShZ = lerp(0.26, -0.18, e);
       pose.swX = lerp(0.72, 0.30, e);
@@ -2212,47 +2240,71 @@ export class BaseBossController {
   _poseThrustLunge(pose, t, start, end, recover) {
     if (t < start) {
       const e = smoothstep(t / Math.max(0.01, start));
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.14, e);
       pose.torsoY = -0.52 * e;
       pose.torsoX = 0.14 * e;
+      pose.leftLegX = -0.36 * e;
+      pose.rightLegX = 0.40 * e;
       pose.rShX = lerp(-0.42, -0.78, e);
       pose.rShZ = lerp(-0.18, -0.22, e);
       pose.swX = lerp(0.30, -(0.14 - 0.78) + 0.18, e);
+      pose.lShX = lerp(-0.35, -0.82, e);
+      pose.lShZ = lerp(0.25, 0.52, e);
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
+      pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.22, e);
       pose.torsoY = lerp(-0.52, 0.32, e);
       pose.torsoX = lerp(0.14, 0.28, e);
+      pose.leftLegX = lerp(-0.36, -0.68, e);
+      pose.rightLegX = lerp(0.40, 0.74, e);
       pose.rShX = lerp(-0.78, -1.10, e);
       pose.rShZ = lerp(-0.22, 0.12, e);
       // Chest-height horizontal spear/halberd thrust (y ≈ 1.3m, never sailing over player's head!)
       pose.swX = -(pose.torsoX + pose.rShX) + 0.26;
+      pose.lShX = lerp(-0.82, -0.15, e);
+      pose.lShZ = lerp(0.52, 0.78, e);
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
+      pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY, e);
       pose.torsoY = 0.32 * (1 - e);
       pose.torsoX = 0.28 * (1 - e);
+      pose.leftLegX = -0.68 * (1 - e);
+      pose.rightLegX = 0.74 * (1 - e);
       pose.rShX = lerp(-1.10, -0.42, e);
       pose.rShZ = lerp(0.12, -0.18, e);
       pose.swX = lerp(1.08, 0.30, e);
+      pose.lShX = lerp(-0.15, -0.35, e);
+      pose.lShZ = lerp(0.78, 0.25, e);
     }
   }
 
   _posePlungeGround(pose, t, start, end, recover) {
     if (t < start) {
       const e = smoothstep(t / Math.max(0.01, start));
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.08, e);
       pose.torsoX = -0.14 * e;
+      pose.leftLegX = -0.22 * e;
+      pose.rightLegX = 0.26 * e;
       pose.rShX = lerp(-0.42, -1.95, e);
       pose.rShZ = lerp(-0.18, -0.26, e);
       pose.swX = lerp(0.30, -0.10, e);
       pose.swZ = -Math.PI * 0.5 * e;
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
+      pose.bodyY = lerp(this.baseBodyY + 0.08, this.baseBodyY - 0.22, e);
       pose.torsoX = lerp(-0.14, 0.32, e);
+      pose.leftLegX = lerp(-0.22, -0.56, e);
+      pose.rightLegX = lerp(0.26, 0.60, e);
       pose.rShX = lerp(-1.95, -0.78, e);
       pose.rShZ = lerp(-0.26, -0.10, e);
       pose.swX = lerp(-0.10, 0.68, e);
       pose.swZ = -Math.PI * 0.5;
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
+      pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY, e);
       pose.torsoX = 0.32 * (1 - e);
+      pose.leftLegX = -0.56 * (1 - e);
+      pose.rightLegX = 0.60 * (1 - e);
       pose.rShX = lerp(-0.78, -0.42, e);
       pose.rShZ = lerp(-0.10, -0.18, e);
       pose.swX = lerp(0.68, 0.30, e);

@@ -476,31 +476,71 @@ export class SolarisController extends BaseBossController {
       this._posePlungeGround(pose, t, 0.56, 0.82, 0.84);
     } else if (this.currentAttack === 'ECLIPSE_CATACLYSM') {
       this._posePlungeGround(pose, t, 0.86, 1.12, 0.90);
+      if (t < 0.86) {
+        const e = smoothstep(t / 0.86);
+        pose.torsoX = lerp(0, -0.32, e);
+        pose.lShX = lerp(-0.58, -1.85, e);
+        pose.leftLegX = -0.46 * e;
+        pose.rightLegX = 0.52 * e;
+      } else if (t <= 1.32) {
+        const e = smoothstep(Math.min(1, (t - 0.86) / 0.26));
+        pose.bodyY = lerp(this.baseBodyY + 0.08, this.baseBodyY - 0.30, e);
+        pose.torsoX = lerp(-0.32, 0.32, e);
+        pose.lShX = lerp(-1.85, -0.58, e);
+        pose.leftLegX = lerp(-0.46, -0.72, e);
+        pose.rightLegX = lerp(0.52, 0.78, e);
+      } else {
+        const e = smoothstep(Math.min(1, (t - 1.32) / 0.70));
+        pose.bodyY = lerp(this.baseBodyY - 0.30, this.baseBodyY, e);
+        pose.torsoX = 0.32 * (1 - e);
+        pose.lShX = -0.58;
+        pose.leftLegX = -0.72 * (1 - e);
+        pose.rightLegX = 0.78 * (1 - e);
+      }
     } else if (this.currentAttack === 'ECLIPSE_WHIRLWIND') {
-      const endSpin = 0.76 * 14.5;
-      const endTorsoY = -1.25 * Math.cos(endSpin);
-      const endRShZ = -1.12 * Math.cos(endSpin);
+      // TRUE 2x360° Blazing Eclipse Cyclone (Soul-of-Cinder greatsword spin with centrifugal crouch!)
       if (t < 0.56) {
         const e = smoothstep(t / 0.56);
-        pose.torsoY = lerp(-0.24, -1.25, e);
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.14, e);
+        pose.bodyZ = -0.16 * e;
+        pose.torsoY = lerp(-0.24, -0.92, e);
         pose.torsoX = 0.22 * e;
+        pose.leftLegX = -0.36 * e;
+        pose.rightLegX = 0.42 * e;
         pose.rShX = lerp(-1.22, -0.82, e);
-        pose.rShZ = lerp(-0.34, -1.12, e);
-        pose.swX = lerp(-0.18, 1.10, e);
+        pose.rShZ = lerp(-0.34, -0.86, e);
+        pose.swX = lerp(-0.18, 1.24, e);
+        pose.lShX = lerp(-0.58, -1.25, e);
+        pose.lShZ = lerp(0.25, 0.85, e);
       } else if (t <= 1.32) {
-        const spin = (t - 0.56) * 14.5;
-        pose.torsoY = -1.25 * Math.cos(spin);
-        pose.torsoX = 0.22;
+        const p = (t - 0.56) / 0.76;
+        const e = smoothstep(p);
+        const bIn = smoothstep(Math.min(1, p / 0.20));
+        pose.bodyY = this.baseBodyY - 0.14;
+        pose.bodyYRot = e * Math.PI * 4.38;
+        pose.bodyZ = -0.16 * (1 - bIn) + 0.24 * Math.sin(p * Math.PI);
+        pose.torsoY = lerp(-0.92, -0.32, bIn);
+        pose.torsoX = lerp(0.22, 0.26, bIn);
+        pose.leftLegX = lerp(-0.36, -0.45, bIn);
+        pose.rightLegX = lerp(0.42, 0.48, bIn);
         pose.rShX = -0.82;
-        pose.rShZ = -1.12 * Math.cos(spin);
-        pose.swX = 1.10;
+        pose.rShZ = -0.86;
+        pose.swX = 1.24;
+        pose.lShX = -1.25;
+        pose.lShZ = 0.85;
       } else {
-        const e = smoothstep((t - 1.32) / 0.65);
-        pose.torsoY = lerp(endTorsoY, -0.24, e);
-        pose.torsoX = 0.22 * (1 - e);
+        const e = smoothstep(Math.min(1, (t - 1.32) / 0.65));
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY, e);
+        pose.bodyYRot = Math.PI * 0.38 * (1 - e);
+        pose.torsoY = lerp(-0.32, -0.24, e);
+        pose.torsoX = 0.26 * (1 - e);
+        pose.leftLegX = -0.45 * (1 - e);
+        pose.rightLegX = 0.48 * (1 - e);
         pose.rShX = lerp(-0.82, -1.22, e);
-        pose.rShZ = lerp(endRShZ, -0.34, e);
-        pose.swX = lerp(1.10, -0.18, e);
+        pose.rShZ = lerp(-0.86, -0.34, e);
+        pose.swX = lerp(1.24, -0.18, e);
+        pose.lShX = lerp(-1.25, -0.58, e);
+        pose.lShZ = lerp(0.85, 0.25, e);
       }
     } else if (this.currentAttack === 'CORONA_JUDGMENT') {
       if (t < 1.72) {

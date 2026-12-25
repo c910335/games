@@ -672,24 +672,54 @@ export class NoxLunaController extends BaseBossController {
   _animateAttackPose(pose) {
     const t = this.attackTimer;
     if (this.currentAttack === 'VOID_FLURRY') {
-      if (t < 0.72) {
-        this._poseSlash1(pose, t, 0.44, 0.64, 0.44, 0.08);
+      if (t < 0.64) {
+        this._poseSlash1(pose, t, 0.44, 0.64, 0.44, 0.50);
       } else if (t < 1.18) {
+        // Hit 2: Low crouched 360° Assassin Reverse Offhand Spin-Slash flowing seamlessly out of Hit 1!
         if (t < 0.90) {
-          const e = smoothstep((t - 0.72) / 0.18);
-          pose.torsoY = 0.56 * e;
-          pose.lShX = lerp(-0.35, -1.48, e);
-          pose.lShZ = lerp(0.25, 0.65, e);
+          const e = smoothstep((t - 0.64) / 0.26);
+          pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.18, e);
+          pose.bodyZ = lerp(0.14, -0.20, e);
+          pose.torsoY = lerp(0.82, 0.56, e);
+          pose.torsoX = lerp(0.24, 0.26, e);
+          pose.leftLegX = lerp(0.46, -0.42, e);
+          pose.rightLegX = lerp(-0.44, 0.46, e);
+          pose.lShX = lerp(-0.18, -0.92, e);
+          pose.lShZ = lerp(0.65, 0.88, e);
+          pose.dgX = lerp(0.35, 1.24, e);
+          pose.rShX = lerp(-0.68, -0.28, e);
+          pose.rShZ = lerp(0.56, -0.82, e);
+          pose.swX = lerp(0.92, 0.30, e);
+          pose.swZ = -0.32 * (1 - e);
         } else if (t <= 1.10) {
-          const e = smoothstep((t - 0.90) / 0.20);
-          pose.torsoY = lerp(0.56, -0.64, e);
-          pose.lShX = lerp(-1.48, -0.58, e);
-          pose.lShZ = lerp(0.65, -0.42, e);
+          const p = (t - 0.90) / 0.20;
+          const e = smoothstep(p);
+          pose.bodyY = this.baseBodyY - 0.18;
+          pose.bodyYRot = -e * Math.PI * 2.24;
+          pose.bodyZ = lerp(-0.20, 0.16, e);
+          pose.torsoY = lerp(0.56, -0.32, e);
+          pose.torsoX = 0.26;
+          pose.leftLegX = -0.42 + 0.82 * e;
+          pose.rightLegX = 0.46 - 0.86 * e;
+          pose.lShX = -0.92;
+          pose.lShZ = 0.88;
+          pose.dgX = 1.24;
+          pose.rShX = -0.28;
+          pose.rShZ = -0.82;
         } else {
           const e = smoothstep((t - 1.10) / 0.08);
-          pose.torsoY = -0.64 * (1 - e);
-          pose.lShX = lerp(-0.58, -0.35, e);
-          pose.lShZ = lerp(-0.42, 0.25, e);
+          pose.bodyY = lerp(this.baseBodyY - 0.18, this.baseBodyY, e);
+          pose.bodyYRot = -Math.PI * 0.24 * (1 - e);
+          pose.bodyZ = 0.16 * (1 - e);
+          pose.torsoY = -0.32 * (1 - e);
+          pose.torsoX = 0.26 * (1 - e);
+          pose.leftLegX = 0.40 * (1 - e);
+          pose.rightLegX = -0.40 * (1 - e);
+          pose.lShX = lerp(-0.92, -0.35, e);
+          pose.lShZ = lerp(0.88, 0.25, e);
+          pose.dgX = lerp(1.24, 0.35, e);
+          pose.rShX = lerp(-0.28, -0.42, e);
+          pose.rShZ = lerp(-0.82, -0.18, e);
         }
       } else {
         this._poseThrustLunge(pose, t - 1.18, 0.28, 0.54, 0.62);
@@ -699,7 +729,10 @@ export class NoxLunaController extends BaseBossController {
     } else if (this.currentAttack === 'TWIN_SCISSOR') {
       if (t < 0.84) {
         const e = smoothstep(t / 0.84);
-        pose.torsoX = -0.06 * e;
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.22, e);
+        pose.torsoX = 0.12 * e;
+        pose.leftLegX = -0.52 * e;
+        pose.rightLegX = 0.56 * e;
         pose.rShX = lerp(-0.42, -1.24, e);
         pose.rShZ = lerp(-0.18, 0.52, e);
         pose.swX = lerp(0.30, 0.82, e);
@@ -708,7 +741,10 @@ export class NoxLunaController extends BaseBossController {
         pose.dgX = lerp(0.35, 0.82, e);
       } else if (t <= 1.10) {
         const e = smoothstep((t - 0.84) / 0.26);
-        pose.torsoX = lerp(-0.06, 0.30, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY - 0.10, e);
+        pose.torsoX = lerp(0.12, 0.34, e);
+        pose.leftLegX = lerp(-0.52, 0.58, e);
+        pose.rightLegX = lerp(0.56, -0.56, e);
         pose.rShX = lerp(-1.24, -0.74, e);
         pose.rShZ = lerp(0.52, -0.95, e);
         pose.swX = lerp(0.82, 1.18, e);
@@ -717,7 +753,10 @@ export class NoxLunaController extends BaseBossController {
         pose.dgX = lerp(0.82, 1.18, e);
       } else {
         const e = smoothstep((t - 1.10) / 0.74);
-        pose.torsoX = 0.30 * (1 - e);
+        pose.bodyY = lerp(this.baseBodyY - 0.10, this.baseBodyY, e);
+        pose.torsoX = 0.34 * (1 - e);
+        pose.leftLegX = 0.58 * (1 - e);
+        pose.rightLegX = -0.56 * (1 - e);
         pose.rShX = lerp(-0.74, -0.42, e);
         pose.rShZ = lerp(-0.95, -0.18, e);
         pose.swX = lerp(1.18, 0.30, e);
@@ -726,23 +765,36 @@ export class NoxLunaController extends BaseBossController {
         pose.dgX = lerp(1.18, 0.35, e);
       }
     } else if (this.currentAttack === 'SHADOW_CROSS_STEP') {
+      const dir = this.dashDir || 1;
       if (t < 0.76) {
         this._poseSlash1(pose, Math.max(0, t - 0.10), 0.42, 0.66, 0.42, 0.20);
+        if (t < 0.34) {
+          const e = smoothstep(t / 0.34);
+          pose.bodyY -= 0.18 * Math.sin(e * Math.PI);
+          pose.bodyZ -= dir * 0.26 * Math.sin(e * Math.PI);
+        }
       } else if (t < 1.08) {
-        // Smooth coil directly from Hit 1 follow-through into twin X-scissor windup!
+        // Smooth coil directly from Hit 1 follow-through into crouched twin X-scissor windup!
         const e = smoothstep((t - 0.76) / 0.32);
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.22, e);
+        pose.bodyZ = 0.14 * (1 - e);
         pose.torsoY = 0.82 * (1 - e);
-        pose.torsoX = lerp(0.24, -0.06, e);
+        pose.torsoX = lerp(0.24, 0.10, e);
+        pose.leftLegX = lerp(0.46, -0.48, e);
+        pose.rightLegX = lerp(-0.44, 0.52, e);
         pose.rShX = lerp(-0.68, -1.24, e);
         pose.rShZ = lerp(0.56, 0.52, e);
         pose.swX = lerp(0.92, 0.90, e);
         pose.swZ = -0.32 * (1 - e);
-        pose.lShX = lerp(-0.35, -1.24, e);
-        pose.lShZ = lerp(0.25, -0.52, e);
+        pose.lShX = lerp(-0.18, -1.24, e);
+        pose.lShZ = lerp(0.65, -0.52, e);
         pose.dgX = lerp(0.35, 0.90, e);
       } else if (t <= 1.34) {
         const e = smoothstep((t - 1.08) / 0.26);
-        pose.torsoX = lerp(-0.06, 0.30, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY - 0.10, e);
+        pose.torsoX = lerp(0.10, 0.34, e);
+        pose.leftLegX = lerp(-0.48, 0.56, e);
+        pose.rightLegX = lerp(0.52, -0.54, e);
         pose.rShX = lerp(-1.24, -0.74, e);
         pose.rShZ = lerp(0.52, -0.95, e);
         pose.swX = lerp(0.90, 1.18, e);
@@ -751,7 +803,10 @@ export class NoxLunaController extends BaseBossController {
         pose.dgX = lerp(0.90, 1.18, e);
       } else {
         const e = smoothstep((t - 1.34) / 0.64);
-        pose.torsoX = 0.30 * (1 - e);
+        pose.bodyY = lerp(this.baseBodyY - 0.10, this.baseBodyY, e);
+        pose.torsoX = 0.34 * (1 - e);
+        pose.leftLegX = 0.56 * (1 - e);
+        pose.rightLegX = -0.54 * (1 - e);
         pose.rShX = lerp(-0.74, -0.42, e);
         pose.rShZ = lerp(-0.95, -0.18, e);
         pose.swX = lerp(1.18, 0.30, e);

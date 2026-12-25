@@ -257,28 +257,54 @@ export class MalgrathController extends BaseBossController {
 
   _animateAttackPose(pose) {
     const t = this.attackTimer;
+    // Match Malgrath's hunched lupine neutral head tilt so every attack enters/exits without a headX pop!
+    pose.headX = -0.24;
     if (this.currentAttack === 'CLAW_FRENZY') {
       pose.torsoX = 0.42;
       pose.jawX = 0.35;
       if (t < 0.68) {
         this._poseSlash1(pose, t, 0.42, 0.60, 0.42, 0.08);
-        pose.torsoX = 0.42;
+        if (t < 0.42) {
+          // Seamless entry from Malgrath's hunched neutral prowl (zero arm/height/jaw pop!)
+          const e = smoothstep(t / 0.42);
+          pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.08, e);
+          pose.torsoX = lerp(0.40, 0.42, e);
+          pose.jawX = lerp(0.14, 0.35, e);
+          pose.rShX = lerp(-0.82, -1.55, e);
+          pose.rShZ = lerp(-0.32, -0.76, e);
+          pose.lShX = lerp(-0.82, -0.65, e);
+          pose.lShZ = lerp(0.32, 0.45, e);
+        } else {
+          pose.torsoX = 0.42;
+        }
       } else if (t < 1.06) {
         if (t < 0.78) {
           const e = smoothstep((t - 0.68) / 0.10);
+          pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.16, e);
+          pose.bodyZ = 0.14 * e;
           pose.torsoY = 0.56 * e;
-          pose.lShX = lerp(-0.82, -1.55, e);
-          pose.lShZ = lerp(0.32, 0.72, e);
+          pose.leftLegX = 0.38 * e;
+          pose.rightLegX = -0.40 * e;
+          pose.lShX = lerp(-0.35, -1.55, e);
+          pose.lShZ = lerp(0.25, 0.72, e);
         } else if (t <= 0.96) {
           const e = smoothstep((t - 0.78) / 0.18);
+          pose.bodyY = this.baseBodyY - 0.16;
+          pose.bodyZ = lerp(0.14, -0.16, e);
           pose.torsoY = lerp(0.56, -0.68, e);
+          pose.leftLegX = lerp(0.38, -0.48, e);
+          pose.rightLegX = lerp(-0.40, 0.50, e);
           pose.lShX = lerp(-1.55, -0.58, e);
           pose.lShZ = lerp(0.72, -0.42, e);
         } else {
           const e = smoothstep((t - 0.96) / 0.10);
+          pose.bodyY = lerp(this.baseBodyY - 0.16, this.baseBodyY, e);
+          pose.bodyZ = -0.16 * (1 - e);
           pose.torsoY = -0.68 * (1 - e);
-          pose.lShX = lerp(-0.58, -0.82, e);
-          pose.lShZ = lerp(-0.42, 0.32, e);
+          pose.leftLegX = -0.48 * (1 - e);
+          pose.rightLegX = 0.50 * (1 - e);
+          pose.lShX = lerp(-0.58, -0.35, e);
+          pose.lShZ = lerp(-0.42, 0.25, e);
         }
       } else if (t < 1.44) {
         this._poseSlash1(pose, t - 1.06, 0.10, 0.28, 0.10, 0.10);
@@ -286,50 +312,73 @@ export class MalgrathController extends BaseBossController {
       } else {
         if (t < 1.62) {
           const e = smoothstep((t - 1.44) / 0.18);
+          pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.18, e);
+          pose.bodyZ = 0.14 * e;
           pose.torsoY = 0.62 * e;
-          pose.lShX = lerp(-0.82, -1.58, e);
-          pose.lShZ = lerp(0.32, 0.76, e);
+          pose.leftLegX = 0.42 * e;
+          pose.rightLegX = -0.44 * e;
+          pose.lShX = lerp(-0.35, -1.58, e);
+          pose.lShZ = lerp(0.25, 0.76, e);
         } else if (t <= 1.84) {
           const e = smoothstep((t - 1.62) / 0.22);
+          pose.bodyY = this.baseBodyY - 0.18;
+          pose.bodyZ = lerp(0.14, -0.18, e);
           pose.torsoY = lerp(0.62, -0.76, e);
+          pose.leftLegX = lerp(0.42, -0.54, e);
+          pose.rightLegX = lerp(-0.44, 0.56, e);
           pose.lShX = lerp(-1.58, -0.65, e);
           pose.lShZ = lerp(0.76, -0.45, e);
         } else {
-          const e = smoothstep((t - 1.84) / 0.58);
+          const e = smoothstep(Math.min(1, (t - 1.84) / 0.58));
+          pose.bodyY = lerp(this.baseBodyY - 0.18, this.baseBodyY - 0.14, e);
+          pose.bodyZ = -0.18 * (1 - e);
+          pose.torsoX = lerp(0.42, 0.40, e);
           pose.torsoY = -0.76 * (1 - e);
+          pose.jawX = lerp(0.35, 0.14, e);
+          pose.leftLegX = -0.54 * (1 - e);
+          pose.rightLegX = 0.56 * (1 - e);
+          pose.rShX = lerp(-0.42, -0.82, e);
+          pose.rShZ = lerp(-0.18, -0.32, e);
           pose.lShX = lerp(-0.65, -0.82, e);
           pose.lShZ = lerp(-0.45, 0.32, e);
         }
       }
     } else if (this.currentAttack === 'BEAST_POUNCE') {
-      // Quadruped crouch coil -> airborne twin-claw pounce!
+      // Quadruped hind-leg crouch coil -> explosive spring airborne twin-claw pounce!
       if (t < 0.52) {
         const e = smoothstep(t / 0.52);
         pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.38, e);
         pose.torsoX = lerp(0.40, 0.72, e);
-        pose.headX = -0.38 * e;
-        pose.jawX = 0.48 * e;
+        pose.headX = lerp(-0.24, -0.38, e);
+        pose.jawX = lerp(0.14, 0.48, e);
+        pose.leftLegX = -0.62 * e;
+        pose.rightLegX = -0.62 * e;
         pose.rShX = lerp(-0.82, -1.35, e);
+        pose.rShZ = -0.32;
         pose.lShX = lerp(-0.82, -1.35, e);
+        pose.lShZ = 0.32;
       } else if (t <= 0.88) {
         const e = smoothstep((t - 0.52) / 0.36);
+        pose.bodyY = lerp(this.baseBodyY - 0.38, this.baseBodyY - 0.14, e);
         pose.torsoX = lerp(0.72, 0.48, e);
-        pose.jawX = 0.58;
-        // Rake twin claws INWARD across centerline x=0 so they never bracket past a player in front!
+        pose.headX = lerp(-0.38, -0.24, e);
+        pose.jawX = lerp(0.48, 0.58, e);
+        // Rake twin claws INWARD across centerline x=0 while hind legs spring backward!
         pose.rShX = lerp(-1.35, -0.72, e);
         pose.rShY = 0.35 * e;
         pose.rShZ = lerp(-0.32, 0.42, e);
         pose.lShX = lerp(-1.35, -0.72, e);
         pose.lShY = -0.35 * e;
         pose.lShZ = lerp(0.32, -0.42, e);
-        pose.swX = 0.48;
-        pose.dgX = 0.48;
-        pose.leftLegX = 0.52;
-        pose.rightLegX = 0.52;
+        pose.swX = lerp(0.30, 0.48, e);
+        pose.dgX = lerp(0.35, 0.48, e);
+        pose.leftLegX = lerp(-0.62, 0.52, e);
+        pose.rightLegX = lerp(-0.62, 0.52, e);
       } else {
-        const e = smoothstep((t - 0.88) / 0.70);
+        const e = smoothstep(Math.min(1, (t - 0.88) / 0.70));
+        pose.bodyY = this.baseBodyY - 0.14;
         pose.torsoX = lerp(0.48, 0.40, e);
-        pose.jawX = 0.58 * (1 - e);
+        pose.jawX = lerp(0.58, 0.14, e);
         pose.rShX = lerp(-0.72, -0.82, e);
         pose.rShY = 0.35 * (1 - e);
         pose.rShZ = lerp(0.42, -0.32, e);
@@ -338,41 +387,55 @@ export class MalgrathController extends BaseBossController {
         pose.lShZ = lerp(-0.42, 0.32, e);
         pose.swX = lerp(0.48, 0.30, e);
         pose.dgX = lerp(0.48, 0.35, e);
+        pose.leftLegX = 0.52 * (1 - e);
+        pose.rightLegX = 0.52 * (1 - e);
       }
     } else if (this.currentAttack === 'BEAST_GRAB') {
-      // Low jaw-snapping predatory bite-grab lunge!
+      // Low jaw-snapping predatory bite-grab lunge with stalking hind-leg drive!
       if (t < 0.92) {
         const e = smoothstep(t / 0.92);
         pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.32, e);
         pose.torsoX = lerp(0.40, 0.62, e);
-        pose.headX = -0.25;
-        pose.jawX = 0.62 * e;
+        pose.headX = lerp(-0.24, -0.32, e);
+        pose.jawX = lerp(0.14, 0.62, e);
+        pose.leftLegX = -0.48 * e;
+        pose.rightLegX = 0.52 * e;
         pose.lShX = lerp(-0.82, -1.42, e);
         pose.lShZ = lerp(0.32, 0.78, e);
         pose.rShX = lerp(-0.82, -1.42, e);
         pose.rShZ = lerp(-0.32, -0.78, e);
       } else if (t <= 1.30) {
         const e = smoothstep((t - 0.92) / 0.38);
+        pose.bodyY = lerp(this.baseBodyY - 0.32, this.baseBodyY - 0.16, e);
         pose.torsoX = lerp(0.62, 0.52, e);
-        pose.jawX = 0.68;
+        pose.headX = lerp(-0.32, -0.24, e);
+        pose.jawX = lerp(0.62, 0.68, e);
+        pose.leftLegX = lerp(-0.48, 0.54, e);
+        pose.rightLegX = lerp(0.52, -0.52, e);
         pose.lShX = lerp(-1.42, -1.68, e);
         pose.lShZ = lerp(0.78, 0.12, e);
         pose.rShX = lerp(-1.42, -1.68, e);
         pose.rShZ = lerp(-0.78, -0.12, e);
       } else {
-        const e = smoothstep((t - 1.30) / 0.68);
+        const e = smoothstep(Math.min(1, (t - 1.30) / 0.68));
+        pose.bodyY = lerp(this.baseBodyY - 0.16, this.baseBodyY - 0.14, e);
         pose.torsoX = lerp(0.52, 0.40, e);
-        pose.jawX = 0.68 * (1 - e);
+        pose.jawX = lerp(0.68, 0.14, e);
+        pose.leftLegX = 0.54 * (1 - e);
+        pose.rightLegX = -0.52 * (1 - e);
         pose.lShX = lerp(-1.68, -0.82, e);
         pose.lShZ = lerp(0.12, 0.32, e);
         pose.rShX = lerp(-1.68, -0.82, e);
         pose.rShZ = lerp(-0.12, -0.32, e);
       }
     } else if (this.currentAttack === 'BLOOD_HOWL') {
-      const p = t < 0.72 ? smoothstep(t / 0.72) : 1 - smoothstep((t - 0.72) / 1.0);
+      const p = t < 0.72 ? smoothstep(t / 0.72) : 1 - smoothstep(Math.min(1, (t - 0.72) / 1.0));
+      pose.bodyY = this.baseBodyY - 0.14;
       pose.torsoX = lerp(0.40, -0.42, p);
-      pose.headX = -0.62 * p;
-      pose.jawX = 0.68 * p;
+      pose.headX = lerp(-0.24, -0.62, p);
+      pose.jawX = lerp(0.14, 0.68, p);
+      pose.leftLegX = -0.28 * p;
+      pose.rightLegX = 0.32 * p;
       pose.rShX = lerp(-0.82, -1.75, p);
       pose.rShZ = lerp(-0.32, -0.95, p);
       pose.lShX = lerp(-0.82, -1.75, p);
@@ -380,9 +443,11 @@ export class MalgrathController extends BaseBossController {
     } else if (this.currentAttack === 'FERAL_UPPERCUT_SLAM') {
       if (t < 0.46) {
         const e = smoothstep(t / 0.46);
-        pose.bodyY = this.baseBodyY - 0.14;
+        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.28, e);
         pose.torsoX = lerp(0.40, 0.52, e);
-        pose.jawX = 0.45 * e;
+        pose.jawX = lerp(0.14, 0.45, e);
+        pose.leftLegX = -0.44 * e;
+        pose.rightLegX = 0.48 * e;
         pose.rShX = lerp(-0.82, -0.62, e);
         pose.rShZ = lerp(-0.32, -0.62, e);
         pose.lShX = lerp(-0.82, -0.62, e);
@@ -391,9 +456,11 @@ export class MalgrathController extends BaseBossController {
         pose.dgX = lerp(0.35, 0.52, e);
       } else if (t < 0.70) {
         const e = smoothstep((t - 0.46) / 0.24);
-        pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY, e);
+        pose.bodyY = lerp(this.baseBodyY - 0.28, this.baseBodyY + 0.04, e);
         pose.torsoX = lerp(0.52, 0.12, e);
         pose.jawX = lerp(0.45, 0.55, e);
+        pose.leftLegX = lerp(-0.44, 0.36, e);
+        pose.rightLegX = lerp(0.48, -0.34, e);
         pose.rShX = lerp(-0.62, -1.55, e);
         pose.rShZ = lerp(-0.62, 0.38, e);
         pose.lShX = lerp(-0.62, -1.55, e);
@@ -402,9 +469,11 @@ export class MalgrathController extends BaseBossController {
         pose.dgX = 0.52;
       } else if (t < 1.12) {
         const e = smoothstep((t - 0.70) / 0.42);
-        pose.bodyY = this.baseBodyY;
+        pose.bodyY = lerp(this.baseBodyY + 0.04, this.baseBodyY + 0.12, e);
         pose.torsoX = lerp(0.12, -0.35, e);
         pose.jawX = lerp(0.55, 0.70, e);
+        pose.leftLegX = lerp(0.36, -0.28, e);
+        pose.rightLegX = lerp(-0.34, 0.32, e);
         pose.rShX = lerp(-1.55, -2.35, e);
         pose.rShZ = lerp(0.38, -0.28, e);
         pose.lShX = lerp(-1.55, -2.35, e);
@@ -412,10 +481,12 @@ export class MalgrathController extends BaseBossController {
         pose.swX = lerp(0.52, 0.18, e);
         pose.dgX = lerp(0.52, 0.18, e);
       } else if (t < 1.42) {
-        const e = smoothstep((t - 1.12) / 0.26);
-        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.16, e);
+        const e = smoothstep(Math.min(1, (t - 1.12) / 0.26));
+        pose.bodyY = lerp(this.baseBodyY + 0.12, this.baseBodyY - 0.24, e);
         pose.torsoX = lerp(-0.35, 0.34, e);
         pose.jawX = lerp(0.70, 0.35, e);
+        pose.leftLegX = lerp(-0.28, -0.62, e);
+        pose.rightLegX = lerp(0.32, 0.66, e);
         pose.rShX = lerp(-2.35, -0.96, e);
         pose.rShZ = -0.28;
         pose.lShX = lerp(-2.35, -0.96, e);
@@ -423,10 +494,12 @@ export class MalgrathController extends BaseBossController {
         pose.swX = lerp(0.18, 0.38, e);
         pose.dgX = lerp(0.18, 0.38, e);
       } else {
-        const e = smoothstep((t - 1.42) / 0.52);
-        pose.bodyY = lerp(this.baseBodyY - 0.16, this.baseBodyY - 0.14, e);
+        const e = smoothstep(Math.min(1, (t - 1.42) / 0.52));
+        pose.bodyY = lerp(this.baseBodyY - 0.24, this.baseBodyY - 0.14, e);
         pose.torsoX = lerp(0.34, 0.40, e);
-        pose.jawX = 0.35 * (1 - e);
+        pose.jawX = lerp(0.35, 0.14, e);
+        pose.leftLegX = -0.62 * (1 - e);
+        pose.rightLegX = 0.66 * (1 - e);
         pose.rShX = lerp(-0.96, -0.82, e);
         pose.rShZ = lerp(-0.28, -0.32, e);
         pose.lShX = lerp(-0.96, -0.82, e);
@@ -435,18 +508,21 @@ export class MalgrathController extends BaseBossController {
         pose.dgX = lerp(0.38, 0.35, e);
       }
     } else if (this.currentAttack === 'BLOOD_RUSH_BITE') {
+      const env = t < 0.24 ? smoothstep(t / 0.24) : t > 1.32 ? 1 - smoothstep(Math.min(1, (t - 1.32) / 0.52)) : 1;
       const cycle = t < 0.80 ? Math.max(0, (t - 0.42) / 0.34) : Math.max(0, (t - 0.90) / 0.34);
       const snap = Math.sin(Math.min(1, cycle) * Math.PI);
-      pose.bodyY = this.baseBodyY - 0.24;
-      pose.torsoX = 0.56 + 0.16 * snap;
-      pose.headX = -0.15 + 0.32 * snap;
-      pose.jawX = 0.72 * snap;
-      pose.rShX = lerp(-0.82, -1.35, snap);
-      pose.rShZ = lerp(-0.42, 0.38, snap);
-      pose.lShX = lerp(-0.82, -1.35, snap);
-      pose.lShZ = lerp(0.42, -0.38, snap);
-      pose.swX = 0.58;
-      pose.dgX = 0.58;
+      pose.bodyY = lerp(this.baseBodyY - 0.14, this.baseBodyY - 0.26, env);
+      pose.torsoX = lerp(0.40, 0.56 + 0.16 * snap, env);
+      pose.headX = lerp(-0.24, -0.15 + 0.32 * snap, env);
+      pose.jawX = lerp(0.14, 0.14 + 0.58 * snap, env);
+      pose.leftLegX = Math.sin(t * 14) * 0.54 * env;
+      pose.rightLegX = -Math.sin(t * 14) * 0.54 * env;
+      pose.rShX = lerp(-0.82, -1.35, snap * env);
+      pose.rShZ = lerp(-0.32, lerp(-0.42, 0.38, snap), env);
+      pose.lShX = lerp(-0.82, -1.35, snap * env);
+      pose.lShZ = lerp(0.32, lerp(0.42, -0.38, snap), env);
+      pose.swX = lerp(0.30, 0.58, env);
+      pose.dgX = lerp(0.35, 0.58, env);
     }
   }
 }
