@@ -562,22 +562,39 @@ class EmberKnightGame {
       this.returnToTitle();
     });
 
-    // Dialog Tabs (Controls Guide vs Game Settings)
+    // Dialog Tabs (Controls vs Boss Guide vs Game Settings)
     const tabGuideBtn = document.getElementById('tab-guide-btn');
+    const tabBossBtn = document.getElementById('tab-boss-btn');
     const tabSettingsBtn = document.getElementById('tab-settings-btn');
     const panelGuide = document.getElementById('panel-guide');
+    const panelBoss = document.getElementById('panel-boss');
     const panelSettings = document.getElementById('panel-settings');
+    const dialogBody = document.querySelector('#controls-dialog .dialog-body');
+    const dialogTabEntries = [
+      { key: 'guide', btn: tabGuideBtn, panel: panelGuide },
+      { key: 'boss', btn: tabBossBtn, panel: panelBoss },
+      { key: 'settings', btn: tabSettingsBtn, panel: panelSettings },
+    ];
     const switchDialogTab = (tab) => {
-      const isSettings = tab === 'settings';
-      tabGuideBtn?.classList.toggle('active', !isSettings);
-      tabSettingsBtn?.classList.toggle('active', isSettings);
-      tabGuideBtn?.setAttribute('aria-selected', isSettings ? 'false' : 'true');
-      tabSettingsBtn?.setAttribute('aria-selected', isSettings ? 'true' : 'false');
-      panelGuide?.classList.toggle('hidden', isSettings);
-      panelSettings?.classList.toggle('hidden', !isSettings);
+      for (const entry of dialogTabEntries) {
+        const active = entry.key === tab;
+        entry.btn?.classList.toggle('active', active);
+        entry.btn?.setAttribute('aria-selected', active ? 'true' : 'false');
+        entry.panel?.classList.toggle('hidden', !active);
+      }
+      if (dialogBody) dialogBody.scrollTop = 0;
     };
-    tabGuideBtn?.addEventListener('click', () => switchDialogTab('guide'));
-    tabSettingsBtn?.addEventListener('click', () => switchDialogTab('settings'));
+    for (const entry of dialogTabEntries) {
+      entry.btn?.addEventListener('click', () => switchDialogTab(entry.key));
+      entry.btn?.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const idx = dialogTabEntries.indexOf(entry);
+        const next = dialogTabEntries[(idx + (e.key === 'ArrowRight' ? 1 : -1) + dialogTabEntries.length) % dialogTabEntries.length];
+        switchDialogTab(next.key);
+        next.btn?.focus();
+      });
+    }
 
     // Settings Controls Listeners
     document.getElementById('setting-language')?.addEventListener('change', (e) => {
@@ -648,8 +665,10 @@ class EmberKnightGame {
       if (dialog.open) {
         this._exitPointerLock();
         dialog.scrollTop = 0;
+        if (dialogBody) dialogBody.scrollTop = 0;
         requestAnimationFrame(() => {
           dialog.scrollTop = 0;
+          if (dialogBody) dialogBody.scrollTop = 0;
         });
       }
     };
@@ -673,8 +692,6 @@ class EmberKnightGame {
         if (this.isTraining) this.startTraining();
         else if (this.bossRushActive) this.startBossRush();
         else this.startMatch(this.selectedBossId);
-      } else if (action === 'training') {
-        this.startTraining();
       } else if (action === 'title') {
         this.returnToTitle();
       }
@@ -719,7 +736,10 @@ class EmberKnightGame {
       if (code === 'Tab') {
         e.preventDefault();
         this.lockedOn = !this.lockedOn;
-        if (this.lockedOn) this._exitPointerLock();
+        if (this.lockedOn) {
+          this._exitPointerLock();
+          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+        }
         return;
       }
 
@@ -795,7 +815,10 @@ class EmberKnightGame {
       } else if (e.button === 1) {
         e.preventDefault();
         this.lockedOn = !this.lockedOn;
-        if (this.lockedOn) this._exitPointerLock();
+        if (this.lockedOn) {
+          this._exitPointerLock();
+          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+        }
       } else if (e.button === 2) {
         this.mouseRightDown = true;
       }
@@ -807,10 +830,24 @@ class EmberKnightGame {
       }
     });
 
-    // Free-camera orbit with mouse movement when unlocked (scaled by mouseSensitivity!)
+    // Camera orbit with mouse movement (full 360° yaw + wide pitch when unlocked; vertical pitch tilt on canvas even when locked-on!)
     window.addEventListener('mousemove', (e) => {
-      if (this.mode === 'PLAYING' && !this.paused && !this.lockedOn) {
-        this.camYaw -= e.movementX * 0.0045 * this.settings.mouseSensitivity;
+      if (this.mode !== 'PLAYING' || this.paused) return;
+      const dy = THREE.MathUtils.clamp(e.movementY || 0, -60, 60);
+      if (!this.lockedOn) {
+        const dx = THREE.MathUtils.clamp(e.movementX || 0, -80, 80);
+        this.camYaw -= dx * 0.0045 * this.settings.mouseSensitivity;
+        this.camPitch = THREE.MathUtils.clamp(
+          this.camPitch + dy * 0.0042 * this.settings.mouseSensitivity,
+          -0.68,
+          1.08
+        );
+      } else if (document.pointerLockElement || e.target === this.renderer.domElement) {
+        this.camPitch = THREE.MathUtils.clamp(
+          this.camPitch + dy * 0.0036 * this.settings.mouseSensitivity,
+          -0.48,
+          0.88
+        );
       }
     });
 
@@ -931,6 +968,7 @@ class EmberKnightGame {
     this.sound.setBossProfile(meta.soundProfile);
     this._syncBossVisibility(this.selectedBossId);
     this.camYaw = 0;
+    this.camPitch = 0.28;
 
     this.hud.setBossHeader(meta);
     this.hud.showGame(false, {
@@ -984,6 +1022,7 @@ class EmberKnightGame {
     this._prevFlasks = this.player.flasks;
     this.player.pos.set(0, 0, 1.0);
     this.camYaw = 0;
+    this.camPitch = 0.28;
 
     this.hud.showGame(true);
     this.hud.setIntroHintVisible(false);
@@ -998,10 +1037,18 @@ class EmberKnightGame {
     if (this.keys.has('KeyW')) moveY += 1;
     if (this.keys.has('KeyS')) moveY -= 1;
 
-    // Unlocked arrow camera rotation fallback
+    // Keyboard camera rotation & vertical pitch (yaw when unlocked; pitch works both unlocked & locked-on)
     if (!this.lockedOn) {
-      if (this.keys.has('ArrowLeft')) this.camYaw += 0.04;
-      if (this.keys.has('ArrowRight')) this.camYaw -= 0.04;
+      if (this.keys.has('ArrowLeft')) this.camYaw += 2.4 * dt;
+      if (this.keys.has('ArrowRight')) this.camYaw -= 2.4 * dt;
+    }
+    const minPitch = this.lockedOn ? -0.48 : -0.68;
+    const maxPitch = this.lockedOn ? 0.88 : 1.08;
+    if (this.keys.has('ArrowUp')) {
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch - 1.65 * dt, minPitch, maxPitch);
+    }
+    if (this.keys.has('ArrowDown')) {
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + 1.65 * dt, minPitch, maxPitch);
     }
 
     let block = this.mouseRightDown || this.keys.has('KeyL');
@@ -1019,8 +1066,9 @@ class EmberKnightGame {
         moveY = ly;
       }
       const rx = pad.axes[2] ?? 0;
+      const ry = pad.axes[3] ?? 0;
       if (!this.lockedOn && Math.abs(rx) > 0.2) {
-        this.camYaw -= rx * 0.05;
+        this.camYaw -= rx * 3.0 * dt;
       } else if (this.lockedOn && this.boss?.partner) {
         // Right-stick horizontal flick switches lock-on target between Twins!
         if (Math.abs(rx) > 0.72) {
@@ -1031,6 +1079,10 @@ class EmberKnightGame {
         } else if (Math.abs(rx) < 0.32) {
           this.padRightStickSwitchLatch = false;
         }
+      }
+      // Right-stick vertical smoothly tilts camera up/down (works both unlocked & locked-on!)
+      if (Math.abs(ry) > 0.2) {
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + ry * 2.1 * dt, minPitch, maxPitch);
       }
 
       const pressed = (idx) => Boolean(pad.buttons[idx]?.pressed);
@@ -1067,7 +1119,13 @@ class EmberKnightGame {
       if (edgeDown(7)) this.player.queueAction('HEAVY'); // RT / R2
       if (edgeDown(6)) this.player.queueAction('PARRY'); // LT / L2
       if (edgeDown(2)) this.player.queueAction('HEAL'); // X / Square
-      if (edgeDown(11)) this.lockedOn = !this.lockedOn; // R3 Lock-on toggle
+      if (edgeDown(11)) {
+        this.lockedOn = !this.lockedOn; // R3 Lock-on toggle
+        if (this.lockedOn) {
+          this._exitPointerLock();
+          this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88);
+        }
+      }
       if (edgeDown(14) || edgeDown(15)) this.switchLockTarget(); // D-Pad Left/Right switches Twin target
       if (edgeDown(9)) {
         // Start / Options opens Pause/Controls modal!
@@ -1112,16 +1170,19 @@ class EmberKnightGame {
 
     const dialog = document.getElementById('controls-dialog');
 
-    // 1. Pause / Controls & Settings <dialog> open
+    // 1. Pause / Controls, Boss Guide & Settings <dialog> open
     if (dialog && dialog.open) {
       const tabGuideBtn = document.getElementById('tab-guide-btn');
+      const tabBossBtn = document.getElementById('tab-boss-btn');
       const tabSettingsBtn = document.getElementById('tab-settings-btn');
       const panelSettings = document.getElementById('panel-settings');
+      const dialogBody = dialog.querySelector('.dialog-body');
+      const tabBtns = [tabGuideBtn, tabBossBtn, tabSettingsBtn].filter(Boolean);
 
-      // Right-stick vertical smoothly scrolls the dialog (handy for reading long guides!)
+      // Right-stick vertical smoothly scrolls the dialog body
       const ry = pad.axes[3] ?? 0;
-      if (Math.abs(ry) > 0.22) {
-        dialog.scrollTop += ry * 420 * dt;
+      if (Math.abs(ry) > 0.22 && dialogBody) {
+        dialogBody.scrollTop += ry * 420 * dt;
       }
 
       const focusEl = (el) => {
@@ -1130,22 +1191,26 @@ class EmberKnightGame {
         el.scrollIntoView({ block: 'nearest' });
       };
 
-      // LB (4) / RB (5) / Select (8) switches between Guide & Settings tabs from anywhere in the dialog!
+      const activeTabIdx = Math.max(
+        0,
+        tabBtns.findIndex((b) => b.classList.contains('active'))
+      );
+
+      // LB (4) cycles tabs left; RB (5) / Select (8) cycles tabs right across all 3 tabs!
       if (edgeDown(4) || edgeDown(5) || edgeDown(8)) {
-        const wasSettings = !panelSettings?.classList.contains('hidden');
-        if (wasSettings) {
-          tabGuideBtn?.click();
-          focusEl(tabGuideBtn);
-        } else {
-          tabSettingsBtn?.click();
+        const delta = edgeDown(4) ? -1 : 1;
+        const nextBtn = tabBtns[(activeTabIdx + delta + tabBtns.length) % tabBtns.length];
+        nextBtn?.click();
+        if (nextBtn === tabSettingsBtn) {
           focusEl(dialog.querySelector('#panel-settings select, #panel-settings input'));
+        } else {
+          focusEl(nextBtn);
         }
         this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
         return;
       }
 
       const settingsOpen = !panelSettings?.classList.contains('hidden');
-      const tabBtns = [tabGuideBtn, tabSettingsBtn].filter(Boolean);
       const settingsControls = settingsOpen
         ? [...dialog.querySelectorAll('#panel-settings select, #panel-settings input')]
         : [];
@@ -1154,7 +1219,7 @@ class EmberKnightGame {
       );
 
       // Vertical focus order: active tab -> (all settings rows if Settings tab open) -> bottom action buttons
-      const activeTabBtn = settingsOpen ? tabSettingsBtn : tabGuideBtn;
+      const activeTabBtn = tabBtns[activeTabIdx] || tabGuideBtn;
       const verticalTrack = [activeTabBtn, ...settingsControls, ...actionBtns].filter(Boolean);
 
       let cur = document.activeElement;
@@ -1182,7 +1247,8 @@ class EmberKnightGame {
         cur.checked = !cur.checked;
         cur.dispatchEvent(new Event('change', { bubbles: true }));
       } else if (isTab && (navLeft || navRight)) {
-        const nextTab = cur === tabGuideBtn ? tabSettingsBtn : tabGuideBtn;
+        const tIdx = tabBtns.indexOf(cur);
+        const nextTab = tabBtns[(tIdx + (navRight ? 1 : -1) + tabBtns.length) % tabBtns.length];
         nextTab?.click();
         focusEl(nextTab);
       } else if (isAction && (navLeft || navRight)) {
@@ -1192,7 +1258,7 @@ class EmberKnightGame {
         let vIdx = verticalTrack.indexOf(cur);
         if (vIdx < 0) vIdx = isTab ? 0 : verticalTrack.length - 1;
         if (isAction && navUp) {
-          // Jump cleanly from any bottom button to the last setting (or active tab on Guide)
+          // Jump cleanly from any bottom button to the last setting (or active tab on Guide/Boss)
           vIdx = settingsControls.length > 0 ? 1 + settingsControls.length - 1 : 0;
         } else if (isAction && navDown) {
           vIdx = 0;
@@ -1612,10 +1678,47 @@ class EmberKnightGame {
     const rightZ = -Math.sin(this.camYaw);
     const shoulderOffset = this.lockedOn && !isCrit && !isGrab ? 0.72 : 0;
 
+    // Apply player vertical camera pitch (free-cam full sky-to-overhead panorama; locked-on wide elevation tilt!)
+    const activePitch = isCrit || isGrab
+      ? 0.28
+      : this.lockedOn
+      ? THREE.MathUtils.clamp(this.camPitch, -0.48, 0.88)
+      : THREE.MathUtils.clamp(this.camPitch, -0.68, 1.08);
+    const pitchOffset = activePitch - 0.28;
+
+    let camDistHoriz = targetDist;
+    let camHeight = targetHeight;
+    let skyLookBoost = 0;
+
+    if (!isCrit && !isGrab) {
+      if (!this.lockedOn) {
+        const orbitDist = Math.hypot(targetDist, Math.max(0.5, targetHeight - 1.65));
+        if (activePitch >= 0) {
+          camDistHoriz = Math.cos(activePitch) * orbitDist;
+          camHeight = 1.65 + Math.sin(activePitch) * orbitDist;
+        } else {
+          const skyTilt = -activePitch;
+          camDistHoriz = Math.cos(skyTilt * 0.85) * orbitDist;
+          camHeight = Math.max(0.75, 1.65 - Math.sin(skyTilt) * 1.9);
+          skyLookBoost = Math.tan(skyTilt) * 13.5;
+        }
+      } else {
+        // Locked-on: preserve default framing at pitch=0.28, allow wide upward sky-gaze or overhead arena overview
+        if (pitchOffset >= 0) {
+          camHeight = targetHeight + pitchOffset * 9.5;
+          camDistHoriz = targetDist * Math.cos(pitchOffset * 0.78);
+        } else {
+          const upTilt = -pitchOffset;
+          camHeight = Math.max(1.05, targetHeight - upTilt * 3.4);
+          skyLookBoost = Math.tan(upTilt) * 5.2;
+        }
+      }
+    }
+
     const desiredPos = new THREE.Vector3(
-      this.player.pos.x + Math.sin(this.camYaw) * targetDist + rightX * shoulderOffset,
-      this.player.pos.y + targetHeight,
-      this.player.pos.z + Math.cos(this.camYaw) * targetDist + rightZ * shoulderOffset
+      this.player.pos.x + Math.sin(this.camYaw) * camDistHoriz + rightX * shoulderOffset,
+      this.player.pos.y + camHeight,
+      this.player.pos.z + Math.cos(this.camYaw) * camDistHoriz + rightZ * shoulderOffset
     );
 
     // Elastic Arena-Edge Camera Clamp: prevents perimeter wall-jamming against Giant Bosses!
@@ -1646,10 +1749,14 @@ class EmberKnightGame {
       desiredLook.y += this.player.stateTimer >= 1.54 ? 1.25 : 1.85;
     } else if (this.lockedOn && activeTarget && activeTarget.state !== 'DEAD') {
       desiredLook.lerpVectors(this.player.pos, activeTarget.pos, 0.42);
-      desiredLook.y += baseLookY + airborneLift * 0.26;
+      desiredLook.y += baseLookY + airborneLift * 0.26 + skyLookBoost;
     } else {
-      desiredLook.copy(this.player.pos);
-      desiredLook.y += 1.65;
+      const lookAhead = activePitch < 0 ? 14.0 * Math.min(1, -activePitch / 0.35) : 0;
+      desiredLook.set(
+        this.player.pos.x - Math.sin(this.camYaw) * lookAhead,
+        this.player.pos.y + 1.65 + skyLookBoost,
+        this.player.pos.z - Math.cos(this.camYaw) * lookAhead
+      );
     }
 
     const smooth = Math.min(1, dt * 8.5);

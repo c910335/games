@@ -423,10 +423,10 @@ function buildStandardBossRig({
     maulHead.rotation.x = Math.PI / 2;
     maulHead.position.z = 2.66;
     swordPivot.add(maulHead);
-    // Flared iron striking caps on left & right faces + glowing molten furnace bands
+    // Flared iron striking caps on left & right faces (outer X = ±0.65, cleanly outside maulHead bevel at ±0.63 -> 0 z-fighting!)
     for (const s of [-1, 1]) {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.84, 0.84), trimMat);
-      cap.position.set(s * 0.56, 0, 2.66);
+      cap.position.set(s * 0.58, 0, 2.66);
       swordPivot.add(cap);
     }
     const core = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.26, 0.62), bladeCoreMat);
@@ -713,8 +713,24 @@ function buildStandardBossRig({
     );
     blade.rotation.x = Math.PI / 2;
     swordPivot.add(blade);
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 2.02), bladeCoreMat);
-    core.position.set(0.04, 0, 1.30);
+    // Curved glowing void-edge core hugging the swept assassin sabre (zero straight stick!)
+    const core = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [0.01, 0.28],
+          [0.065, 0.28],
+          [0.135, 1.35],
+          [0.10, 2.20],
+          [-0.04, 2.58],
+          [0.03, 2.12],
+          [0.06, 1.32],
+        ],
+        0.056,
+        0.006
+      ),
+      bladeCoreMat
+    );
+    core.rotation.x = Math.PI / 2;
     swordPivot.add(core);
     tipZ = 2.75;
     baseZ = 0.28;
@@ -875,8 +891,24 @@ function buildStandardBossRig({
     );
     offBlade.rotation.x = Math.PI / 2;
     daggerPivot.add(offBlade);
-    const offCore = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 1.52), bladeCoreMat);
-    offCore.position.set(0.03, 0, 0.98);
+    // Curved glowing void-edge core hugging the offhand sabre
+    const offCore = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [0.0, 0.22],
+          [0.048, 0.22],
+          [0.10, 1.05],
+          [0.068, 1.58],
+          [-0.04, 1.82],
+          [0.02, 1.48],
+          [0.04, 0.98],
+        ],
+        0.048,
+        0.005
+      ),
+      bladeCoreMat
+    );
+    offCore.rotation.x = Math.PI / 2;
     daggerPivot.add(offCore);
     daggerBase = new THREE.Object3D();
     daggerBase.position.set(0, 0, 0.2);
@@ -1140,8 +1172,33 @@ function buildStandardBossRig({
       }
     }
     if (daggerPivot) {
-      p2OffhandAura = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 2.05), p2AuraMat);
-      p2OffhandAura.position.z = 1.05;
+      // Nox Offhand Curved Void-Sabre Enchant: hugs exact curved crescent blade + trailing void wisps!
+      p2OffhandAura = new THREE.Group();
+      p2OffhandAura.position.z = 1.04;
+      const offVoidVeil = new THREE.Mesh(
+        extrudeFlat(
+          [
+            [-0.075, -0.86],
+            [0.09, -0.86],
+            [0.16, 0.04],
+            [0.12, 0.64],
+            [-0.10, 0.98],
+            [-0.03, 0.42],
+            [-0.02, -0.18],
+          ],
+          0.044,
+          0.008
+        ),
+        p2AuraMat
+      );
+      offVoidVeil.rotation.x = Math.PI / 2;
+      p2OffhandAura.add(offVoidVeil);
+      for (const [wx, wz] of [[0.18, -0.22], [0.16, 0.34]]) {
+        const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.38, 4), p2AuraMat);
+        wisp.position.set(wx, 0, wz);
+        wisp.rotation.set(Math.PI / 2, 0, -0.45);
+        p2OffhandAura.add(wisp);
+      }
       p2OffhandAura.visible = false;
       daggerPivot.add(p2OffhandAura);
     }
@@ -1187,55 +1244,261 @@ function buildStandardBossRig({
   torso.add(phase2Visuals);
   torso.add(phase3Visuals);
 
-  const p2BladeAura =
-    weaponType === 'hammer'
-      ? new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.98, 1.44), p2AuraMat)
-      : weaponType === 'scythe'
-      ? new THREE.Mesh(
-          extrudeFlat(
-            [
-              [-0.04, 3.02],
-              [0.68, 3.28],
-              [1.38, 3.04],
-              [1.86, 2.20],
-              [1.24, 2.50],
-              [0.64, 2.70],
-              [0.02, 2.58],
-            ],
-            0.14,
-            0.02
-          ),
-          p2AuraMat
-        )
-      : weaponType === 'axe'
-      ? new THREE.Mesh(
-          extrudeFlat(
-            [
-              [0.10, 2.02],
-              [0.70, 1.68],
-              [0.88, 2.18],
-              [0.82, 2.66],
-              [0.60, 2.98],
-              [0.10, 2.60],
-              [-0.10, 2.60],
-              [-0.60, 2.98],
-              [-0.82, 2.66],
-              [-0.88, 2.18],
-              [-0.70, 1.68],
-              [-0.10, 2.02],
-            ],
-            0.15,
-            0.02
-          ),
-          p2AuraMat
-        )
-      : new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, Math.max(2.0, tipZ - 0.35)), p2AuraMat);
+  // Bespoke silhouette-hugging Low Poly elemental weapon enchants for every weapon archetype (zero boxy clubs!)
+  const p2BladeVeilMat = new THREE.MeshBasicMaterial({
+    color: lightColor1,
+    transparent: true,
+    opacity: 0.64,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const p2BladeAura = new THREE.Group();
+
   if (weaponType === 'hammer') {
+    // #3 Brum: Chamfered octagonal molten mantle hugging maulHead + erupting magma spikes!
     p2BladeAura.position.set(0, 0, 2.66);
-  } else if (weaponType === 'scythe' || weaponType === 'axe') {
-    p2BladeAura.rotation.x = Math.PI / 2;
+    const maulMantle = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.56, -0.49],
+          [0.56, -0.49],
+          [0.66, -0.30],
+          [0.66, 0.30],
+          [0.56, 0.49],
+          [-0.56, 0.49],
+          [-0.66, 0.30],
+          [-0.66, -0.30],
+        ],
+        0.78,
+        0.04
+      ),
+      p2BladeVeilMat
+    );
+    maulMantle.rotation.x = Math.PI / 2;
+    p2BladeAura.add(maulMantle);
+    // Volcanic flame fangs bursting off left/right hammer faces & top anvil spike
+    for (const s of [-1, 1]) {
+      for (const fy of [-0.26, 0.26]) {
+        const burst = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.46, 4), p2AuraMat);
+        burst.position.set(s * 0.72, fy, 0);
+        burst.rotation.z = s * -Math.PI / 2;
+        p2BladeAura.add(burst);
+      }
+    }
+    const topFlame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 4), p2AuraMat);
+    topFlame.rotation.x = Math.PI / 2;
+    topFlame.position.z = 0.68;
+    p2BladeAura.add(topFlame);
+  } else if (weaponType === 'scythe') {
+    // #4 Malkai: Razor-thin spectral crescent veil + trailing soul-wisp tails along the outer spine!
+    p2BladeAura.position.set(0, 0, 2.75);
+    const scytheVeil = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.04, 0.25],
+          [0.68, 0.52],
+          [1.38, 0.28],
+          [1.88, -0.56],
+          [1.24, -0.22],
+          [0.64, -0.02],
+          [0.02, -0.14],
+        ],
+        0.075,
+        0.014
+      ),
+      p2BladeVeilMat
+    );
+    scytheVeil.rotation.x = Math.PI / 2;
+    p2BladeAura.add(scytheVeil);
+    for (const [wx, wz, rz] of [[0.55, 0.52, -0.55], [1.22, 0.34, -0.95], [1.62, -0.14, -1.45]]) {
+      const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.54, 4), p2AuraMat);
+      wisp.position.set(wx, 0, wz);
+      wisp.rotation.set(Math.PI / 2, 0, rz);
+      p2BladeAura.add(wisp);
+    }
+  } else if (weaponType === 'spear') {
+    // #5 Kaelvos: Diamond lightning lancehead veil + swept storm-wing arcs + crackling zigzag bolts!
+    p2BladeAura.position.set(0, 0, 2.75);
+    const lanceVeil = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.48, 4), p2BladeVeilMat);
+    lanceVeil.rotation.x = Math.PI / 2;
+    lanceVeil.position.z = 0.34;
+    p2BladeAura.add(lanceVeil);
+    const wingArc = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.64, -0.54],
+          [-0.28, -0.40],
+          [0, -0.16],
+          [0.28, -0.40],
+          [0.64, -0.54],
+          [0.50, -0.20],
+          [0, 0.04],
+          [-0.50, -0.20],
+        ],
+        0.08,
+        0.012
+      ),
+      p2AuraMat
+    );
+    wingArc.rotation.x = Math.PI / 2;
+    p2BladeAura.add(wingArc);
+    // Crackling lightning fork arcs darting along the lancehead
+    for (const s of [-1, 1]) {
+      const bolt1 = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.62, 4), p2AuraMat);
+      bolt1.position.set(s * 0.24, 0.04, 0.08);
+      bolt1.rotation.set(Math.PI / 2, 0, s * -0.42);
+      p2BladeAura.add(bolt1);
+      const bolt2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.48, 4), p2AuraMat);
+      bolt2.position.set(s * 0.16, -0.04, 0.56);
+      bolt2.rotation.set(Math.PI / 2, 0, s * 0.34);
+      p2BladeAura.add(bolt2);
+    }
+  } else if (weaponType === 'halberd') {
+    // #8 Aurelia: Pointed seraph spear radiance + crescent wing-blade light + rear pick ray + mini solar halo!
+    p2BladeAura.position.set(0, 0, 2.55);
+    const tipRadiance = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.38, 4), p2BladeVeilMat);
+    tipRadiance.rotation.x = Math.PI / 2;
+    tipRadiance.position.z = 0.52;
+    p2BladeAura.add(tipRadiance);
+    const crescentRadiance = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [0.06, -0.38],
+          [0.58, -0.62],
+          [0.84, -0.17],
+          [0.62, 0.28],
+          [0.06, 0.06],
+        ],
+        0.065,
+        0.012
+      ),
+      p2BladeVeilMat
+    );
+    crescentRadiance.rotation.x = Math.PI / 2;
+    p2BladeAura.add(crescentRadiance);
+    const pickRadiance = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.06, 0.00],
+          [-0.56, -0.10],
+          [-0.72, -0.42],
+          [-0.06, -0.26],
+        ],
+        0.055,
+        0.01
+      ),
+      p2AuraMat
+    );
+    pickRadiance.rotation.x = Math.PI / 2;
+    p2BladeAura.add(pickRadiance);
+    const collarHalo = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.036, 6, 14), p2AuraMat);
+    collarHalo.position.z = -0.17;
+    p2BladeAura.add(collarHalo);
+  } else if (weaponType === 'axe') {
+    // #7 Eldr: Razor double-bit frost crescent veil + jagged frost-crystal spikes & spear tip!
+    p2BladeAura.position.set(0, 0, 2.34);
+    const axeVeil = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [0.10, -0.30],
+          [0.68, -0.64],
+          [0.88, -0.16],
+          [0.82, 0.30],
+          [0.60, 0.62],
+          [0.10, 0.24],
+          [-0.10, 0.24],
+          [-0.60, 0.62],
+          [-0.82, 0.30],
+          [-0.88, -0.16],
+          [-0.68, -0.64],
+          [-0.10, -0.30],
+        ],
+        0.095,
+        0.016
+      ),
+      p2BladeVeilMat
+    );
+    axeVeil.rotation.x = Math.PI / 2;
+    p2BladeAura.add(axeVeil);
+    const frostFinial = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.68, 4), p2AuraMat);
+    frostFinial.rotation.x = Math.PI / 2;
+    frostFinial.position.z = 0.66;
+    p2BladeAura.add(frostFinial);
+    for (const s of [-1, 1]) {
+      for (const [fz, rz] of [[-0.42, -1.95], [0.36, -1.15]]) {
+        const iceSpike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 4), p2AuraMat);
+        iceSpike.position.set(s * 0.84, 0, fz);
+        iceSpike.rotation.set(Math.PI / 2, 0, s * rz);
+        p2BladeAura.add(iceSpike);
+      }
+    }
+  } else if (weaponType === 'twin_void') {
+    // #9 Nox: Sweeping curved void-sabre crescent veil + trailing abyssal wisps!
+    p2BladeAura.position.set(0, 0, 1.48);
+    const voidVeil = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.085, -1.26],
+          [0.11, -1.26],
+          [0.21, -0.12],
+          [0.16, 0.82],
+          [-0.11, 1.40],
+          [-0.04, 0.64],
+          [-0.03, -0.32],
+        ],
+        0.052,
+        0.01
+      ),
+      p2BladeVeilMat
+    );
+    voidVeil.rotation.x = Math.PI / 2;
+    p2BladeAura.add(voidVeil);
+    for (const [wx, wz] of [[0.24, -0.45], [0.24, 0.25], [0.16, 0.88]]) {
+      const wisp = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.46, 4), p2AuraMat);
+      wisp.position.set(wx, 0, wz);
+      wisp.rotation.set(Math.PI / 2, 0, -0.48);
+      p2BladeAura.add(wisp);
+    }
   } else {
-    p2BladeAura.position.z = tipZ * 0.56;
+    // #10 Solaris: Flamberge Coiled First-Flame Greatsword — wavy serrated pointed flame blade + blazing coils + licking tongues!
+    p2BladeAura.position.set(0, 0, 1.85);
+    const flameBlade = new THREE.Mesh(
+      extrudeFlat(
+        [
+          [-0.19, -1.48],
+          [0.19, -1.48],
+          [0.22, -0.82],
+          [0.15, -0.25],
+          [0.21, 0.35],
+          [0.14, 0.96],
+          [0.0, 1.84],
+          [-0.14, 0.96],
+          [-0.21, 0.35],
+          [-0.15, -0.25],
+          [-0.22, -0.82],
+        ],
+        0.065,
+        0.012
+      ),
+      p2BladeVeilMat
+    );
+    flameBlade.rotation.x = Math.PI / 2;
+    p2BladeAura.add(flameBlade);
+    for (const cz of [-0.95, -0.25, 0.45]) {
+      const flameCoil = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.042, 5, 10), p2AuraMat);
+      flameCoil.position.z = cz;
+      flameCoil.rotation.set(0.55, 0.35, 0);
+      p2BladeAura.add(flameCoil);
+    }
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 4; k++) {
+        const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.095 - k * 0.012, 0.58 - k * 0.06, 4), p2AuraMat);
+        tongue.position.set(s * (0.23 - k * 0.015), 0, -1.05 + k * 0.72);
+        tongue.rotation.set(Math.PI / 2 - 0.14, 0, s * -0.44);
+        p2BladeAura.add(tongue);
+      }
+    }
   }
   p2BladeAura.visible = false;
   swordPivot.add(p2BladeAura);
@@ -1286,8 +1549,8 @@ function buildStandardBossRig({
   grabRing.castShadow = false;
   phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   phase3Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  p2BladeAura.castShadow = false;
-  if (p2OffhandAura) p2OffhandAura.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  p2BladeAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  if (p2OffhandAura) p2OffhandAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 
   const armorMaterials = [primaryMat, secondaryMat, trimMat, capeMat, emberMat, bladeMat, bladeCoreMat];
   root.traverse((o) => {
@@ -1299,6 +1562,7 @@ function buildStandardBossRig({
       o.material !== parryGlintMat &&
       o.material !== grabGlowMat &&
       o.material !== p2AuraMat &&
+      o.material !== p2BladeVeilMat &&
       o.material !== p3AuraMat
     ) {
       armorMaterials.push(o.material);
@@ -1789,8 +2053,8 @@ export function createBossMalgrath() {
   grabRing.castShadow = false;
   phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   p2HeadHorns.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  p2BladeAura.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  p2OffhandAura.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  p2BladeAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  p2OffhandAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 
   return {
     root,

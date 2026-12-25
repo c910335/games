@@ -195,113 +195,118 @@
         </div>
       </div>
 
-      <!-- Native Modal Dialog for Pause, Controls & Settings -->
+      <!-- Native Modal Dialog for Pause, Controls, Boss Guide & Settings -->
       <dialog id="controls-dialog" aria-labelledby="controls-dialog-title" closedby="any">
         <div class="dialog-header-row">
           <div>
             <h1 id="controls-dialog-title">戰鬥指南與遊戲設定</h1>
-            <p id="controls-dialog-lead" class="dialog-lead">遊戲已暫停。可查閱操作攻略或即時調整語言、音量與畫面：</p>
+            <p id="controls-dialog-lead" class="dialog-lead">遊戲已暫停。可查閱操作說明、Boss 攻略或即時調整語言、音量與畫面：</p>
           </div>
           <div class="dialog-tabs" role="tablist" aria-label="選單分頁">
-            <button type="button" id="tab-guide-btn" class="dialog-tab active" role="tab" aria-selected="true" aria-controls="panel-guide">操作與攻略</button>
+            <button type="button" id="tab-guide-btn" class="dialog-tab active" role="tab" aria-selected="true" aria-controls="panel-guide">操作說明</button>
+            <button type="button" id="tab-boss-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-boss">Boss 攻略</button>
             <button type="button" id="tab-settings-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-settings">遊戲設定</button>
           </div>
         </div>
 
-        <div id="panel-guide" class="dialog-grid" role="tabpanel" aria-labelledby="tab-guide-btn">
-          <div class="dialog-section">
-            <h2 id="guide-kb-title">鍵盤 / 滑鼠操作</h2>
-            <ul id="guide-kb-list">
-              <li><kbd>W A S D</kbd>：角色移動（鎖定時繞圈移動）</li>
-            </ul>
+        <div class="dialog-body">
+          <div id="panel-guide" class="dialog-grid" role="tabpanel" aria-labelledby="tab-guide-btn">
+            <div class="dialog-section">
+              <h2 id="guide-kb-title">鍵盤 / 滑鼠操作</h2>
+              <ul id="guide-kb-list">
+                <li><kbd>W A S D</kbd>：角色移動（鎖定時繞圈移動）</li>
+              </ul>
+            </div>
+            <div class="dialog-section">
+              <h2 id="guide-pad-title">手把操作（Xbox / PlayStation）</h2>
+              <ul id="guide-pad-list">
+                <li><kbd>左搖桿</kbd>：角色移動</li>
+              </ul>
+            </div>
           </div>
-          <div class="dialog-section">
-            <h2 id="guide-pad-title">手把操作（Xbox / PlayStation）</h2>
-            <ul id="guide-pad-list">
-              <li><kbd>左搖桿</kbd>：角色移動</li>
-            </ul>
-          </div>
-          <div class="dialog-section dialog-section--full">
-            <h2 id="guide-boss-title">Boss 攻略要點</h2>
-            <ul id="guide-boss-list">
-              <li><strong>彈反與紅光辨識</strong></li>
-            </ul>
-          </div>
-        </div>
 
-        <div id="panel-settings" class="settings-panel hidden" role="tabpanel" aria-labelledby="tab-settings-btn">
-          <div class="setting-row">
-            <label id="label-setting-lang" for="setting-language">顯示語言 (Language)</label>
-            <div class="setting-control">
-              <select id="setting-language" class="setting-select">
-                <option value="zh-Hant">正體中文</option>
-                <option value="en">English</option>
-                <option value="ja">日本語</option>
-              </select>
+          <div id="panel-boss" class="dialog-grid hidden" role="tabpanel" aria-labelledby="tab-boss-btn">
+            <div class="dialog-section dialog-section--full">
+              <h2 id="guide-boss-title">Boss 攻略要點</h2>
+              <ul id="guide-boss-list">
+                <li><strong>彈反與紅光辨識</strong></li>
+              </ul>
             </div>
           </div>
-          <div class="setting-row">
-            <label id="label-setting-bgm-on" for="setting-bgm-enabled">開啟背景音樂 (BGM)</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-bgm-enabled" checked />
+
+          <div id="panel-settings" class="settings-panel hidden" role="tabpanel" aria-labelledby="tab-settings-btn">
+            <div class="setting-row">
+              <label id="label-setting-lang" for="setting-language">顯示語言 (Language)</label>
+              <div class="setting-control">
+                <select id="setting-language" class="setting-select">
+                  <option value="zh-Hant">正體中文</option>
+                  <option value="en">English</option>
+                  <option value="ja">日本語</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-bgm" for="setting-bgm-vol">背景音樂音量 (BGM)</label>
-            <div class="setting-control">
-              <input type="range" id="setting-bgm-vol" min="0" max="100" step="5" value="100" />
-              <span id="setting-bgm-vol-val" class="setting-val">100%</span>
+            <div class="setting-row">
+              <label id="label-setting-bgm-on" for="setting-bgm-enabled">開啟背景音樂 (BGM)</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-bgm-enabled" checked />
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-sfx-on" for="setting-sfx-enabled">開啟戰鬥音效 (SFX)</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-sfx-enabled" checked />
+            <div class="setting-row">
+              <label id="label-setting-bgm" for="setting-bgm-vol">背景音樂音量 (BGM)</label>
+              <div class="setting-control">
+                <input type="range" id="setting-bgm-vol" min="0" max="100" step="5" value="100" />
+                <span id="setting-bgm-vol-val" class="setting-val">100%</span>
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-sfx" for="setting-sfx-vol">戰鬥音效音量 (SFX)</label>
-            <div class="setting-control">
-              <input type="range" id="setting-sfx-vol" min="0" max="100" step="5" value="85" />
-              <span id="setting-sfx-vol-val" class="setting-val">85%</span>
+            <div class="setting-row">
+              <label id="label-setting-sfx-on" for="setting-sfx-enabled">開啟戰鬥音效 (SFX)</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-sfx-enabled" checked />
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-sens" for="setting-mouse-sens">自由視角滑鼠靈敏度</label>
-            <div class="setting-control">
-              <input type="range" id="setting-mouse-sens" min="0.5" max="2.0" step="0.1" value="1.0" />
-              <span id="setting-mouse-sens-val" class="setting-val">1.0×</span>
+            <div class="setting-row">
+              <label id="label-setting-sfx" for="setting-sfx-vol">戰鬥音效音量 (SFX)</label>
+              <div class="setting-control">
+                <input type="range" id="setting-sfx-vol" min="0" max="100" step="5" value="85" />
+                <span id="setting-sfx-vol-val" class="setting-val">85%</span>
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-plock" for="setting-pointer-lock">自由視角鎖定游標 (Pointer Lock)</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-pointer-lock" />
+            <div class="setting-row">
+              <label id="label-setting-sens" for="setting-mouse-sens">自由視角滑鼠靈敏度</label>
+              <div class="setting-control">
+                <input type="range" id="setting-mouse-sens" min="0.5" max="2.0" step="0.1" value="1.0" />
+                <span id="setting-mouse-sens-val" class="setting-val">1.0×</span>
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-bloom" for="setting-bloom">輝光後製特效 (Bloom)</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-bloom" checked />
+            <div class="setting-row">
+              <label id="label-setting-plock" for="setting-pointer-lock">自由視角鎖定游標 (Pointer Lock)</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-pointer-lock" />
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-shake" for="setting-reduced-shake">減緩畫面震動與全螢幕閃光</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-reduced-shake" />
+            <div class="setting-row">
+              <label id="label-setting-bloom" for="setting-bloom">輝光後製特效 (Bloom)</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-bloom" checked />
+              </div>
             </div>
-          </div>
-          <div class="setting-row">
-            <label id="label-setting-rumble" for="setting-rumble">手把震動回饋 (Haptics)</label>
-            <div class="setting-control">
-              <input type="checkbox" id="setting-rumble" checked />
+            <div class="setting-row">
+              <label id="label-setting-shake" for="setting-reduced-shake">減緩畫面震動與全螢幕閃光</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-reduced-shake" />
+              </div>
+            </div>
+            <div class="setting-row">
+              <label id="label-setting-rumble" for="setting-rumble">手把震動回饋 (Haptics)</label>
+              <div class="setting-control">
+                <input type="checkbox" id="setting-rumble" checked />
+              </div>
             </div>
           </div>
         </div>
 
         <form method="dialog" class="dialog-actions">
           <button type="submit" value="title" id="dialog-title-btn" class="hud-btn">返回十王殿堂</button>
-          <button type="submit" value="training" id="dialog-training-btn" class="hud-btn">前往演武場練習</button>
           <button type="submit" value="restart" id="dialog-restart-btn" class="hud-btn danger-btn">重新開始</button>
           <button type="submit" value="resume" id="dialog-resume-btn" class="souls-btn small-btn" autofocus>繼續</button>
         </form>

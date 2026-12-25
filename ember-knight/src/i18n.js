@@ -184,10 +184,10 @@ const DICT = {
     statCount: (n) => `${n} 次`,
     dialogTitle: '戰鬥指南與遊戲設定',
     dialogLead: '遊戲已暫停。可查閱操作攻略或即時調整語言、音量與畫面：',
-    tabGuide: '操作與攻略',
+    tabGuide: '操作說明',
+    tabBoss: 'Boss 攻略',
     tabSettings: '遊戲設定',
     dialogBackTitle: '返回十王殿堂',
-    dialogTraining: '前往演武場練習',
     dialogRestart: '重新開始',
     dialogResume: '繼續',
     settings: {
@@ -357,10 +357,10 @@ const DICT = {
     statCount: (n) => `${n}`,
     dialogTitle: 'COMBAT GUIDE & SETTINGS',
     dialogLead: 'Game paused. Review combat mechanics or adjust language, audio, and visuals:',
-    tabGuide: 'Controls & Guide',
+    tabGuide: 'Controls',
+    tabBoss: 'Boss Guide',
     tabSettings: 'Settings',
     dialogBackTitle: 'Return to Pantheon',
-    dialogTraining: 'Training Grounds',
     dialogRestart: 'Restart',
     dialogResume: 'Resume',
     settings: {
@@ -530,10 +530,10 @@ const DICT = {
     statCount: (n) => `${n} 回`,
     dialogTitle: '戦闘ガイド・ゲーム設定',
     dialogLead: '一時停止中です。操作ガイドの確認や言語・音量・映像設定を変更できます：',
-    tabGuide: '操作・攻略ガイド',
+    tabGuide: '操作方法',
+    tabBoss: 'ボス攻略',
     tabSettings: 'ゲーム設定',
     dialogBackTitle: '十王の殿堂へ戻る',
-    dialogTraining: '演武場で練習する',
     dialogRestart: 'やり直す',
     dialogResume: 'ゲームに戻る',
     settings: {
@@ -675,9 +675,9 @@ export function applyStaticI18n() {
   setText('controls-dialog-title', t('dialogTitle'));
   setText('controls-dialog-lead', t('dialogLead'));
   setText('tab-guide-btn', t('tabGuide'));
+  setText('tab-boss-btn', t('tabBoss'));
   setText('tab-settings-btn', t('tabSettings'));
   setText('dialog-title-btn', t('dialogBackTitle'));
-  setText('dialog-training-btn', t('dialogTraining'));
   setText('dialog-restart-btn', t('dialogRestart'));
   setText('dialog-resume-btn', t('dialogResume'));
 

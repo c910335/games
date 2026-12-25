@@ -327,16 +327,39 @@ export function createPlayerKnight() {
   bladeTipMesh.position.z = 1.57;
   swordPivot.add(bladeTipMesh);
 
-  // Charged Heavy Attack golden aura around blade
+  // Charged Heavy Attack golden aura — sleek pointed blade sheath (no boxy club!)
   const chargeAuraMat = new THREE.MeshBasicMaterial({
     color: 0xffd15c,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  const chargeAura = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 1.5), chargeAuraMat);
-  chargeAura.position.z = 0.92;
+  const chargeAura = new THREE.Group();
+  chargeAura.position.z = 0.90;
+  const chargeBlade = new THREE.Mesh(
+    extrudeFlat(
+      [
+        [-0.065, -0.70],
+        [0.065, -0.70],
+        [0.058, 0.56],
+        [0.0, 0.86],
+        [-0.058, 0.56],
+      ],
+      0.032,
+      0.006
+    ),
+    chargeAuraMat
+  );
+  chargeBlade.rotation.x = Math.PI / 2;
+  chargeAura.add(chargeBlade);
+  for (const s of [-1, 1]) {
+    const edgeFlare = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.28, 4), chargeAuraMat);
+    edgeFlare.position.set(s * 0.08, 0, -0.15);
+    edgeFlare.rotation.set(Math.PI / 2, 0, s * -0.25);
+    chargeAura.add(edgeFlare);
+  }
   swordPivot.add(chargeAura);
 
   // Anchors for dynamic sword trail
@@ -440,8 +463,12 @@ export function createPlayerKnight() {
   enableShadows(root);
   parryGlow.castShadow = false;
   parryGlow.receiveShadow = false;
-  chargeAura.castShadow = false;
-  chargeAura.receiveShadow = false;
+  chargeAura.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+    }
+  });
 
   return {
     root,
@@ -814,8 +841,42 @@ export function createBossAshval() {
   phase2Visuals.add(emberRibs);
   torso.add(phase2Visuals);
 
-  const p2BladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 3.15), p2FireMat);
-  p2BladeAura.position.z = 1.78;
+  // Ashval P2 Cinder Greatsword Enchant: razor-sharp tapered flame blade veil + licking ember tongues (zero boxy club!)
+  const p2BladeFireMat = new THREE.MeshBasicMaterial({
+    color: 0xff6a1a,
+    transparent: true,
+    opacity: 0.68,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const p2BladeAura = new THREE.Group();
+  p2BladeAura.position.z = 1.80;
+  const cinderSheath = new THREE.Mesh(
+    extrudeFlat(
+      [
+        [-0.18, -1.42],
+        [0.18, -1.42],
+        [0.16, 1.08],
+        [0.0, 1.76],
+        [-0.16, 1.08],
+      ],
+      0.06,
+      0.012
+    ),
+    p2BladeFireMat
+  );
+  cinderSheath.rotation.x = Math.PI / 2;
+  p2BladeAura.add(cinderSheath);
+  // 6 angled Low Poly licking ember flame tongues flaring along both cutting edges
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.085 - k * 0.012, 0.52 - k * 0.06, 4), p2FireMat);
+      tongue.position.set(s * (0.20 - k * 0.01), 0, -0.82 + k * 0.85);
+      tongue.rotation.set(Math.PI / 2 - 0.14, 0, s * -0.42);
+      p2BladeAura.add(tongue);
+    }
+  }
   p2BladeAura.visible = false;
   swordPivot.add(p2BladeAura);
 
@@ -833,7 +894,7 @@ export function createBossAshval() {
   grabGlow.castShadow = false;
   grabRing.castShadow = false;
   phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  p2BladeAura.castShadow = false;
+  p2BladeAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 
   return {
     root,
@@ -1410,13 +1471,66 @@ export function createBossVeyra() {
     }
   }
   torso.add(phase2Visuals);
-  const p2BladeAura = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 2.90), p2MoonMat);
-  p2BladeAura.position.z = 1.62;
+  // Veyra P2 Moonlight Rapier & Crescent Saber Enchants: needle-tapered moon-veil + matching curved crescent arc!
+  const p2MoonVeilMat = new THREE.MeshBasicMaterial({
+    color: 0x8ce6ff,
+    transparent: true,
+    opacity: 0.66,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const p2BladeAura = new THREE.Group();
+  p2BladeAura.position.z = 1.54;
+  const rapierVeil = new THREE.Mesh(
+    extrudeFlat(
+      [
+        [-0.085, -1.28],
+        [0.085, -1.28],
+        [0.055, 0.98],
+        [0.0, 1.48],
+        [-0.055, 0.98],
+      ],
+      0.036,
+      0.008
+    ),
+    p2MoonVeilMat
+  );
+  rapierVeil.rotation.x = Math.PI / 2;
+  p2BladeAura.add(rapierVeil);
+  // Swept crystalline moonlight fins flaring cleanly from the rapier guard & mid-blade
+  for (const s of [-1, 1]) {
+    for (const [fz, flen] of [[-0.95, 0.42], [0.05, 0.34]]) {
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.048, flen, 4), p2MoonMat);
+      fin.position.set(s * 0.10, 0, fz);
+      fin.rotation.set(Math.PI / 2, 0, s * -0.34);
+      p2BladeAura.add(fin);
+    }
+  }
   p2BladeAura.visible = false;
   swordPivot.add(p2BladeAura);
 
-  const p2OffhandAura = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.75), p2MoonMat);
+  // Offhand Crescent Parrying Saber Aura: hugs the exact sweeping crescent blade curve!
+  const p2OffhandAura = new THREE.Group();
   p2OffhandAura.position.z = 0.96;
+  const saberVeil = new THREE.Mesh(
+    extrudeFlat(
+      [
+        [-0.06, -0.80],
+        [0.08, -0.80],
+        [0.15, -0.06],
+        [0.11, 0.56],
+        [-0.10, 0.92],
+        [-0.03, 0.38],
+        [-0.02, -0.22],
+      ],
+      0.036,
+      0.008
+    ),
+    p2MoonVeilMat
+  );
+  saberVeil.rotation.x = Math.PI / 2;
+  p2OffhandAura.add(saberVeil);
   p2OffhandAura.visible = false;
   daggerPivot.add(p2OffhandAura);
 
@@ -1432,8 +1546,8 @@ export function createBossVeyra() {
   critRing.castShadow = false;
   parryGlint.castShadow = false;
   phase2Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  p2BladeAura.castShadow = false;
-  p2OffhandAura.castShadow = false;
+  p2BladeAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  p2OffhandAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 
   return {
     root,

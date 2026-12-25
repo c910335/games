@@ -949,21 +949,23 @@ html[lang="en"] .game-title {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
+  gap: 12px 16px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  flex-shrink: 0;
+  margin-bottom: 12px;
 }
 
 .dialog-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .dialog-tab {
-  padding: 7px 18px;
+  padding: 7px 15px;
   font-family: var(--font-serif);
   font-size: 13px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
   background: linear-gradient(155deg, rgba(30, 26, 38, 0.94) 52%, rgba(18, 16, 24, 0.94) 52%);
   border: 1px solid rgba(214, 178, 111, 0.36);
@@ -988,7 +990,7 @@ html[lang="en"] .game-title {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 20px;
+  margin-bottom: 4px;
   padding: 14px 16px;
   background-color: rgba(15, 13, 20, 0.90);
   background-image: var(--poly-mesh);
@@ -1444,8 +1446,8 @@ html[lang="en"] .game-title {
 dialog {
   max-width: min(880px, 94vw);
   max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  padding: 24px 28px;
+  overflow: hidden;
+  padding: 22px 26px 18px;
   background-color: #111018;
   background-image:
     var(--poly-mesh),
@@ -1455,6 +1457,21 @@ dialog {
   border-top: 3px solid var(--gold-bright);
   clip-path: var(--chamfer-lg);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.92);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(214, 178, 111, 0.55) rgba(18, 15, 24, 0.6);
 }
 
 dialog:modal {
@@ -1477,7 +1494,7 @@ dialog h1 {
 }
 
 .dialog-lead {
-  margin: 0 0 14px;
+  margin: 0;
   font-size: 13.5px;
   color: var(--text-muted);
 }
@@ -1486,7 +1503,7 @@ dialog h1 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 4px;
 }
 
 .dialog-section {
@@ -1526,7 +1543,11 @@ dialog h1 {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(214, 178, 111, 0.24);
 }
 
 @media (max-width: 1180px) {
@@ -1761,22 +1782,26 @@ dialog h1 {
     display: none;
   }
   dialog {
-    padding: 16px 14px;
+    padding: 16px 14px 14px;
     max-width: calc(100vw - 20px);
     max-height: calc(100dvh - 24px);
-    overflow-y: auto;
     clip-path: var(--chamfer-md);
   }
   dialog h1 {
     font-size: 19px;
   }
+  .dialog-tab {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
   .dialog-grid {
-    gap: 14px;
-    margin-bottom: 16px;
+    gap: 12px;
   }
   .dialog-actions {
     justify-content: stretch;
     gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
   }
   .dialog-actions button {
     flex: 1 1 120px;
