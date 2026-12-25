@@ -11,7 +11,7 @@ A personal collection of browser-playable web games, automatically built and dep
 
 | Game | Genre | Tech Stack | Highlights | Links |
 | --- | --- | --- | --- | --- |
-| **Ember Knight** (`餘燼騎士`) | Low Poly 3D Souls-like Action | Three.js + Vite + Web Audio MIDI | Ten Lords Pantheon (10 distinct bosses including Iron Colossus, 1v2 Twins, multi-bar & 3-phase lords), roll i-frames, shield parry & critical riposte, 4-mode Training Grounds, Ten Lords Boss Rush, Standard / Hard Mode, full gamepad support, and ZH-Hant / EN / JA localization | [Play Now](https://tatsujin.moe/games/ember-knight/) · [Source](./ember-knight/) |
+| **Ember Knight** (`餘燼騎士`) | Low Poly 3D Souls-like Action | Three.js + Vite + Web Audio MIDI | Ten Lords Pantheon (10 distinct bosses including Iron Colossus, 1v2 Twins, multi-bar & 3-phase lords), roll i-frames, shield parry & critical riposte, 4-mode Training Grounds, Ten Lords Boss Rush, Easy / Standard / Hard Mode, full gamepad support, and ZH-Hant / EN / JA localization | [Play Now](https://tatsujin.moe/games/ember-knight/) · [Source](./ember-knight/) |
 
 *(Additional web games added to this repository will automatically appear on the arcade hub and deploy to GitHub Pages.)*
 

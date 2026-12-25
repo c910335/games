@@ -16,7 +16,7 @@ export class SolarisController extends BaseBossController {
         { maxHp: 1250, trigger: 'revive' },
         { maxHp: 1200 },
       ],
-      maxPoise: 120,
+      maxPoise: 160,
       moveSpeedP1: 4.0,
       moveSpeedP2: 4.9,
       moveSpeedP3: 5.5,

@@ -110,9 +110,12 @@ export class HudController {
 
   setDifficultyLabel(difficulty) {
     if (!this.difficultyToggleBtn) return;
-    const hard = difficulty === 'hard';
-    this.difficultyToggleBtn.textContent = hard ? t('diffHard') : t('diffNormal');
-    this.difficultyToggleBtn.classList.toggle('hard-mode', hard);
+    const isEasy = difficulty === 'easy';
+    const isHard = difficulty === 'hard';
+    this.difficultyToggleBtn.textContent = isEasy ? t('diffEasy') : isHard ? t('diffHard') : t('diffNormal');
+    this.difficultyToggleBtn.title = t('diffTooltip');
+    this.difficultyToggleBtn.classList.toggle('easy-mode', isEasy);
+    this.difficultyToggleBtn.classList.toggle('hard-mode', isHard);
   }
 
   showTrainingCallout(text, variant = 'gold') {
@@ -257,10 +260,16 @@ export class HudController {
     }
 
     const retryBtn = document.getElementById('retry-btn');
+    const backTitleBtn = document.getElementById('back-title-btn');
+    const finalVictory = Boolean(victory && !nextBoss);
     if (retryBtn) {
       const hideMidRushRetry = Boolean(rushOpts?.active && victory);
       retryBtn.classList.toggle('hidden', hideMidRushRetry);
+      retryBtn.classList.toggle('secondary-btn', finalVictory);
       retryBtn.textContent = rushOpts?.active && !victory ? t('retryRushBtn') : t('retryBtn');
+    }
+    if (backTitleBtn) {
+      backTitleBtn.classList.toggle('secondary-btn', !finalVictory);
     }
 
     if (this.nextBossBtn) {
@@ -291,13 +300,15 @@ export class HudController {
       ${badges.join('')}
     `;
 
-    // Auto-focus primary CTA (Next Boss / Retry) so keyboard players can immediately press Enter!
+    // Auto-focus primary CTA: Next Boss on mid-progression victory, Return to Pantheon after defeating the final boss, Retry otherwise!
     const primaryCta =
       this.nextBossBtn && !this.nextBossBtn.classList.contains('hidden')
         ? this.nextBossBtn
+        : finalVictory && backTitleBtn
+        ? backTitleBtn
         : retryBtn && !retryBtn.classList.contains('hidden')
         ? retryBtn
-        : document.getElementById('back-title-btn');
+        : backTitleBtn;
     primaryCta?.focus();
   }
 

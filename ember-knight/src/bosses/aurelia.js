@@ -16,7 +16,7 @@ export class AureliaController extends BaseBossController {
         { maxHp: 1450, trigger: 'revive' },
         { maxHp: 1200 },
       ],
-      maxPoise: 100,
+      maxPoise: 135,
       moveSpeedP1: 4.1,
       moveSpeedP2: 4.9,
       moveSpeedP3: 5.5,

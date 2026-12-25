@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS = {
   bloom: true,
   reducedShake: false,
   gamepadRumble: true,
-  difficulty: 'normal', // 'normal' | 'hard'
+  difficulty: 'normal', // 'easy' (1.0x HP) | 'normal' (1.6x HP) | 'hard' (1.6x HP, 1.6x Boss DMG)
 };
 
 export const BOSS_ROSTER = [
@@ -273,7 +273,7 @@ export function loadSettings() {
       bloom: Boolean(parsed.bloom ?? DEFAULT_SETTINGS.bloom),
       reducedShake: Boolean(parsed.reducedShake ?? DEFAULT_SETTINGS.reducedShake),
       gamepadRumble: Boolean(parsed.gamepadRumble ?? DEFAULT_SETTINGS.gamepadRumble),
-      difficulty: parsed.difficulty === 'hard' ? 'hard' : 'normal',
+      difficulty: ['easy', 'normal', 'hard'].includes(parsed.difficulty) ? parsed.difficulty : 'normal',
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

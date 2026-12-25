@@ -12,7 +12,7 @@ export class BrumController extends BaseBossController {
   constructor(rig, vfx, sound, trail) {
     super(rig, vfx, sound, trail, {
       maxHp: 2250,
-      maxPoise: 130,
+      maxPoise: 175,
       moveSpeedP1: 2.6,
       moveSpeedP2: 3.3,
       strafeSpeed: 1.4,

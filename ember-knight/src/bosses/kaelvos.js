@@ -15,7 +15,7 @@ export class KaelvosController extends BaseBossController {
         { maxHp: 1450, trigger: 'revive' },
         { maxHp: 1150 },
       ],
-      maxPoise: 100,
+      maxPoise: 135,
       moveSpeedP1: 4.3,
       moveSpeedP2: 5.1,
       moveSpeedP3: 5.7,

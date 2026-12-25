@@ -18,7 +18,7 @@ export class NoxLunaController extends BaseBossController {
         { maxHp: 1400, trigger: 'revive' },
         { maxHp: 1400 },
       ],
-      maxPoise: 95,
+      maxPoise: 125,
       moveSpeedP1: 4.4,
       moveSpeedP2: 5.2,
       strafeSpeed: 3.3,

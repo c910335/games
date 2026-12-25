@@ -192,8 +192,8 @@
             <span id="pantheon-title-text" class="pantheon-title">十王殿堂（依序擊敗解鎖）</span>
             <div class="pantheon-header-right">
               <button type="button" id="lang-toggle-btn" class="difficulty-btn" title="Switch Language / 切換語言 / 言語切替">◈ 正體中文</button>
-              <button type="button" id="difficulty-toggle-btn" class="difficulty-btn" title="切換標準模式與苦難模式（Boss 血量 ×1.6）">難度：標準</button>
-              <button type="button" id="title-menu-btn" class="difficulty-btn" command="show-modal" commandfor="controls-dialog">說明 / 設定</button>
+              <button type="button" id="difficulty-toggle-btn" class="difficulty-btn" title="切換難度：簡單（原版血量）／標準（預設，血量 ×1.6）／困難（血量 ×1.6、Boss 傷害 ×1.6）">難度：標準</button>
+              <button type="button" id="title-menu-btn" class="difficulty-btn" command="show-modal" commandfor="controls-dialog">設定 / 說明</button>
               <span id="pantheon-progress" class="pantheon-progress">已討伐 0 / 10</span>
               <button type="button" id="reset-progress-btn" class="reset-progress-btn hidden">重置進度</button>
             </div>
@@ -229,46 +229,23 @@
         </div>
       </div>
 
-      <!-- Native Modal Dialog for Pause, Controls, Boss Guide & Settings -->
+      <!-- Native Modal Dialog for Pause, Settings, Controls, Boss Guide & Changelog -->
       <dialog id="controls-dialog" aria-labelledby="controls-dialog-title" closedby="any">
         <div class="dialog-header-row">
           <div>
-            <h1 id="controls-dialog-title">戰鬥指南與遊戲設定</h1>
-            <p id="controls-dialog-lead" class="dialog-lead">遊戲已暫停。可查閱操作說明、Boss 攻略或即時調整語言、音量與畫面：</p>
+            <h1 id="controls-dialog-title">遊戲設定與戰鬥指南</h1>
+            <p id="controls-dialog-lead" class="dialog-lead">遊戲已暫停。可即時調整語言、音量與畫面，或查閱操作說明、Boss 攻略與版本紀錄：</p>
           </div>
           <div class="dialog-tabs" role="tablist" aria-label="選單分頁">
-            <button type="button" id="tab-guide-btn" class="dialog-tab active" role="tab" aria-selected="true" aria-controls="panel-guide">操作說明</button>
+            <button type="button" id="tab-settings-btn" class="dialog-tab active" role="tab" aria-selected="true" aria-controls="panel-settings">遊戲設定</button>
+            <button type="button" id="tab-guide-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-guide">操作說明</button>
             <button type="button" id="tab-boss-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-boss">Boss 攻略</button>
-            <button type="button" id="tab-settings-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-settings">遊戲設定</button>
+            <button type="button" id="tab-changelog-btn" class="dialog-tab" role="tab" aria-selected="false" aria-controls="panel-changelog">版本紀錄</button>
           </div>
         </div>
 
         <div class="dialog-body">
-          <div id="panel-guide" class="dialog-grid" role="tabpanel" aria-labelledby="tab-guide-btn">
-            <div class="dialog-section">
-              <h2 id="guide-kb-title">鍵盤 / 滑鼠操作</h2>
-              <ul id="guide-kb-list">
-                <li><kbd>W A S D</kbd>：角色移動（鎖定時繞圈移動）</li>
-              </ul>
-            </div>
-            <div class="dialog-section">
-              <h2 id="guide-pad-title">手把操作（Xbox / PlayStation）</h2>
-              <ul id="guide-pad-list">
-                <li><kbd>左搖桿</kbd>：角色移動</li>
-              </ul>
-            </div>
-          </div>
-
-          <div id="panel-boss" class="dialog-grid hidden" role="tabpanel" aria-labelledby="tab-boss-btn">
-            <div class="dialog-section dialog-section--full">
-              <h2 id="guide-boss-title">Boss 攻略要點</h2>
-              <ul id="guide-boss-list">
-                <li><strong>彈反與紅光辨識</strong></li>
-              </ul>
-            </div>
-          </div>
-
-          <div id="panel-settings" class="settings-panel hidden" role="tabpanel" aria-labelledby="tab-settings-btn">
+          <div id="panel-settings" class="settings-panel" role="tabpanel" aria-labelledby="tab-settings-btn">
             <div class="setting-row">
               <label id="label-setting-lang" for="setting-language">顯示語言 (Language)</label>
               <div class="setting-control">
@@ -334,6 +311,48 @@
               <label id="label-setting-rumble" for="setting-rumble">手把震動回饋 (Haptics)</label>
               <div class="setting-control">
                 <input type="checkbox" id="setting-rumble" checked />
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-guide" class="dialog-grid hidden" role="tabpanel" aria-labelledby="tab-guide-btn">
+            <div class="dialog-section">
+              <h2 id="guide-kb-title">鍵盤 / 滑鼠操作</h2>
+              <ul id="guide-kb-list">
+                <li><kbd>W A S D</kbd>：角色移動（鎖定時繞圈移動）</li>
+              </ul>
+            </div>
+            <div class="dialog-section">
+              <h2 id="guide-pad-title">手把操作（Xbox / PlayStation）</h2>
+              <ul id="guide-pad-list">
+                <li><kbd>左搖桿</kbd>：角色移動</li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="panel-boss" class="dialog-grid hidden" role="tabpanel" aria-labelledby="tab-boss-btn">
+            <div class="dialog-section dialog-section--full">
+              <h2 id="guide-boss-title">Boss 攻略要點</h2>
+              <ul id="guide-boss-list">
+                <li><strong>彈反與紅光辨識</strong></li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="panel-changelog" class="changelog-panel hidden" role="tabpanel" aria-labelledby="tab-changelog-btn">
+            <div class="dialog-section dialog-section--full">
+              <h2 id="changelog-title">版本紀錄</h2>
+              <div id="changelog-list" class="changelog-entries"></div>
+            </div>
+            <div class="dialog-section dialog-section--full changelog-links-section">
+              <h2 id="changelog-links-title">專案與問題回報</h2>
+              <p id="changelog-feedback-lead" class="changelog-feedback-lead">若遇到 Bug 或有任何建議，歡迎到 GitHub 開 Issue，或私訊 Plurk、Instagram、Threads 回報：</p>
+              <div class="changelog-link-row">
+                <a id="link-github-repo" class="changelog-link-btn" href="https://github.com/c910335/games" target="_blank" rel="noopener noreferrer">GitHub 專案</a>
+                <a id="link-github-issues" class="changelog-link-btn changelog-link-btn--accent" href="https://github.com/c910335/games/issues" target="_blank" rel="noopener noreferrer">GitHub 開 Issue</a>
+                <a class="changelog-link-btn" href="https://www.plurk.com/c910335" target="_blank" rel="noopener noreferrer">Plurk (@c910335)</a>
+                <a class="changelog-link-btn" href="https://www.instagram.com/c910335/" target="_blank" rel="noopener noreferrer">Instagram (@c910335)</a>
+                <a class="changelog-link-btn" href="https://www.threads.com/@c910335" target="_blank" rel="noopener noreferrer">Threads (@c910335)</a>
               </div>
             </div>
           </div>

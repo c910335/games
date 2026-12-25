@@ -448,7 +448,7 @@ export class SparringController {
       this.rig.critSigil.rotation.y += dt * 3.5;
       this.rig.critRing.scale.setScalar(0.95 + pulse * 0.25);
 
-      const staggerDur = 3.8;
+      const staggerDur = 2.3;
       if (this.stateTimer >= staggerDur) {
         this.state = 'IDLE';
         this.stateTimer = 0;
@@ -547,7 +547,7 @@ export class SparringController {
           r.rightLeg.rotation.x = 0.85 * e;
         }
       } else {
-        const staggerDur = 3.8;
+        const staggerDur = 2.3;
         const drop = this.staggerFromParry ? 1 : Math.min(1, st / 0.28);
         const rise = st > staggerDur - 0.38 ? Math.min(1, (st - (staggerDur - 0.38)) / 0.38) : 0;
         const kneel = drop * (2 - drop) * (1 - rise * rise * (3 - 2 * rise));

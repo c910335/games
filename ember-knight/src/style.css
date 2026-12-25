@@ -906,6 +906,12 @@ html[lang="en"] .game-title {
   background: linear-gradient(155deg, rgba(64, 48, 28, 0.95) 52%, rgba(36, 26, 18, 0.95) 52%);
 }
 
+.difficulty-btn.easy-mode {
+  color: #c8f0d8;
+  border-color: #5ea882;
+  background: linear-gradient(155deg, rgba(28, 72, 54, 0.90) 52%, rgba(16, 46, 36, 0.92) 52%);
+}
+
 .difficulty-btn.hard-mode {
   color: #ffbeb8;
   border-color: #e5534b;
@@ -1537,6 +1543,121 @@ dialog h1 {
   font-size: 13px;
   line-height: 1.55;
   color: #dcd2c0;
+}
+
+.changelog-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.changelog-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.changelog-entry {
+  padding: 11px 14px;
+  background: linear-gradient(160deg, rgba(24, 21, 32, 0.88) 54%, rgba(16, 14, 22, 0.92) 54%);
+  border: 1px solid rgba(214, 178, 111, 0.28);
+  border-left: 2px solid var(--gold);
+  clip-path: var(--chamfer-sm);
+}
+
+.changelog-entry-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.changelog-version {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.changelog-tag {
+  padding: 2px 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #fff2d4;
+  background: rgba(142, 98, 28, 0.42);
+  border: 1px solid rgba(214, 178, 111, 0.55);
+  clip-path: var(--chamfer-sm);
+}
+
+.changelog-date {
+  margin-left: auto;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.changelog-summary {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #e6dac2;
+}
+
+.changelog-entry .changelog-notes {
+  margin-top: 10px;
+}
+
+.changelog-feedback-lead {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #dcd2c0;
+}
+
+.changelog-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.changelog-link-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  color: #f4e6c8;
+  background: linear-gradient(155deg, rgba(34, 29, 44, 0.94) 52%, rgba(20, 17, 28, 0.94) 52%);
+  border: 1px solid rgba(214, 178, 111, 0.42);
+  clip-path: var(--chamfer-sm);
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+
+.changelog-link-btn:hover {
+  color: #fff6df;
+  border-color: var(--gold-bright);
+  background: linear-gradient(155deg, rgba(84, 58, 24, 0.92) 52%, rgba(52, 36, 15, 0.92) 52%);
+}
+
+.changelog-link-btn:focus {
+  color: #fff6df;
+  border-color: var(--gold-bright);
+  box-shadow: inset 0 0 0 2px var(--gold-bright);
+  outline: none;
+}
+
+.changelog-link-btn--accent {
+  color: #fff4da;
+  border-color: rgba(242, 206, 130, 0.72);
+  background: linear-gradient(155deg, rgba(110, 74, 28, 0.92) 52%, rgba(68, 45, 16, 0.92) 52%);
+}
+
+.changelog-link-btn--accent:hover {
+  background: linear-gradient(155deg, rgba(142, 96, 36, 0.95) 52%, rgba(92, 60, 20, 0.95) 52%);
 }
 
 .dialog-actions {

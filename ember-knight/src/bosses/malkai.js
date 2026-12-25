@@ -14,7 +14,7 @@ export class MalkaiController extends BaseBossController {
         { maxHp: 1150, trigger: 'revive' },
         { maxHp: 1150 },
       ],
-      maxPoise: 95,
+      maxPoise: 125,
       moveSpeedP1: 4.3,
       moveSpeedP2: 5.1,
       strafeSpeed: 3.3,

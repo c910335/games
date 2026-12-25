@@ -11,6 +11,36 @@ export const LANG_LABELS = {
   ja: '日本語',
 };
 
+export const CHANGELOG_ENTRIES = [
+  {
+    version: 'v1.0.0',
+    date: '2026-12-25',
+    tag: { 'zh-Hant': '初版', en: 'INITIAL', ja: '初版' },
+    summary: {
+      'zh-Hant': '《餘燼騎士》是一款以 Low Poly 3D 打造的瀏覽器類魂 Boss 戰動作遊戲，支援鍵盤滑鼠與遊戲手把，打開網頁即可直接開戰。',
+      en: 'Ember Knight is a Low Poly 3D Souls-like browser Boss Rush action game supporting both Keyboard & Mouse and Gamepad.',
+      ja: '『余燼の騎士』はブラウザ上でそのまま遊べる Low Poly 3D ソウルライク・ボス戦アクションゲームです（キーボード＆マウス／コントローラー対応）。',
+    },
+    notes: {
+      'zh-Hant': [
+        '十王殿堂：收錄 10 位風格迥異的 Boss（巨劍騎士、雙刃劍姬、鑄鐵巨像、浮空死神、雷霆龍騎、血月狂獸、重盾守望、熾天使、深淵雙子與三階段日蝕古王），並附帶十王連戰與三段難度（簡單／標準／困難）。',
+        '完整類魂戰鬥：包含輕重連擊、蓄力重擊、翻滾突刺、衝刺斬、舉盾防禦、精準彈反、破防致命一擊、出血／凍傷異常狀態與原素瓶回復。',
+        '實戰輔助與自訂：內建演武場人偶對練、三語介面（正體中文／English／日本語）、即時音量與輝光設定，以及無傷／無喝水榮譽徽章。',
+      ],
+      en: [
+        'Pantheon of the Ten Lords: 10 distinct Bosses—from Greatsword Knight and Twin-Blade Duelist to Iron Colossus, Abyssal Twins, and the 3-Phase Lord of the Eclipse—plus Boss Rush and 3 difficulty tiers (Easy / Standard / Hard).',
+        'Full Souls-like combat: light/heavy & charged attacks, roll & running attacks, shield guard, precision parry, stance-break critical ripostes, Bleed/Frostbite statuses, and Estus Flasks.',
+        'Practice & polish: Training Grounds sparring automaton, tri-lingual UI (ZH / EN / JA), live audio & Bloom settings, and No-Hit / No-Flask prestige badges.',
+      ],
+      ja: [
+        '十王の殿堂：個性豊かな 10 体のボス（大剣騎士・双刃剣姫・鋳鉄の巨像・墓所の死神・雷霆の竜騎士・血月の狂獣・大盾番人・熾天使・深淵の双子・三段階の日蝕の古王）に加え、十王連戦と3段階の難易度（簡単／標準／困難）を搭載。',
+        '本格ソウルライク戦闘：弱／強／タメ強攻撃、ロリ突き・ダッシュ斬り、盾ガード、パリィ、体勢崩し致命の一撃、出血／凍傷の状態異常、エスト瓶回復。',
+        '稽古と設定：演武場での人形対練、3言語切替（正體中文／English／日本語）、音量・ブルーム設定、ノーダメージ／回復なし称号に対応。',
+      ],
+    },
+  },
+];
+
 const BOSS_I18N = {
   ashval: {
     'zh-Hant': { name: '餘燼騎士・阿什瓦爾', arenaName: '廢墟競技場', styleTag: '巨劍均衡・火牆・擒拿' },
@@ -72,9 +102,11 @@ const DICT = {
     gameSubtitle: 'EMBER KNIGHT — PANTHEON OF THE TEN LORDS',
     pantheonTitle: '十王殿堂（依序擊敗解鎖）',
     progressCount: (n, total) => `已討伐 ${n} / ${total}`,
+    diffEasy: '難度：簡單',
     diffNormal: '難度：標準',
-    diffHard: '難度：苦難 (HP ×1.6)',
-    titleMenuBtn: '說明 / 設定',
+    diffHard: '難度：困難 (傷 ×1.6)',
+    diffTooltip: '切換難度：簡單（原版血量）／標準（預設，血量 ×1.6）／困難（血量 ×1.6、Boss 傷害 ×1.6）',
+    titleMenuBtn: '設定 / 說明',
     resetProgress: '重置進度',
     resetConfirm: '確認重置？',
     statusChallenge: '可挑戰',
@@ -182,12 +214,18 @@ const DICT = {
     statDodges: '完美閃避',
     statHits: '受擊次數',
     statCount: (n) => `${n} 次`,
-    dialogTitle: '戰鬥指南與遊戲設定',
-    dialogLead: '遊戲已暫停。可查閱操作說明、Boss 攻略或即時調整語言、音量與畫面：',
-    dialogLeadTitle: '可查閱操作說明、Boss 攻略或即時調整語言、音量與畫面：',
+    dialogTitle: '遊戲設定與戰鬥指南',
+    dialogLead: '遊戲已暫停。可即時調整語言、音量與畫面，或查閱操作說明、Boss 攻略與版本紀錄：',
+    dialogLeadTitle: '可即時調整語言、音量與畫面，或查閱操作說明、Boss 攻略與版本紀錄：',
     tabGuide: '操作說明',
     tabBoss: 'Boss 攻略',
     tabSettings: '遊戲設定',
+    tabChangelog: '版本紀錄',
+    changelogTitle: '版本紀錄',
+    changelogLinksTitle: '專案與問題回報',
+    changelogFeedbackLead: '若遇到 Bug 或有任何建議，歡迎到 GitHub 開 Issue，或私訊 Plurk、Instagram、Threads 回報：',
+    linkGithubRepo: 'GitHub 專案',
+    linkGithubIssues: 'GitHub 開 Issue',
     dialogBackTitle: '返回十王殿堂',
     dialogRestart: '重新開始',
     dialogResume: '繼續',
@@ -248,9 +286,11 @@ const DICT = {
     gameSubtitle: 'PANTHEON OF THE TEN LORDS',
     pantheonTitle: 'PANTHEON OF THE TEN LORDS (UNLOCK IN ORDER)',
     progressCount: (n, total) => `SLAIN ${n} / ${total}`,
+    diffEasy: 'MODE: EASY',
     diffNormal: 'MODE: STANDARD',
-    diffHard: 'MODE: TORMENT (HP ×1.6)',
-    titleMenuBtn: 'Guide / Settings',
+    diffHard: 'MODE: HARD (DMG ×1.6)',
+    diffTooltip: 'Switch difficulty: Easy (Base HP) / Standard (Default, HP ×1.6) / Hard (HP ×1.6, Boss DMG ×1.6)',
+    titleMenuBtn: 'Settings / Guide',
     resetProgress: 'Reset Save',
     resetConfirm: 'Confirm?',
     statusChallenge: 'READY',
@@ -358,12 +398,18 @@ const DICT = {
     statDodges: 'DODGES',
     statHits: 'HITS TAKEN',
     statCount: (n) => `${n}`,
-    dialogTitle: 'COMBAT GUIDE & SETTINGS',
-    dialogLead: 'Game paused. Review controls, boss tips, or adjust language, audio, and visuals:',
-    dialogLeadTitle: 'Review controls, boss tips, or adjust language, audio, and visuals:',
+    dialogTitle: 'SETTINGS & COMBAT GUIDE',
+    dialogLead: 'Game paused. Adjust language, audio, and visuals, or review controls, boss tips, and changelog:',
+    dialogLeadTitle: 'Adjust language, audio, and visuals, or review controls, boss tips, and changelog:',
     tabGuide: 'Controls',
     tabBoss: 'Boss Guide',
     tabSettings: 'Settings',
+    tabChangelog: 'Changelog',
+    changelogTitle: 'Version History',
+    changelogLinksTitle: 'Links & Bug Reports',
+    changelogFeedbackLead: 'Found a bug or have feedback? Open a GitHub Issue or send a DM on Plurk, Instagram, or Threads:',
+    linkGithubRepo: 'GitHub Repository',
+    linkGithubIssues: 'Open GitHub Issue',
     dialogBackTitle: 'Return to Pantheon',
     dialogRestart: 'Restart',
     dialogResume: 'Resume',
@@ -424,9 +470,11 @@ const DICT = {
     gameSubtitle: 'EMBER KNIGHT — 十王の殿堂',
     pantheonTitle: '十王の殿堂（順次討伐で解放）',
     progressCount: (n, total) => `討伐数 ${n} / ${total}`,
+    diffEasy: '難易度：簡単',
     diffNormal: '難易度：標準',
-    diffHard: '難易度：苦難 (HP ×1.6)',
-    titleMenuBtn: 'ガイド / 設定',
+    diffHard: '難易度：困難 (被ダメ ×1.6)',
+    diffTooltip: '難易度切替：簡単（基準HP）／標準（既定・HP ×1.6）／困難（HP ×1.6・被ダメージ ×1.6）',
+    titleMenuBtn: '設定 / ガイド',
     resetProgress: '進行リセット',
     resetConfirm: '本当に実行？',
     statusChallenge: '挑戦可能',
@@ -534,12 +582,18 @@ const DICT = {
     statDodges: 'ジャスト回避',
     statHits: '被弾回数',
     statCount: (n) => `${n} 回`,
-    dialogTitle: '戦闘ガイド・ゲーム設定',
-    dialogLead: '一時停止中です。操作方法・ボス攻略の確認や言語・音量・映像設定を変更できます：',
-    dialogLeadTitle: '操作方法・ボス攻略の確認や言語・音量・映像設定を変更できます：',
+    dialogTitle: 'ゲーム設定・戦闘ガイド',
+    dialogLead: '一時停止中です。言語・音量・映像設定の変更や操作方法・ボス攻略・更新履歴の確認ができます：',
+    dialogLeadTitle: '言語・音量・映像設定の変更や操作方法・ボス攻略・更新履歴の確認ができます：',
     tabGuide: '操作方法',
     tabBoss: 'ボス攻略',
     tabSettings: 'ゲーム設定',
+    tabChangelog: '更新履歴',
+    changelogTitle: 'バージョン履歴',
+    changelogLinksTitle: 'リンク・不具合報告',
+    changelogFeedbackLead: '不具合のご報告やご意見は、GitHub の Issue または Plurk・Instagram・Threads の DM までお寄せください：',
+    linkGithubRepo: 'GitHub リポジトリ',
+    linkGithubIssues: 'GitHub で Issue を立てる',
     dialogBackTitle: '十王の殿堂へ戻る',
     dialogRestart: 'やり直す',
     dialogResume: 'ゲームに戻る',
@@ -686,9 +740,70 @@ export function applyStaticI18n() {
   setText('tab-guide-btn', t('tabGuide'));
   setText('tab-boss-btn', t('tabBoss'));
   setText('tab-settings-btn', t('tabSettings'));
+  setText('tab-changelog-btn', t('tabChangelog'));
+  setText('changelog-title', t('changelogTitle'));
+  setText('changelog-links-title', t('changelogLinksTitle'));
+  setText('changelog-feedback-lead', t('changelogFeedbackLead'));
+  setText('link-github-repo', t('linkGithubRepo'));
+  setText('link-github-issues', t('linkGithubIssues'));
   setText('dialog-title-btn', t('dialogBackTitle'));
   setText('dialog-restart-btn', t('dialogRestart'));
   setText('dialog-resume-btn', t('dialogResume'));
+
+  const changelogList = document.getElementById('changelog-list');
+  if (changelogList) {
+    changelogList.replaceChildren();
+    for (const entry of CHANGELOG_ENTRIES) {
+      const card = document.createElement('article');
+      card.className = 'changelog-entry';
+
+      const header = document.createElement('div');
+      header.className = 'changelog-entry-header';
+
+      const ver = document.createElement('span');
+      ver.className = 'changelog-version';
+      ver.textContent = entry.version;
+      header.appendChild(ver);
+
+      const tagText = entry.tag?.[currentLang] || entry.tag?.['zh-Hant'];
+      if (tagText) {
+        const tag = document.createElement('span');
+        tag.className = 'changelog-tag';
+        tag.textContent = tagText;
+        header.appendChild(tag);
+      }
+
+      if (entry.date) {
+        const dateEl = document.createElement('span');
+        dateEl.className = 'changelog-date';
+        dateEl.textContent = entry.date;
+        header.appendChild(dateEl);
+      }
+      card.appendChild(header);
+
+      const summaryText = entry.summary?.[currentLang] || entry.summary?.['zh-Hant'];
+      if (summaryText) {
+        const p = document.createElement('p');
+        p.className = 'changelog-summary';
+        p.textContent = summaryText;
+        card.appendChild(p);
+      }
+
+      const items = entry.notes?.[currentLang] || entry.notes?.['zh-Hant'] || [];
+      if (items.length > 0) {
+        const ul = document.createElement('ul');
+        ul.className = 'changelog-notes';
+        for (const item of items) {
+          const li = document.createElement('li');
+          li.textContent = item;
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+      }
+
+      changelogList.appendChild(card);
+    }
+  }
 
   setText('guide-kb-title', t('guideKbTitle'));
   setHtml('guide-kb-list', t('guideKbItems').map((li) => `<li>${li}</li>`).join(''));

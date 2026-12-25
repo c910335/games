@@ -19,7 +19,7 @@ import { SoundEngine } from './audio.js';
 import { BgmEngine } from './bgm.js';
 import { SwordTrail, VfxSystem } from './vfx.js';
 import { PlayerController } from './player.js';
-import { BossController } from './boss.js';
+import { AshvalController } from './bosses/ashval.js';
 import { VeyraController } from './bosses/veyra.js';
 import {
   BrumController,
@@ -97,7 +97,7 @@ class EmberKnightGame {
     this.bossFactories = {
       ashval: () => {
         const rig = createBossAshval();
-        return { rig, ctrl: new BossController(rig, this.vfx, this.sound, this.bossTrail) };
+        return { rig, ctrl: new AshvalController(rig, this.vfx, this.sound, this.bossTrail) };
       },
       veyra: () => {
         const rig = createBossVeyra();
@@ -496,11 +496,18 @@ class EmberKnightGame {
       this.startTraining();
     });
 
+    const cycleDifficulty = (delta = 1) => {
+      const order = ['easy', 'normal', 'hard'];
+      const curIdx = Math.max(0, order.indexOf(this.settings.difficulty));
+      this.settings.difficulty = order[(curIdx + delta + order.length) % order.length];
+      this._applySettings(true);
+    };
+    this._cycleDifficulty = cycleDifficulty;
+
     if (difficultyToggleBtn) {
       difficultyToggleBtn.addEventListener('click', () => {
         this.sound.unlock();
-        this.settings.difficulty = this.settings.difficulty === 'hard' ? 'normal' : 'hard';
-        this._applySettings(true);
+        cycleDifficulty(1);
         difficultyToggleBtn.blur();
       });
     }
@@ -579,18 +586,21 @@ class EmberKnightGame {
       this.returnToTitle();
     });
 
-    // Dialog Tabs (Controls vs Boss Guide vs Game Settings)
+    // Dialog Tabs (Game Settings -> Controls -> Boss Guide -> Changelog)
+    const tabSettingsBtn = document.getElementById('tab-settings-btn');
     const tabGuideBtn = document.getElementById('tab-guide-btn');
     const tabBossBtn = document.getElementById('tab-boss-btn');
-    const tabSettingsBtn = document.getElementById('tab-settings-btn');
+    const tabChangelogBtn = document.getElementById('tab-changelog-btn');
+    const panelSettings = document.getElementById('panel-settings');
     const panelGuide = document.getElementById('panel-guide');
     const panelBoss = document.getElementById('panel-boss');
-    const panelSettings = document.getElementById('panel-settings');
+    const panelChangelog = document.getElementById('panel-changelog');
     const dialogBody = document.querySelector('#controls-dialog .dialog-body');
     const dialogTabEntries = [
+      { key: 'settings', btn: tabSettingsBtn, panel: panelSettings },
       { key: 'guide', btn: tabGuideBtn, panel: panelGuide },
       { key: 'boss', btn: tabBossBtn, panel: panelBoss },
-      { key: 'settings', btn: tabSettingsBtn, panel: panelSettings },
+      { key: 'changelog', btn: tabChangelogBtn, panel: panelChangelog },
     ];
     const switchDialogTab = (tab) => {
       for (const entry of dialogTabEntries) {
@@ -802,8 +812,12 @@ class EmberKnightGame {
         if (btns.length > 0) {
           e.preventDefault();
           let idx = btns.indexOf(document.activeElement);
-          if (idx < 0) idx = 0;
-          else idx = (idx + (code === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+          if (idx < 0) {
+            const backIdx = this.resultDefaultBack ? btns.findIndex((b) => b.id === 'back-title-btn') : -1;
+            idx = backIdx >= 0 ? backIdx : 0;
+          } else {
+            idx = (idx + (code === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+          }
           btns[idx]?.focus();
         }
         return;
@@ -1044,8 +1058,10 @@ class EmberKnightGame {
     }
     this._prevFlasks = this.player.flasks;
 
-    // Apply Hard Mode (Pure Boss HP Multiplier Only: ×1.6!) and Material Audio Profile
-    this.boss.setHpMultiplier?.(this.settings.difficulty === 'hard' ? 1.6 : 1.0);
+    // Apply 3-Tier Difficulty: Easy (1.0x HP, 1.0x DMG) | Standard/Normal (1.6x HP, 1.0x DMG) | Hard (1.6x HP, 1.6x Boss DMG)
+    const diff = this.settings.difficulty;
+    this.boss.setHpMultiplier?.(diff === 'easy' ? 1.0 : 1.6);
+    this.player.setIncomingDamageMultiplier?.(diff === 'hard' ? 1.6 : 1.0);
     this.boss.reset();
     this.sound.setBossProfile(meta.soundProfile);
     this._syncBossVisibility(this.selectedBossId);
@@ -1092,6 +1108,7 @@ class EmberKnightGame {
     this.bossTrail.clear();
     this.dummyRig.root.visible = true;
     this.sparring.reset();
+    this.player.setIncomingDamageMultiplier?.(1.0);
     this.sound.setBossProfile('steel');
 
     const sparringToggleBtn = document.getElementById('sparring-toggle-btn');
@@ -1254,14 +1271,15 @@ class EmberKnightGame {
 
     const dialog = document.getElementById('controls-dialog');
 
-    // 1. Pause / Controls, Boss Guide & Settings <dialog> open
+    // 1. Pause / Settings, Controls, Boss Guide & Changelog <dialog> open
     if (dialog && dialog.open) {
+      const tabSettingsBtn = document.getElementById('tab-settings-btn');
       const tabGuideBtn = document.getElementById('tab-guide-btn');
       const tabBossBtn = document.getElementById('tab-boss-btn');
-      const tabSettingsBtn = document.getElementById('tab-settings-btn');
+      const tabChangelogBtn = document.getElementById('tab-changelog-btn');
       const panelSettings = document.getElementById('panel-settings');
       const dialogBody = dialog.querySelector('.dialog-body');
-      const tabBtns = [tabGuideBtn, tabBossBtn, tabSettingsBtn].filter(Boolean);
+      const tabBtns = [tabSettingsBtn, tabGuideBtn, tabBossBtn, tabChangelogBtn].filter(Boolean);
 
       // Right-stick vertical smoothly scrolls the dialog body
       const ry = pad.axes[3] ?? 0;
@@ -1295,15 +1313,18 @@ class EmberKnightGame {
       }
 
       const settingsOpen = !panelSettings?.classList.contains('hidden');
+      const changelogOpen = !document.getElementById('panel-changelog')?.classList.contains('hidden');
       const settingsControls = settingsOpen
         ? [...dialog.querySelectorAll('#panel-settings select, #panel-settings input')]
-        : [];
+        : changelogOpen
+          ? [...dialog.querySelectorAll('#panel-changelog a')]
+          : [];
       const actionBtns = [...dialog.querySelectorAll('.dialog-actions button')].filter(
         (b) => !b.classList.contains('hidden')
       );
 
       // Vertical focus order: active tab -> (all settings rows if Settings tab open) -> bottom action buttons
-      const activeTabBtn = tabBtns[activeTabIdx] || tabGuideBtn;
+      const activeTabBtn = tabBtns[activeTabIdx] || tabSettingsBtn;
       const verticalTrack = [activeTabBtn, ...settingsControls, ...actionBtns].filter(Boolean);
 
       let cur = document.activeElement;
@@ -1364,7 +1385,7 @@ class EmberKnightGame {
         } else if (active === tabSettingsBtn) {
           tabSettingsBtn.click();
           focusEl(dialog.querySelector('#panel-settings select, #panel-settings input'));
-        } else if (active && active.tagName === 'BUTTON') {
+        } else if (active && (active.tagName === 'BUTTON' || active.tagName === 'A')) {
           active.click();
         }
       } else if (edgeDown(1) || edgeDown(9)) {
@@ -1409,12 +1430,12 @@ class EmberKnightGame {
         this.sound.unlock();
         this.startTraining();
       } else if (edgeDown(4) || edgeDown(5) || edgeDown(8)) {
-        // LB / RB / Select: Toggle Difficulty (Standard <-> Hard Mode); reset progress intentionally mouse-only!
+        // LB cycles Difficulty left; RB / Select cycles Difficulty right (Easy <-> Standard <-> Hard); reset progress intentionally mouse-only!
         const diffBtn = document.getElementById('difficulty-toggle-btn');
         if (diffBtn && !diffBtn.classList.contains('hidden')) {
           this._wakeTitleBgm();
           this.sound.unlock();
-          diffBtn.click();
+          this._cycleDifficulty?.(edgeDown(4) ? -1 : 1);
         }
       } else if (edgeDown(9)) {
         // Start / Options: Open Menu & Settings directly from Title Screen
@@ -1438,8 +1459,9 @@ class EmberKnightGame {
       if (btns.length > 0) {
         let idx = btns.indexOf(document.activeElement);
         if (idx < 0) {
-          idx = 0;
-          btns[0].focus();
+          const backIdx = this.resultDefaultBack ? btns.findIndex((b) => b.id === 'back-title-btn') : -1;
+          idx = backIdx >= 0 ? backIdx : 0;
+          btns[idx]?.focus();
         }
         if (navLeft || navUp) {
           idx = (idx - 1 + btns.length) % btns.length;
@@ -2032,6 +2054,7 @@ class EmberKnightGame {
 
           this.resultInputGraceTimer = 0.35;
           this.resultMidRushVictory = Boolean(rushOpts?.active && this.pendingVictory);
+          this.resultDefaultBack = Boolean(this.pendingVictory && !nextBoss);
           this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts);
           this._syncGamepadEdges();
           this.bgm.setMode(this.pendingVictory ? 'VICTORY' : 'DEFEAT');

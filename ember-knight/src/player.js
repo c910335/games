@@ -17,6 +17,7 @@ export class PlayerController {
     this.maxHp = 1000;
     this.maxStamina = 100;
     this.maxFlasks = 3;
+    this.incomingDamageMult = 1.0;
 
     // Single source of truth for Parry timing (60fps frame-tuned: 10f startup 0.167s, 12f active 0.200s -> 0.367s, 0.253s recovery)
     this.parryStartup = 0.167;
@@ -24,6 +25,10 @@ export class PlayerController {
     this.parryDuration = 0.62;
 
     this.reset();
+  }
+
+  setIncomingDamageMultiplier(mult = 1.0) {
+    this.incomingDamageMult = Math.max(0.5, Number(mult) || 1.0);
   }
 
   reset() {
@@ -276,7 +281,7 @@ export class PlayerController {
       this.stateTimer >= this.stateDuration * 0.62 &&
       this.bufferedAction === 'LIGHT';
 
-    if (canRollAttack && this.canSpendStamina(20)) {
+    if (canRollAttack && this.canSpendStamina(16)) {
       this._startRollAttack(aimTarget);
       this.bufferedAction = null;
     } else if (this.bufferedAction && (this.state === 'IDLE' || canCancelCombo)) {
@@ -296,13 +301,13 @@ export class PlayerController {
         if ((this.state === 'IDLE' || this.state === 'PARRY_SUCCESS') && this.canPerformCritical(boss)) {
           this._startCritical(boss, callbacks);
           this.bufferedAction = null;
-        } else if (this.state === 'IDLE' && this.postRollWindow > 0 && this.canSpendStamina(20)) {
+        } else if (this.state === 'IDLE' && this.postRollWindow > 0 && this.canSpendStamina(16)) {
           this._startRollAttack(aimTarget);
           this.bufferedAction = null;
-        } else if (this.state === 'IDLE' && (this.isSprinting || this.sprintMomentumTimer > 0) && this.canSpendStamina(24)) {
+        } else if (this.state === 'IDLE' && (this.isSprinting || this.sprintMomentumTimer > 0) && this.canSpendStamina(20)) {
           this._startRunAttack(aimTarget);
           this.bufferedAction = null;
-        } else if (this.canSpendStamina(22)) {
+        } else if (this.canSpendStamina(15)) {
           this._startLightAttack(boss);
           this.bufferedAction = null;
         }
@@ -376,7 +381,7 @@ export class PlayerController {
       const active = t >= 0.16 && t <= 0.50;
       emitTrail = active;
       if (active && !this.attackHasHit) {
-        if (this._checkMeleeHit(boss, 3.45, 0.30, 96, 22, false, callbacks)) {
+        if (this._checkMeleeHit(boss, 3.45, 0.30, 96, 18, false, callbacks)) {
           this.attackHasHit = true;
         }
       }
@@ -400,7 +405,7 @@ export class PlayerController {
       const active = t >= 0.18 && t <= 0.54;
       emitTrail = active;
       if (active && !this.attackHasHit) {
-        if (this._checkMeleeHit(boss, 3.55, 0.30, 108, 26, false, callbacks)) {
+        if (this._checkMeleeHit(boss, 3.55, 0.30, 108, 21, false, callbacks)) {
           this.attackHasHit = true;
         }
       }
@@ -428,7 +433,7 @@ export class PlayerController {
       emitTrail = active;
       if (active && !this.attackHasHit) {
         const dmg = this.comboStep === 3 ? 115 : this.comboStep === 2 ? 88 : 80;
-        const poise = this.comboStep === 3 ? 25 : this.comboStep === 2 ? 19 : 17;
+        const poise = this.comboStep === 3 ? 20 : this.comboStep === 2 ? 15 : 13;
         if (this._checkMeleeHit(boss, 3.05, 0.35, dmg, poise, false, callbacks)) {
           this.attackHasHit = true;
         }
@@ -489,7 +494,7 @@ export class PlayerController {
       emitTrail = active;
       if (active && !this.attackHasHit) {
         const dmg = Math.round(165 + this.chargeRatio * 150); // 165 (tap) -> 315 (full charge!)
-        const poise = Math.round(44 + this.chargeRatio * 51); // 44 (tap) -> 95 (full charge!)
+        const poise = Math.round(38 + this.chargeRatio * 42); // 38 (tap) -> 80 (full charge!)
         const range = 3.45 + this.chargeRatio * 0.6;
         const hitTargetPos = this._checkMeleeHit(boss, range, 0.32, dmg, poise, true, callbacks, isCharged);
         if (hitTargetPos) {
@@ -814,7 +819,7 @@ export class PlayerController {
   }
 
   _startLightAttack(boss) {
-    this.spendStamina(22);
+    this.spendStamina(15);
     const chainedFromCombo = this.state === 'LIGHT' || this.state === 'ROLL_ATTACK' || this.state === 'RUN_ATTACK';
     this.comboStep = (this.comboStep % 3) + 1;
     this._beginPoseBlend(chainedFromCombo ? 0.13 : 0.12);
@@ -829,7 +834,7 @@ export class PlayerController {
   }
 
   _startRollAttack(aimTarget) {
-    this.spendStamina(20, 0.64);
+    this.spendStamina(16, 0.64);
     this._beginPoseBlend(0.08);
     this.comboStep = 1; // Chaining R1 after Roll Attack flows cleanly into Combo Hit 2!
     this.postRollWindow = 0;
@@ -846,7 +851,7 @@ export class PlayerController {
   }
 
   _startRunAttack(aimTarget) {
-    this.spendStamina(24, 0.68);
+    this.spendStamina(20, 0.68);
     this._beginPoseBlend(0.08);
     this.comboStep = 1; // Chaining R1 after Running Attack flows into Combo Hit 2!
     this.sprintMomentumTimer = 0;
@@ -989,6 +994,7 @@ export class PlayerController {
 
   applyGrabDamage(amount, preventLethal, callbacks, statusOpts = null) {
     if (this.state === 'DEAD') return;
+    const scaledAmount = Math.round(amount * this.incomingDamageMult);
     const fromProne =
       this.state === 'GRABBED' &&
       (this.grabStyle === 'maul' ||
@@ -996,7 +1002,7 @@ export class PlayerController {
         (this.grabStyle === 'parry_riposte' && this.stateTimer >= 1.40) ||
         this.stateTimer >= 2.00);
     const minHp = preventLethal ? 1 : 0;
-    this.hp = Math.max(minHp, this.hp - amount);
+    this.hp = Math.max(minHp, this.hp - scaledAmount);
     if (this.hp <= 0) {
       this.pos.y = 0;
       this._die(callbacks, { fromProne });
@@ -1009,7 +1015,7 @@ export class PlayerController {
       this.addStatusBuildup('frost', statusOpts.frost, callbacks, preventLethal, fromProne);
     }
     if (this.state === 'DEAD') return;
-    callbacks.onPlayerDamaged(amount);
+    callbacks.onPlayerDamaged(scaledAmount);
   }
 
   /**
@@ -1068,7 +1074,8 @@ export class PlayerController {
    */
   applyHazardDamage(amount, callbacks) {
     if (this.state === 'DEAD' || this.state === 'GRABBED' || this.isInvulnerable()) return false;
-    this.hp = Math.max(0, this.hp - amount);
+    const scaledAmount = Math.round(amount * this.incomingDamageMult);
+    this.hp = Math.max(0, this.hp - scaledAmount);
     const p = this.pos.clone().add(new THREE.Vector3(0, 0.55, 0));
     this.vfx.spawnBurst(p, { count: 14, color: 0xff6a1c, speed: 4.8, life: 0.36, size: 0.9, upBias: 2.8 });
     this.sound.playPlayerHurt();
@@ -1076,7 +1083,7 @@ export class PlayerController {
       this._die(callbacks);
       return true;
     }
-    callbacks?.onPlayerDamaged?.(amount);
+    callbacks?.onPlayerDamaged?.(scaledAmount);
     return true;
   }
 
@@ -1146,9 +1153,10 @@ export class PlayerController {
       this.stateTimer > this.parryActiveEnd &&
       this.stateTimer <= this.parryActiveEnd + 0.06;
 
+    const scaledDamage = Math.round(damage * this.incomingDamageMult);
     if (facingThreat && (isUnparryableActiveHit || isEarlyParryStartup || isLateParryGraze)) {
       const partialDmgRatio = fire ? 0.5 : 0.45;
-      const partialDamage = Math.round(damage * partialDmgRatio);
+      const partialDamage = Math.round(scaledDamage * partialDmgRatio);
       const heavyStaminaDrain = Math.round(staminaDrain * 1.55);
 
       this.hp = Math.max(0, this.hp - partialDamage);
@@ -1190,7 +1198,7 @@ export class PlayerController {
     // 2. Check Block!
     if (this.isBlocking && facingThreat) {
       const chipRatio = fire ? 0.25 : 0.08;
-      const chipDamage = Math.round(damage * chipRatio);
+      const chipDamage = Math.round(scaledDamage * chipRatio);
       this.hp = Math.max(0, this.hp - chipDamage);
       this.stamina = Math.max(0, this.stamina - staminaDrain);
       this.staminaRegenDelay = 0.82;
@@ -1220,13 +1228,13 @@ export class PlayerController {
     }
 
     // 3. Direct Hit
-    this.hp = Math.max(0, this.hp - damage);
+    this.hp = Math.max(0, this.hp - scaledDamage);
     this.rig.flaskMesh.visible = false;
     this.pos.addScaledVector(toBoss, -knockback * 0.65);
 
     const hitPos = this.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
-    const hitColor = fire ? 0xff6222 : damage === 0 ? 0xffcf78 : 0xd9262c;
-    this.vfx.spawnBurst(hitPos, { count: damage === 0 ? 14 : 20, color: hitColor, speed: 6.5, life: 0.4, size: 1.0 });
+    const hitColor = fire ? 0xff6222 : scaledDamage === 0 ? 0xffcf78 : 0xd9262c;
+    this.vfx.spawnBurst(hitPos, { count: scaledDamage === 0 ? 14 : 20, color: hitColor, speed: 6.5, life: 0.4, size: 1.0 });
     this.sound.playPlayerHurt();
 
     if (this.hp <= 0) {
@@ -1243,7 +1251,7 @@ export class PlayerController {
     this.stateTimer = 0;
     this.stateDuration = 0.42;
     this.comboStep = 0;
-    callbacks.onPlayerDamaged(damage);
+    callbacks.onPlayerDamaged(scaledDamage);
     return 'HIT';
   }
 

@@ -17,13 +17,14 @@ export function lerp(a, b, t) {
 }
 
 /**
- * Shared Base AI & Articulation Controller for Bosses #3–#10.
+ * Shared Base AI & Articulation Controller for all Pantheon Bosses (#1–#10).
  * Supports:
  *  - Flinch & selective Hyper-Armor (`flinchMode: 'none' | 'light' | 'heavy'`)
  *  - Giant / Colossal Boss scaling (`isGiant`, custom collision/melee/crit/camera sizing)
  *  - Airborne flight & articulated flapping wings (`_isAirborne()`, `leftWing`/`rightWing`)
- *  - Dual Grab styles: `'hurl'` (Hoist & Throw) and `'maul'` (Savage 3-Bite Feral Maul)
- *  - Shared poise break, Parry deflection whip-back, Critical Riposte alignment, Phase 2, and 3-stage death.
+ *  - Multi-style Grabs: `'hurl'` (Hoist & Throw), `'maul'` (3-Bite Feral Maul), `'behead'` (Scythe Hook), `'parry_riposte'`
+ *  - Exponential cape damping (`_capeX`, probe-safe when `dt === 0`)
+ *  - Shared poise break, Parry deflection whip-back, Critical Riposte alignment, Phase transitions, and 3-stage death.
  */
 export class BaseBossController {
   constructor(rig, vfx, sound, trail, cfg = {}) {
@@ -34,7 +35,9 @@ export class BaseBossController {
 
     this.baseMaxHp = cfg.maxHp ?? 1850;
     this.maxHp = this.baseMaxHp;
-    this.maxPoise = cfg.maxPoise ?? 100;
+    this.maxPoise = cfg.maxPoise ?? 135;
+    this.poiseDecayDelayDur = cfg.poiseDecayDelayDur ?? 4.2;
+    this.poiseDecayRate = cfg.poiseDecayRate ?? 12;
     this.p2Threshold = cfg.p2Threshold ?? 0.55;
     this.basePhases =
       Array.isArray(cfg.phases) && cfg.phases.length >= 2
@@ -50,16 +53,48 @@ export class BaseBossController {
     this.moveSpeedP2 = cfg.moveSpeedP2 ?? 4.5;
     this.moveSpeedP3 = cfg.moveSpeedP3 ?? (this.moveSpeedP2 + 0.55);
     this.strafeSpeed = cfg.strafeSpeed ?? 2.5;
+    this.strafeSpeedMid = cfg.strafeSpeedMid ?? (this.strafeSpeed * 1.1);
+    this.neutralFwdCreep = cfg.neutralFwdCreep ?? 0.65;
+    this.closeBackpedalSpeed = cfg.closeBackpedalSpeed ?? 0;
+    this.preferredClose = cfg.preferredClose ?? 2.4;
+    this.preferredFar = cfg.preferredFar ?? 4.6;
+    this.yawTurnSpeed = cfg.yawTurnSpeed ?? 7.2;
+    this.walkRateFar = cfg.walkRateFar ?? 8.0;
+    this.walkRateClose = cfg.walkRateClose ?? 5.8;
+    this.walkRateMid = cfg.walkRateMid ?? 6.5;
+    this.strafeTimerBase = cfg.strafeTimerBase ?? 1.3;
+    this.strafeTimerRand = cfg.strafeTimerRand ?? 1.4;
+    this.initialAttackCooldown = cfg.initialAttackCooldown ?? 1.0;
+    this.initialGrabCooldown = cfg.initialGrabCooldown ?? 4.5;
+    this.staggerParryDur = cfg.staggerParryDur ?? 2.45;
+    this.staggerPoiseDur = cfg.staggerPoiseDur ?? 2.15;
+    this.criticalRecoverDur = cfg.criticalRecoverDur ?? 1.25;
+    this.flinchDur = cfg.flinchDur ?? 0.42;
+    this.flinchKnockback = cfg.flinchKnockback ?? 3.2;
+    this.maxHitYBase = cfg.maxHitYBase ?? 2.65;
+
     this.baseBodyY = cfg.baseBodyY ?? (rig.baseBodyY ?? 1.46);
     this.kneelBodyY = cfg.kneelBodyY ?? 1.05;
+    this.baseCapeX = cfg.baseCapeX ?? 0.16;
+    this.capeWalkScale = cfg.capeWalkScale ?? 0.36;
+    this.legSwingAmp = cfg.legSwingAmp ?? 0.42;
     this.p1TrailColor = cfg.p1TrailColor ?? 0xc8d8ee;
+    this.p1TrailAlpha = cfg.p1TrailAlpha ?? 0.42;
     this.p2TrailColor = cfg.p2TrailColor ?? 0xff7b28;
+    this.p2TrailAlpha = cfg.p2TrailAlpha ?? 0.65;
     this.p3TrailColor = cfg.p3TrailColor ?? 0xfff0a8;
     this.p2BurstColor = cfg.p2BurstColor ?? 0xff7b28;
+    this.p2BurstDamage = cfg.p2BurstDamage ?? 205;
+    this.p2BurstStamina = cfg.p2BurstStamina ?? 42;
+    this.p2BurstKnockback = cfg.p2BurstKnockback ?? 4.4;
+    this.p2BurstShake = cfg.p2BurstShake ?? 0.66;
     this.p3BurstColor = cfg.p3BurstColor ?? this.p2BurstColor;
+    this.parrySparkColor = cfg.parrySparkColor ?? 0xfff0a8;
+    this.staggerRingColor = cfg.staggerRingColor ?? 0xffd566;
     this.deathColor = cfg.deathColor ?? 0xd9e8ff;
+    this.deathColorAlt = cfg.deathColorAlt ?? this.deathColor;
     this.hasGrab = Boolean(cfg.hasGrab);
-    this.grabStyle = cfg.grabStyle ?? 'hurl'; // 'hurl' | 'maul' | 'behead'
+    this.grabStyle = cfg.grabStyle ?? 'hurl'; // 'hurl' | 'maul' | 'behead' | 'parry_riposte'
     this.staggerStyle = cfg.staggerStyle ?? 'kneel'; // 'kneel' | 'giant_prone'
     this.grabDmg1 = cfg.grabDmg1 ?? 120;
     this.grabDmg2P1 = cfg.grabDmg2P1 ?? 235;
@@ -157,12 +192,12 @@ export class BaseBossController {
     this.poise = 0;
     this.poiseDecayDelay = 0;
 
-    this.state = 'NEUTRAL'; // NEUTRAL | ATTACK | FLINCH | GRAB_EXECUTION | PHASE_TRANSITION | STAGGERED | CRITICAL_VICTIM | DEAD
+    this.state = 'NEUTRAL'; // NEUTRAL | ATTACK | FLINCH | GRAB_EXECUTION | PHASE_TRANSITION | STAGGERED | CRITICAL_VICTIM | CRITICAL_RECOVER | DEAD
     this.stateTimer = 0;
-    this.attackCooldown = 1.0;
-    this.grabCooldown = 4.5;
+    this.attackCooldown = this.initialAttackCooldown;
+    this.grabCooldown = this.initialGrabCooldown;
     this.strafeDir = 1;
-    this.strafeTimer = 1.8;
+    this.strafeTimer = this.strafeTimerBase + 0.5;
     this.flinchCount = 0;
     this.flinchResetTimer = 0;
     this.elapsedAnim = 0;
@@ -191,10 +226,12 @@ export class BaseBossController {
     this.leapStart = new THREE.Vector3();
     this.leapTarget = new THREE.Vector3();
     this.walkCycle = 0;
+    this._capeX = this.baseCapeX;
 
     this.rig.bladeCoreMat.emissiveIntensity = 0.35;
     this.rig.emberMat.emissiveIntensity = 1.7;
     this.rig.bladeLight.intensity = 0;
+    if (this.rig.daggerLight) this.rig.daggerLight.intensity = 0;
     this.rig.critSigilMat.opacity = 0;
     this.rig.parryGlintMat.opacity = 0;
     if (this.rig.grabGlowMat) this.rig.grabGlowMat.opacity = 0;
@@ -216,7 +253,7 @@ export class BaseBossController {
     this._onReset();
     this._animatePose(0);
     this.rig.root.updateMatrixWorld(true);
-    this.trail.setColor(this.p1TrailColor, 0.42);
+    this.trail.setColor(this.p1TrailColor, this.p1TrailAlpha);
     this.trail.clear();
   }
 
@@ -293,7 +330,7 @@ export class BaseBossController {
       this.state !== 'GRAB_EXECUTION'
     ) {
       this.poise = Math.min(this.maxPoise, this.poise + poiseDamage);
-      this.poiseDecayDelay = 4.4;
+      this.poiseDecayDelay = this.poiseDecayDelayDur;
       if (this.poise >= this.maxPoise) {
         this.triggerStagger(false, callbacks);
         return amount;
@@ -347,11 +384,11 @@ export class BaseBossController {
     if (fromParry) {
       const bladePos = new THREE.Vector3();
       this.rig.swordBase.getWorldPosition(bladePos);
-      this.vfx.spawnBurst(bladePos, { count: 28, color: 0xfff0a8, speed: 11, life: 0.48, size: 1.1, upBias: 4.5 });
+      this.vfx.spawnBurst(bladePos, { count: 28, color: this.parrySparkColor, speed: 11, life: 0.48, size: 1.1, upBias: 4.5 });
       this.sound.playStagger(true);
     } else {
       this.sound.playStagger(false);
-      this.vfx.spawnRing(this.pos, { color: 0xffd566, startScale: 0.5, endScale: 5.0 * Math.min(1.6, this.rigScale), life: 0.45 });
+      this.vfx.spawnRing(this.pos, { color: this.staggerRingColor, startScale: 0.5, endScale: 5.0 * Math.min(1.6, this.rigScale), life: 0.45 });
     }
     callbacks.onBossStagger(fromParry);
   }
@@ -436,6 +473,7 @@ export class BaseBossController {
     this.rig.critSigilMat.opacity = 0;
     this.rig.parryGlintMat.opacity = 0;
     this.rig.bladeLight.intensity = 0;
+    if (this.rig.daggerLight) this.rig.daggerLight.intensity = 0;
     if (this.rig.grabGlowMat) this.rig.grabGlowMat.opacity = 0;
     if (this.rig.grabLight) this.rig.grabLight.intensity = 0;
     if (this.rig.p2BladeAura) this.rig.p2BladeAura.visible = false;
@@ -476,7 +514,7 @@ export class BaseBossController {
 
     if (this.state !== 'STAGGERED' && this.poise > 0) {
       if (this.poiseDecayDelay > 0) this.poiseDecayDelay -= dt;
-      else this.poise = Math.max(0, this.poise - 11 * dt);
+      else this.poise = Math.max(0, this.poise - this.poiseDecayRate * dt);
     }
 
     if (this.phase >= 2 && !(this.state === 'PHASE_TRANSITION' && !this.swingFlags.burst)) {
@@ -485,6 +523,9 @@ export class BaseBossController {
       this.rig.bladeCoreMat.emissiveIntensity = (p3 ? 2.55 : 1.7) + Math.sin(now * (p3 ? 0.018 : 0.013)) * (p3 ? 0.55 : 0.4);
       this.rig.emberMat.emissiveIntensity = p3 ? 2.65 + Math.sin(now * 0.016) * 0.4 : 1.95;
       this.rig.bladeLight.intensity = (p3 ? 14.5 : 10) + Math.sin(now * 0.015) * (p3 ? 3.8 : 2.8);
+      if (this.rig.daggerLight) {
+        this.rig.daggerLight.intensity = (p3 ? 8 : 6) + Math.cos(now * 0.015) * 2.0;
+      }
       if (p3 && this.rig.phase3Visuals) {
         const pulse = 1.0 + Math.sin(now * 0.010) * 0.05;
         this.rig.phase3Visuals.scale.setScalar(pulse);
@@ -520,31 +561,34 @@ export class BaseBossController {
     const targetYaw = Math.atan2(toPlayer.x, toPlayer.z);
 
     if (this.state === 'NEUTRAL') {
-      this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 7.2));
+      this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * this.yawTurnSpeed));
       this.attackCooldown -= dt;
       this.strafeTimer -= dt;
       if (this.strafeTimer <= 0) {
         this.strafeDir *= -1;
-        this.strafeTimer = 1.3 + Math.random() * 1.4;
+        this.strafeTimer = this.strafeTimerBase + Math.random() * this.strafeTimerRand;
       }
 
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       const moveSpeed =
         this.phase >= 3 ? this.moveSpeedP3 : this.phase === 2 ? this.moveSpeedP2 : this.moveSpeedP1;
-      const preferredClose = 2.4 + this.meleeHitRadiusBonus;
-      const preferredFar = 4.6 + this.meleeHitRadiusBonus * 1.4;
+      const preferredClose = this.preferredClose + this.meleeHitRadiusBonus;
+      const preferredFar = this.preferredFar + this.meleeHitRadiusBonus * 1.4;
 
       if (dist > preferredFar) {
         this.pos.addScaledVector(fwd, moveSpeed * dt);
-        this.walkCycle += dt * (this.isGiant ? 4.4 : 8.0);
+        this.walkCycle += dt * (this.isGiant ? 4.4 : this.walkRateFar);
       } else if (dist < preferredClose) {
         this.pos.addScaledVector(right, this.strafeDir * this.strafeSpeed * dt);
-        this.walkCycle += dt * (this.isGiant ? 3.5 : 5.8);
+        if (this.closeBackpedalSpeed > 0) {
+          this.pos.addScaledVector(fwd, -this.closeBackpedalSpeed * dt);
+        }
+        this.walkCycle += dt * (this.isGiant ? 3.5 : this.walkRateClose);
       } else {
-        this.pos.addScaledVector(right, this.strafeDir * (this.strafeSpeed * 1.1) * dt);
-        this.pos.addScaledVector(fwd, 0.65 * dt);
-        this.walkCycle += dt * (this.isGiant ? 3.8 : 6.5);
+        this.pos.addScaledVector(right, this.strafeDir * this.strafeSpeedMid * dt);
+        this.pos.addScaledVector(fwd, this.neutralFwdCreep * dt);
+        this.walkCycle += dt * (this.isGiant ? 3.8 : this.walkRateMid);
       }
 
       if (this.attackCooldown <= 0 && player.state !== 'DEAD') {
@@ -553,9 +597,9 @@ export class BaseBossController {
     } else if (this.state === 'FLINCH') {
       const back = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
       if (this.stateTimer < 0.22) {
-        this.pos.addScaledVector(back, 3.2 * (1 - this.stateTimer / 0.22) * dt);
+        this.pos.addScaledVector(back, this.flinchKnockback * (1 - this.stateTimer / 0.22) * dt);
       }
-      if (this.stateTimer >= 0.42) {
+      if (this.stateTimer >= this.flinchDur) {
         this.state = 'NEUTRAL';
         this.attackCooldown = Math.min(this.attackCooldown, 0.35);
       }
@@ -592,7 +636,7 @@ export class BaseBossController {
       if (t >= 0.72) {
         this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 5.0));
       }
-      if (t >= (this.staggerStyle === 'giant_prone' ? 1.45 : 1.25)) {
+      if (t >= (this.staggerStyle === 'giant_prone' ? 1.45 : this.criticalRecoverDur)) {
         const curCfg = this._currentPhaseCfg();
         const shouldShift =
           this.pendingThresholdAfterStandup ||
@@ -616,13 +660,13 @@ export class BaseBossController {
         this.pos.addScaledVector(back, 2.3 * (1 - this.stateTimer / 0.36) * dt);
       }
       if (this.staggerStyle === 'giant_prone') {
-        if (!this.swingFlags.kneeHit && this.stateTimer >= 0.38) {
+        if (!this.swingFlags.kneeHit && this.stateTimer >= 0.26) {
           this.swingFlags.kneeHit = true;
           this.sound.playRoll();
           this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 0.25, 0)), { count: 14, color: 0xc9bca4, speed: 4.5, life: 0.42, size: 0.9 });
           callbacks.onCameraShake(0.22);
         }
-        if (!this.swingFlags.proneCrash && this.stateTimer >= 0.78) {
+        if (!this.swingFlags.proneCrash && this.stateTimer >= 0.56) {
           this.swingFlags.proneCrash = true;
           this.sound.playGroundSlam(false);
           const crashPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 2.8, 0.1, Math.cos(this.yaw) * 2.8));
@@ -640,7 +684,7 @@ export class BaseBossController {
       this.rig.critSigil.rotation.y += dt * 3.6;
       this.rig.critRing.scale.setScalar(0.95 + pulse * 0.25);
 
-      const staggerDur = this.staggerFromParry ? 4.1 : 3.6;
+      const staggerDur = this.staggerFromParry ? this.staggerParryDur : this.staggerPoiseDur;
       if (this.stateTimer >= staggerDur) {
         this.state = 'NEUTRAL';
         this.poise = 0;
@@ -676,6 +720,10 @@ export class BaseBossController {
   }
 
   _animateCustomPhaseTransitionPose() {
+    return false;
+  }
+
+  _animateCustomGrabExecutionPose() {
     return false;
   }
 
@@ -865,7 +913,7 @@ export class BaseBossController {
       this.sound.playGroundSlam(true);
       if (this.morphTargetScale !== undefined) this._setDynamicScale(this.morphTargetScale);
       this._applyPhaseVisuals(this.phase);
-      this.trail.setColor(trailColor, p3 ? 0.78 : 0.65);
+      this.trail.setColor(trailColor, p3 ? 0.78 : this.p2TrailAlpha);
 
       this.vfx.spawnRing(this.pos, { color: burstColor, startScale: 0.55, endScale: 9.8 * scaleClamp, life: 0.64 });
       this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.15 * this.rigScale, 0)), {
@@ -877,10 +925,16 @@ export class BaseBossController {
         size: 1.3,
         upBias: 4.8,
       });
-      callbacks.onCameraShake(0.66);
+      callbacks.onCameraShake(this.p2BurstShake);
       if (dist < 6.2 + this.meleeHitRadiusBonus) {
         player.receiveBossAttack(
-          { damage: 205, staminaDrain: 42, parryable: false, fire: this.fireP2, knockback: 4.4 },
+          {
+            damage: this.p2BurstDamage,
+            staminaDrain: this.p2BurstStamina,
+            parryable: false,
+            fire: this.fireP2,
+            knockback: this.p2BurstKnockback,
+          },
           this,
           callbacks
         );
@@ -1279,7 +1333,7 @@ export class BaseBossController {
       const u = lenSq > 1e-5 ? Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq)) : 0;
       const closestY = a.y + u * (b.y - a.y);
       const scaleGrowth = Math.max(0, this.rigScale - this.baseRigScale);
-      const maxHitY = 2.65 + Math.max(0, this.rigScale - 1.0) * 1.45;
+      const maxHitY = this.maxHitYBase + Math.max(0, this.rigScale - 1.0) * 1.45;
       // Weapon length already scales via rigScale; only add modest thickness margin for morphed giant paws/weapons!
       const effectiveRadius = radius + scaleGrowth * 0.32;
       if (closestY > maxHitY) return false;
@@ -1330,6 +1384,7 @@ export class BaseBossController {
       r.rightShoulder.rotation.set(-0.52 * e, 0.18 * e, -0.32 * e);
       r.swordPivot.rotation.set(1.08 * e, 0, 0);
       r.leftShoulder.rotation.set(-1.0 * e, -0.45 * e, -0.22 * e);
+      if (r.daggerPivot) r.daggerPivot.rotation.set(0.65 * e, 0, 0);
       if (!this.deathKneeDone && t >= 0.60) {
         this.deathKneeDone = true;
         this.sound.playRoll();
@@ -1368,7 +1423,7 @@ export class BaseBossController {
       );
       this.vfx.spawnBurst(pPos, {
         count: 2,
-        color: this.deathColor,
+        color: Math.random() < 0.65 ? this.deathColor : this.deathColorAlt,
         speed: 1.5,
         life: 1.2,
         gravity: -2.0,
@@ -1393,6 +1448,7 @@ export class BaseBossController {
   }
 
   _createBasePose() {
+    const legSwing = Math.sin(this.walkCycle) * this.legSwingAmp;
     return {
       bodyY: this.baseBodyY,
       bodyX: 0,
@@ -1402,6 +1458,7 @@ export class BaseBossController {
       torsoY: 0,
       torsoZ: 0,
       headX: 0,
+      headY: 0,
       jawX: 0,
       wingFlap: 0,
       wingSpread: 0,
@@ -1419,14 +1476,15 @@ export class BaseBossController {
       shX: 0,
       shY: 0,
       shZ: 0,
-      leftLegX: Math.sin(this.walkCycle) * 0.42,
-      rightLegX: -Math.sin(this.walkCycle) * 0.42,
+      leftLegX: legSwing,
+      rightLegX: -legSwing,
+      capeX: null,
     };
   }
 
   _animateNeutralPose() {}
 
-  _animatePose() {
+  _animatePose(dt = 0) {
     const r = this.rig;
     const pose = this._createBasePose();
 
@@ -1447,29 +1505,40 @@ export class BaseBossController {
     if (this.state === 'NEUTRAL') {
       this._animateNeutralPose(pose);
     } else if (this.state === 'FLINCH') {
-      const p = this.stateTimer / 0.42;
+      const neutral = this._createBasePose();
+      this._animateNeutralPose(neutral);
+      const p = this.stateTimer / this.flinchDur;
       const recoil = p < 0.32 ? smoothstep(p / 0.32) : 1 - smoothstep((p - 0.32) / 0.68);
-      pose.torsoX = -0.36 * recoil;
-      pose.torsoY = -0.42 * recoil;
-      pose.headX = -0.34 * recoil;
-      pose.rShX = lerp(-0.42, -1.15, recoil);
-      pose.rShZ = lerp(-0.18, -0.78, recoil);
-      pose.lShX = lerp(-0.35, -0.95, recoil);
-      pose.lShZ = lerp(0.25, 0.85, recoil);
+      pose.bodyY = neutral.bodyY;
+      pose.torsoX = lerp(neutral.torsoX, -0.36, recoil);
+      pose.torsoY = lerp(neutral.torsoY, -0.42, recoil);
+      pose.headX = lerp(neutral.headX, -0.34, recoil);
+      pose.rShX = lerp(neutral.rShX, -1.15, recoil);
+      pose.rShY = lerp(neutral.rShY, 0, recoil);
+      pose.rShZ = lerp(neutral.rShZ, -0.78, recoil);
+      pose.swX = neutral.swX;
+      pose.lShX = lerp(neutral.lShX, -0.95, recoil);
+      pose.lShY = lerp(neutral.lShY, 0, recoil);
+      pose.lShZ = lerp(neutral.lShZ, 0.85, recoil);
+      pose.dgX = neutral.dgX;
+      pose.dgZ = neutral.dgZ;
     } else if (this.state === 'STAGGERED') {
       const st = this.stateTimer;
-      const staggerDur = this.staggerFromParry ? 4.1 : 3.6;
+      const staggerDur = this.staggerFromParry ? this.staggerParryDur : this.staggerPoiseDur;
       if (this.staggerStyle === 'giant_prone') {
         // Natural 2-Stage Colossal Giant Collapse (Brum):
-        // Stage 1 (0.00 -> 0.42s): Knees buckle & drop heavily to kneeling!
-        // Stage 2 (0.42 -> 0.86s): Pitches forward off knees onto hands & anvil head (y ≈ 1.54m for headshot riposte!)
-        // Timeout recovery (final 0.70s): Pushes up to knees (0.35s) -> heaves upright to standing (0.35s)!
+        // Stage 1 (0.00 -> 0.30s): Knees buckle & drop heavily to kneeling!
+        // Stage 2 (0.30 -> 0.62s): Pitches forward off knees onto hands & anvil head (y ≈ 1.54m) and stays prone until final 0.42s!
+        // Timeout recovery (final 0.42s): Pushes up to knees (0.21s) -> heaves upright to standing (0.21s)!
         const by = this.baseBodyY;
-        if (st < 0.42) {
-          const e = smoothstep(st / 0.42);
+        const neutral = this._createBasePose();
+        this._animateNeutralPose(neutral);
+        if (st < 0.30) {
+          const e = smoothstep(st / 0.30);
           pose.bodyY = lerp(by, 0.70, e);
           pose.bodyX = 0.14 * e;
           pose.torsoX = lerp(0.08, 0.28, e);
+          pose.torsoY = lerp(neutral.torsoY, 0, e);
           pose.headX = 0.20 * e;
           pose.leftLegX = -0.82 * e;
           pose.rightLegX = 0.86 * e;
@@ -1478,8 +1547,8 @@ export class BaseBossController {
           pose.swX = lerp(-0.22, 0.32, e);
           pose.lShX = lerp(-0.24, -0.82, e);
           pose.lShZ = lerp(0.34, 0.35, e);
-        } else if (st < staggerDur - 0.70) {
-          const e = smoothstep(Math.min(1, (st - 0.42) / 0.44));
+        } else if (st < staggerDur - 0.42) {
+          const e = smoothstep(Math.min(1, (st - 0.30) / 0.32));
           pose.bodyY = lerp(0.70, 0.56, e);
           pose.bodyX = lerp(0.14, 1.18, e);
           pose.torsoX = lerp(0.28, 0.30, e);
@@ -1491,9 +1560,9 @@ export class BaseBossController {
           pose.swX = lerp(0.32, 0.72, e);
           pose.lShX = lerp(-0.82, -1.35, e);
           pose.lShZ = 0.35;
-        } else if (st < staggerDur - 0.35) {
+        } else if (st < staggerDur - 0.21) {
           // Timeout recovery stage 1: Push torso up off hands onto knees
-          const e = smoothstep((st - (staggerDur - 0.70)) / 0.35);
+          const e = smoothstep((st - (staggerDur - 0.42)) / 0.21);
           pose.bodyY = lerp(0.56, 0.70, e);
           pose.bodyX = lerp(1.18, 0.14, e);
           pose.torsoX = lerp(0.30, 0.28, e);
@@ -1501,21 +1570,22 @@ export class BaseBossController {
           pose.leftLegX = lerp(0.25, -0.82, e);
           pose.rightLegX = lerp(0.35, 0.86, e);
           pose.rShX = lerp(-1.35, -0.88, e);
-          pose.rShZ = -0.36;
+          pose.rShZ = -0.35;
           pose.swX = lerp(0.72, 0.32, e);
           pose.lShX = lerp(-1.35, -0.82, e);
           pose.lShZ = 0.35;
         } else {
           // Timeout recovery stage 2: Heave upright off knees back to Titan stance
-          const e = smoothstep((st - (staggerDur - 0.35)) / 0.35);
+          const e = smoothstep((st - (staggerDur - 0.21)) / 0.21);
           pose.bodyY = lerp(0.70, by, e);
           pose.bodyX = 0.14 * (1 - e);
           pose.torsoX = lerp(0.28, 0.08, e);
+          pose.torsoY = lerp(0, neutral.torsoY, e);
           pose.headX = 0.20 * (1 - e);
           pose.leftLegX = -0.82 * (1 - e);
           pose.rightLegX = 0.86 * (1 - e);
           pose.rShX = lerp(-0.88, -1.78, e);
-          pose.rShZ = lerp(-0.36, -0.42, e);
+          pose.rShZ = lerp(-0.35, -0.42, e);
           pose.swX = lerp(0.32, -0.22, e);
           pose.lShX = lerp(-0.82, -0.24, e);
           pose.lShZ = lerp(0.35, 0.34, e);
@@ -1554,19 +1624,26 @@ export class BaseBossController {
             pose.rightLegX = 0.84 * e;
           }
         } else {
+          const neutral = this._createBasePose();
+          this._animateNeutralPose(neutral);
           const drop = this.staggerFromParry ? 1 : Math.min(1, st / 0.28);
           const rise = st > staggerDur - 0.36 ? Math.min(1, (st - (staggerDur - 0.36)) / 0.36) : 0;
           const kneel = drop * (2 - drop) * (1 - smoothstep(rise));
-          pose.bodyY = lerp(this.baseBodyY, this.kneelBodyY, kneel);
-          pose.torsoX = kneelTorsoX * kneel;
-          pose.headX = 0.32 * kneel;
+          pose.bodyY = lerp(neutral.bodyY, this.kneelBodyY, kneel);
+          pose.torsoX = lerp(neutral.torsoX, kneelTorsoX, kneel);
+          pose.torsoY = neutral.torsoY * (1 - kneel);
+          pose.headX = lerp(neutral.headX, 0.32, kneel);
           pose.leftLegX = -0.74 * kneel;
           pose.rightLegX = 0.84 * kneel;
-          pose.rShX = lerp(-0.42, -0.18, kneel);
-          pose.rShZ = lerp(-0.18, -0.72, kneel);
-          pose.swX = lerp(0.30, 0.96, kneel);
-          pose.lShX = lerp(-0.35, -0.18, kneel);
-          pose.lShZ = lerp(0.25, 0.68, kneel);
+          pose.rShX = lerp(neutral.rShX, -0.18, kneel);
+          pose.rShY = neutral.rShY * (1 - kneel);
+          pose.rShZ = lerp(neutral.rShZ, -0.72, kneel);
+          pose.swX = lerp(neutral.swX, 0.96, kneel);
+          pose.lShX = lerp(neutral.lShX, -0.18, kneel);
+          pose.lShY = neutral.lShY * (1 - kneel);
+          pose.lShZ = lerp(neutral.lShZ, 0.68, kneel);
+          pose.dgX = lerp(neutral.dgX, 0.35, kneel);
+          pose.dgZ = lerp(neutral.dgZ, 0.12, kneel);
         }
       }
     } else if (this.state === 'CRITICAL_VICTIM') {
@@ -1702,7 +1779,7 @@ export class BaseBossController {
           pose.lShX = lerp(-1.05, -0.45, e);
           pose.lShZ = lerp(0.22, 0.25, e);
         } else {
-          const e = smoothstep((t - 0.92) / 0.33);
+          const e = smoothstep(Math.min(1, (t - 0.92) / Math.max(0.18, this.criticalRecoverDur - 0.92)));
           const neutral = this._createBasePose();
           this._animateNeutralPose(neutral);
           pose.bodyY = lerp(by, neutral.bodyY, e);
@@ -1712,15 +1789,21 @@ export class BaseBossController {
           pose.leftLegX = 0;
           pose.rightLegX = 0;
           pose.rShX = lerp(-0.52, neutral.rShX, e);
+          pose.rShY = lerp(0, neutral.rShY, e);
           pose.rShZ = lerp(-0.24, neutral.rShZ, e);
           pose.swX = lerp(0.48, neutral.swX, e);
           pose.lShX = lerp(-0.45, neutral.lShX, e);
+          pose.lShY = lerp(0, neutral.lShY, e);
           pose.lShZ = lerp(0.25, neutral.lShZ, e);
+          pose.dgX = lerp(0.35, neutral.dgX, e);
+          pose.dgZ = lerp(0.12, neutral.dgZ, e);
         }
       }
     } else if (this.state === 'GRAB_EXECUTION') {
       const t = this.stateTimer;
-      if (this.grabStyle === 'parry_riposte') {
+      if (this._animateCustomGrabExecutionPose(pose, t)) {
+        // Custom grab-execution choreography applied by subclass
+      } else if (this.grabStyle === 'parry_riposte') {
         // Boss Parry -> 2-Stage Greataxe Knockdown & Vertical Waist-Cleave Execution (Eldr):
         // 0.00->0.30s: Crisp outward tower-shield deflect throwing player open
         // 0.30->0.54s: Coils heavy twin-headed greataxe wide back-right
@@ -2129,7 +2212,7 @@ export class BaseBossController {
     r.body.position.y = pose.bodyY;
     r.body.rotation.set(pose.bodyX, pose.bodyYRot, pose.bodyZ);
     r.torso.rotation.set(pose.torsoX, pose.torsoY, pose.torsoZ);
-    r.head.rotation.set(pose.headX, 0, 0);
+    r.head.rotation.set(pose.headX, pose.headY, 0);
     if (r.jawPivot) r.jawPivot.rotation.x = Math.max(0, pose.jawX);
     if (r.leftWing && r.rightWing) {
       r.leftWing.rotation.set(0, -0.35 + pose.wingFlap, pose.wingSpread * 0.28 + pose.wingFlap * 0.35);
@@ -2142,7 +2225,11 @@ export class BaseBossController {
     if (r.shieldPivot) r.shieldPivot.rotation.set(pose.shX, pose.shY, pose.shZ);
     r.leftLeg.rotation.x = pose.leftLegX;
     r.rightLeg.rotation.x = pose.rightLegX;
-    r.capePivot.rotation.x = 0.16 + Math.abs(pose.leftLegX) * 0.36;
+    const targetCapeX = pose.capeX !== null ? pose.capeX : (this.baseCapeX + Math.abs(pose.leftLegX) * this.capeWalkScale);
+    if (dt > 0) {
+      this._capeX += (targetCapeX - this._capeX) * (1 - Math.exp(-14 * dt));
+    }
+    r.capePivot.rotation.x = this._capeX;
   }
 
   _animateAttackPose() {}

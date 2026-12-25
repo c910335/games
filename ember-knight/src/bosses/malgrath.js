@@ -14,7 +14,7 @@ export class MalgrathController extends BaseBossController {
         { maxHp: 1250, trigger: 'revive' },
         { maxHp: 1250 },
       ],
-      maxPoise: 95,
+      maxPoise: 125,
       moveSpeedP1: 4.9,
       moveSpeedP2: 5.8,
       strafeSpeed: 3.4,

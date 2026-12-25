@@ -14,7 +14,7 @@ export class EldrController extends BaseBossController {
   constructor(rig, vfx, sound, trail) {
     super(rig, vfx, sound, trail, {
       maxHp: 2150,
-      maxPoise: 115,
+      maxPoise: 150,
       moveSpeedP1: 3.2,
       moveSpeedP2: 3.9,
       strafeSpeed: 2.1,
