@@ -142,7 +142,7 @@ export class MalkaiController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 5.4 * dt);
         if (t >= 0.58 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 1.02, damage: p2 ? 200 : 170, staminaDrain: 30, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 1.02, damage: p2 ? 200 : 170, staminaDrain: 30, parryable: true, bleed: p2 ? 32 : 26 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -158,7 +158,7 @@ export class MalkaiController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 6.2 * dt);
         if (t >= 1.22 && !this.swingFlags.h2) {
-          if (this._tryBladeSegmentHit(player, { radius: 1.04, damage: p2 ? 225 : 190, staminaDrain: 36, parryable: true, knockback: 3.0 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 1.04, damage: p2 ? 225 : 190, staminaDrain: 36, parryable: true, knockback: 3.0, bleed: p2 ? 36 : 30 }, callbacks, dt)) {
             this.swingFlags.h2 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -220,7 +220,7 @@ export class MalkaiController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 9.5 * dt);
         if (t >= 0.88 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 1.0, damage: p2 ? 235 : 200, staminaDrain: 36, parryable: true, knockback: 3.0 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 1.0, damage: p2 ? 235 : 200, staminaDrain: 36, parryable: true, knockback: 3.0, bleed: p2 ? 38 : 32 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -257,9 +257,9 @@ export class MalkaiController extends BaseBossController {
           callbacks.onCameraShake(0.28);
         }
       }
-      if (t >= 1.66) {
+      if (t >= 2.08) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.9;
+        this.attackCooldown = p2 ? 1.02 : 1.28;
       }
     } else if (this.currentAttack === 'SPECTRAL_WAVE') {
       if (t < 0.54) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 9);
@@ -272,7 +272,7 @@ export class MalkaiController extends BaseBossController {
         trail = true;
         const volley = (this.swingFlags.volley ??= { hit: false });
         if (t >= 0.62 && !volley.hit) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.96, damage: 210, staminaDrain: 34, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.96, damage: 210, staminaDrain: 34, parryable: true, bleed: 34 }, callbacks, dt)) {
             volley.hit = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -298,8 +298,8 @@ export class MalkaiController extends BaseBossController {
     } else if (this.currentAttack === 'WRAITH_SPIN') {
       // Levitating Spectral Scythe Cyclone: 2 continuous 360° gliding harvest spins!
       const spins = [
-        { s: 0.50, e: 0.78, key: '1', dmg: p2 ? 185 : 155, kb: 1.4 },
-        { s: 0.94, e: 1.22, key: '2', dmg: p2 ? 215 : 180, kb: 3.0 },
+        { s: 0.50, e: 0.78, key: '1', dmg: p2 ? 185 : 155, kb: 1.4, bleed: p2 ? 28 : 22 },
+        { s: 0.94, e: 1.22, key: '2', dmg: p2 ? 215 : 180, kb: 3.0, bleed: p2 ? 32 : 26 },
       ];
       for (const sp of spins) {
         if (t > sp.s - 0.24 && t < sp.s - 0.02) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
@@ -315,16 +315,16 @@ export class MalkaiController extends BaseBossController {
             this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), { count: 1, color: 0x38ffbc, speed: 4.0, life: 0.26, size: 0.85 });
           }
           if (t >= sp.s + 0.04 && !this.swingFlags['h' + sp.key]) {
-            if (this._tryBladeSegmentHit(player, { radius: 1.12, damage: sp.dmg, staminaDrain: 30, parryable: true, knockback: sp.kb }, callbacks, dt)) {
+            if (this._tryBladeSegmentHit(player, { radius: 1.12, damage: sp.dmg, staminaDrain: 30, parryable: true, knockback: sp.kb, bleed: sp.bleed }, callbacks, dt)) {
               this.swingFlags['h' + sp.key] = true;
               if (this.state !== 'ATTACK') return false;
             }
           }
         }
       }
-      if (t >= 1.88) {
+      if (t >= 2.30) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.58 : 0.82;
+        this.attackCooldown = p2 ? 0.96 : 1.22;
       }
     } else if (this.currentAttack === 'PHANTOM_GUILLOTINE') {
       // Spectral Vanish -> Airborne Materialize right in front -> Plunging Guillotine Scythe Chop!
@@ -360,7 +360,7 @@ export class MalkaiController extends BaseBossController {
           this.sound.playBossSwing(true, true);
         }
         if (t >= 0.76 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 1.16, damage: p2 ? 275 : 235, staminaDrain: 42, parryable: true, knockback: 3.6 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 1.16, damage: p2 ? 275 : 235, staminaDrain: 42, parryable: true, knockback: 3.6, bleed: p2 ? 44 : 38 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -376,11 +376,11 @@ export class MalkaiController extends BaseBossController {
         this.pos.y = 0;
         this._setWraithOpacity(1);
       }
-      if (t >= 1.72) {
+      if (t >= 2.18) {
         this.pos.y = 0;
         this._setWraithOpacity(1);
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.62 : 0.86;
+        this.attackCooldown = p2 ? 1.05 : 1.32;
       }
     }
     return trail;

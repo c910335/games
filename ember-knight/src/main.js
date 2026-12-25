@@ -171,7 +171,11 @@ class EmberKnightGame {
     this.shakeIntensity = 0;
     this.elapsed = 0;
     this.resultDelayTimer = 0;
+    this.resultInputGraceTimer = 0;
+    this.resultMidRushVictory = false;
     this.pendingVictory = null;
+    this._programmaticPointerUnlock = false;
+    this._titleBgmWoken = false;
     this.introTimer = 0;
     this.introDuration = 1.6;
     this._prevFlasks = 3;
@@ -264,10 +268,11 @@ class EmberKnightGame {
 
   _exitPointerLock() {
     if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+      this._programmaticPointerUnlock = true;
       try {
         document.exitPointerLock();
       } catch {
-        // Ignore pointer lock exit errors
+        this._programmaticPointerUnlock = false;
       }
     }
   }
@@ -288,6 +293,12 @@ class EmberKnightGame {
   _refreshLocalizedUI() {
     applyStaticI18n();
     this.hud.setDifficultyLabel(this.settings.difficulty);
+    if (this.mode === 'TITLE') {
+      const leadEl = document.getElementById('controls-dialog-lead');
+      if (leadEl) leadEl.textContent = t('dialogLeadTitle');
+      const resumeEl = document.getElementById('dialog-resume-btn');
+      if (resumeEl) resumeEl.textContent = t('dialogClose');
+    }
     this.hud.setBossHeader(getBossMeta(this.selectedBossId));
     this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
       this.sound.unlock();
@@ -448,16 +459,22 @@ class EmberKnightGame {
     const titleMenuBtn = document.getElementById('title-menu-btn');
     const dialog = document.getElementById('controls-dialog');
 
-    // Start subtle fog-gate cathedral drone on first interaction while on Title Screen
-    const wakeTitleBgm = (e) => {
-      window.removeEventListener('pointerdown', wakeTitleBgm);
-      if (e.target && e.target.closest('#start-btn, #boss-rush-btn, #training-btn')) return;
-      if (this.mode === 'TITLE') {
-        this.sound.unlock();
-        this.bgm.setMode('TITLE');
-      }
+    // Start subtle fog-gate cathedral drone on first interaction (mouse, keyboard, or gamepad) while on Title Screen
+    this._wakeTitleBgm = () => {
+      if (this._titleBgmWoken || this.mode !== 'TITLE') return;
+      this._titleBgmWoken = true;
+      this.sound.unlock();
+      this.bgm.setMode('TITLE');
     };
-    window.addEventListener('pointerdown', wakeTitleBgm);
+    const wakeTitleBgmPointer = (e) => {
+      window.removeEventListener('pointerdown', wakeTitleBgmPointer);
+      if (e.target && e.target.closest('#start-btn, #boss-rush-btn, #training-btn')) {
+        this._titleBgmWoken = true;
+        return;
+      }
+      this._wakeTitleBgm();
+    };
+    window.addEventListener('pointerdown', wakeTitleBgmPointer);
 
     startBtn.addEventListener('click', () => {
       this.sound.unlock();
@@ -639,11 +656,15 @@ class EmberKnightGame {
       this._applySettings(true);
     });
 
-    // Pause automatically while modal dialog is open & hide in-combat-only actions on Title Screen
+    // Pause automatically while modal dialog is open & adapt copy/actions for Title Screen vs Combat
     const syncDialogButtons = () => {
       const onTitle = this.mode === 'TITLE';
       document.getElementById('dialog-title-btn')?.classList.toggle('hidden', onTitle);
       document.getElementById('dialog-restart-btn')?.classList.toggle('hidden', onTitle);
+      const leadEl = document.getElementById('controls-dialog-lead');
+      if (leadEl) leadEl.textContent = onTitle ? t('dialogLeadTitle') : t('dialogLead');
+      const resumeEl = document.getElementById('dialog-resume-btn');
+      if (resumeEl) resumeEl.textContent = onTitle ? t('dialogClose') : t('dialogResume');
     };
     this._openMenuDialog = () => {
       syncDialogButtons();
@@ -714,6 +735,19 @@ class EmberKnightGame {
       if (this.mode === 'PLAYING') e.preventDefault();
     });
 
+    // Auto-pause if user presses Esc to exit Free-Cam Pointer Lock (browser consumes Esc before keydown!)
+    document.addEventListener('pointerlockchange', () => {
+      if (!document.pointerLockElement) {
+        if (this._programmaticPointerUnlock) {
+          this._programmaticPointerUnlock = false;
+          return;
+        }
+        if (this.mode === 'PLAYING' && !this.paused && !this.lockedOn) {
+          this._openMenuDialog();
+        }
+      }
+    });
+
     window.addEventListener('keydown', (e) => {
       const code = e.code;
 
@@ -726,11 +760,63 @@ class EmberKnightGame {
         return;
       }
 
+      // Keyboard navigation on Title Screen (clamped Up/Down roster browse + Enter to start + wake BGM!)
+      if (this.mode === 'TITLE') {
+        const dialog = document.getElementById('controls-dialog');
+        if (dialog && dialog.open) return;
+        this._wakeTitleBgm();
+        if (code === 'ArrowDown' || code === 'ArrowUp') {
+          const unlocked = BOSS_ROSTER.filter((b) => isBossUnlocked(b.id, this.progress));
+          if (unlocked.length > 0) {
+            e.preventDefault();
+            let curIdx = unlocked.findIndex((b) => b.id === this.selectedBossId);
+            if (curIdx < 0) curIdx = 0;
+            const nextIdx =
+              code === 'ArrowDown'
+                ? Math.min(unlocked.length - 1, curIdx + 1)
+                : Math.max(0, curIdx - 1);
+            if (nextIdx !== curIdx) {
+              this.selectBoss(unlocked[nextIdx].id);
+              const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[nextIdx].id}"]`);
+              selCard?.scrollIntoView({ block: 'nearest' });
+            }
+          }
+          return;
+        }
+        if (code === 'Enter' && document.activeElement?.classList.contains('boss-card')) {
+          e.preventDefault();
+          const cardBossId = document.activeElement.dataset.bossId;
+          this.sound.unlock();
+          this.bossRushActive = false;
+          this.startMatch(cardBossId || this.selectedBossId);
+          return;
+        }
+        return;
+      }
+
+      // Keyboard left/right button switch on Result Screen
+      if (this.mode === 'RESULT' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
+        const btns = [...document.querySelectorAll('#result-screen .result-btn-row button')].filter(
+          (b) => !b.classList.contains('hidden')
+        );
+        if (btns.length > 0) {
+          e.preventDefault();
+          let idx = btns.indexOf(document.activeElement);
+          if (idx < 0) idx = 0;
+          else idx = (idx + (code === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+          btns[idx]?.focus();
+        }
+        return;
+      }
+
       if (this.mode !== 'PLAYING' || this.paused) return;
       this.sound.unlock();
 
+      // Consume the intro-skip keypress cleanly so Space/Tab/J/F never trigger frame-1 rolls/attacks/unlocks!
       if (this.introTimer > 0) {
+        if (code === 'Space' || code === 'Tab') e.preventDefault();
         this.skipIntro();
+        return;
       }
 
       if (code === 'Tab') {
@@ -1083,8 +1169,12 @@ class EmberKnightGame {
       const edgeDown = (idx) => pressed(idx) && !this.prevPadButtons[idx];
       const edgeUp = (idx) => !pressed(idx) && Boolean(this.prevPadButtons[idx]);
 
+      // Consume gamepad intro-skip press cleanly (no accidental frame-1 menu/roll/attack/unlock!)
       if (this.introTimer > 0 && pad.buttons.some((b, i) => Boolean(b?.pressed) && !this.prevPadButtons[i])) {
         this.skipIntro();
+        if (pressed(1)) this.padSuppressRollUntilRelease = true;
+        this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
+        return { moveX: 0, moveY: 0, block: false, sprint: false, heavyHeld: false, lockedOn: this.lockedOn };
       }
 
       if (pressed(4)) block = true; // LB / L1 Block
@@ -1295,6 +1385,7 @@ class EmberKnightGame {
         if (navDown || navRight) nextIdx = Math.min(unlocked.length - 1, curIdx + 1);
         else if (navUp || navLeft) nextIdx = Math.max(0, curIdx - 1);
         if (nextIdx !== curIdx) {
+          this._wakeTitleBgm();
           this.sound.unlock();
           this.selectBoss(unlocked[nextIdx].id);
           const selCard = document.querySelector(`.boss-card[data-boss-id="${unlocked[nextIdx].id}"]`);
@@ -1304,6 +1395,7 @@ class EmberKnightGame {
       if (edgeDown(0)) {
         // A / Cross: Challenge selected Boss
         this.sound.unlock();
+        this.bossRushActive = false;
         this.startMatch();
       } else if (edgeDown(2)) {
         // X / Square: Enter Ten Lords Boss Rush (only when unlocked!)
@@ -1320,11 +1412,13 @@ class EmberKnightGame {
         // LB / RB / Select: Toggle Difficulty (Standard <-> Hard Mode); reset progress intentionally mouse-only!
         const diffBtn = document.getElementById('difficulty-toggle-btn');
         if (diffBtn && !diffBtn.classList.contains('hidden')) {
+          this._wakeTitleBgm();
           this.sound.unlock();
           diffBtn.click();
         }
       } else if (edgeDown(9)) {
         // Start / Options: Open Menu & Settings directly from Title Screen
+        this._wakeTitleBgm();
         this._openMenuDialog();
       }
       this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
@@ -1333,6 +1427,11 @@ class EmberKnightGame {
 
     // 3. Result Screen (Next Boss / Retry / Return to Pantheon)
     if (this.mode === 'RESULT') {
+      if (this.resultInputGraceTimer > 0) {
+        this.resultInputGraceTimer = Math.max(0, this.resultInputGraceTimer - dt);
+        this.prevPadButtons = pad.buttons.map((b) => Boolean(b?.pressed));
+        return;
+      }
       const btns = [...document.querySelectorAll('#result-screen .result-btn-row button')].filter(
         (b) => !b.classList.contains('hidden')
       );
@@ -1351,7 +1450,8 @@ class EmberKnightGame {
         }
         if (edgeDown(0)) {
           btns[idx]?.click();
-        } else if (edgeDown(1)) {
+        } else if (edgeDown(1) && !this.resultMidRushVictory) {
+          // Disable single-tap B abort during active mid-Boss-Rush victories so stray roll taps never kill the run!
           document.getElementById('back-title-btn')?.click();
         }
       }
@@ -1382,7 +1482,10 @@ class EmberKnightGame {
           if (this.boss._parriedPlayerThisHit) {
             parriedByBoss = true;
             this.boss._parriedPlayerThisHit = false;
-            this.player.receiveBossParry(this.boss, cbs);
+            if (!this.player.receiveBossParry(this.boss, cbs) && this.boss.state === 'GRAB_EXECUTION') {
+              this.boss.state = 'NEUTRAL';
+              this.boss.attackCooldown = 0.6;
+            }
           } else {
             this.boss._parriedPlayerThisHit = prevParryFlag;
             if (typeof dealt === 'number') displayedDamage = dealt;
@@ -1798,8 +1901,9 @@ class EmberKnightGame {
           this.stats.time += rawDt;
         }
 
-        // Hitstop freeze frames for crunchy impact feel
+        // Hitstop freeze frames for crunchy impact feel (keep polling gamepad input so actions buffer seamlessly!)
         if (this.hitstopTimer > 0) {
+          this._readInput(rawDt);
           this.hitstopTimer -= rawDt;
         } else {
           const input = this._readInput(rawDt);
@@ -1926,6 +2030,8 @@ class EmberKnightGame {
             rushOpts = { active: true, completed: false, index: this.bossRushIndex, total: BOSS_ROSTER.length };
           }
 
+          this.resultInputGraceTimer = 0.35;
+          this.resultMidRushVictory = Boolean(rushOpts?.active && this.pendingVictory);
           this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts);
           this._syncGamepadEdges();
           this.bgm.setMode(this.pendingVictory ? 'VICTORY' : 'DEFEAT');

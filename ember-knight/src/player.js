@@ -61,6 +61,7 @@ export class PlayerController {
     this.bleedDecayDelay = 0;
     this.frostBuildup = 0;
     this.frostDebuffTimer = 0;
+    this.frostDebuffDuration = 12.0;
     this.frostDecayDelay = 0;
 
     // Input buffer for authentic Souls-like responsiveness
@@ -82,6 +83,11 @@ export class PlayerController {
     this.throwStartY = 2.0;
     this.throwReleased = false;
     this.grabStyle = 'hurl';
+    this.hookStartPos = null;
+    this.hookKneelPos = null;
+    this.riposteBaseYaw = null;
+    this.riposteStandSpot = null;
+    this.riposteLaySpot = null;
     this.deathFallDone = false;
     this.deadProne = false;
 
@@ -213,7 +219,7 @@ export class PlayerController {
     if (this.bleedDecayDelay > 0) {
       this.bleedDecayDelay -= dt;
     } else if (this.bleedBuildup > 0) {
-      this.bleedBuildup = Math.max(0, this.bleedBuildup - 8.5 * dt);
+      this.bleedBuildup = Math.max(0, this.bleedBuildup - 3.2 * dt);
     }
 
     if (this.frostDebuffTimer > 0) {
@@ -233,7 +239,7 @@ export class PlayerController {
     if (this.frostDecayDelay > 0) {
       this.frostDecayDelay -= dt;
     } else if (this.frostBuildup > 0) {
-      this.frostBuildup = Math.max(0, this.frostBuildup - 8.0 * dt);
+      this.frostBuildup = Math.max(0, this.frostBuildup - 3.0 * dt);
     }
 
     // Compute world movement vector from input & camera orientation
@@ -473,10 +479,11 @@ export class PlayerController {
         const dmg = Math.round(165 + this.chargeRatio * 150); // 165 (tap) -> 315 (full charge!)
         const poise = Math.round(44 + this.chargeRatio * 51); // 44 (tap) -> 95 (full charge!)
         const range = 3.45 + this.chargeRatio * 0.6;
-        if (this._checkMeleeHit(boss, range, 0.32, dmg, poise, true, callbacks, isCharged)) {
+        const hitTargetPos = this._checkMeleeHit(boss, range, 0.32, dmg, poise, true, callbacks, isCharged);
+        if (hitTargetPos) {
           this.attackHasHit = true;
           if (isCharged) {
-            this.vfx.spawnRing(boss.pos, { color: 0xffe07d, startScale: 0.4, endScale: 4.8, life: 0.42 });
+            this.vfx.spawnRing(hitTargetPos, { color: 0xffe07d, startScale: 0.4, endScale: 4.8, life: 0.42 });
           }
         }
       }
@@ -573,7 +580,62 @@ export class PlayerController {
         this.state = 'IDLE';
       }
     } else if (this.state === 'GRABBED') {
-      if (this.grabStyle === 'behead' && boss) {
+      if (this.grabStyle === 'parry_riposte' && boss) {
+        // Boss Parry -> 2-Stage Greataxe Knockdown & Vertical Waist-Cleave Execution (Eldr):
+        // 0.00->0.68s: Staggers slightly back facing Eldr (~1.85m in front)
+        // 0.68->0.94s: Swept sideways by Stage 1 horizontal slash, crashing horizontally across Eldr's front (perpendicular yaw!)
+        // 0.94->1.92s: Lies sideways flat across the ice (waist dead-center at ~2.15m in front of Eldr) taking vertical waist-cleave at t=1.48s!
+        // 1.92->3.32s: Deliberate weighted 3-stage armored get-up (1.40s: tuck knees & plant hands -> heave upright -> settle into stance)
+        const refYaw = this.riposteBaseYaw ?? boss.yaw;
+        const bossFwd = new THREE.Vector3(Math.sin(refYaw), 0, Math.cos(refYaw));
+        if (this.stateTimer < 0.68) {
+          this.riposteBaseYaw = boss.yaw;
+          const liveFwd = new THREE.Vector3(Math.sin(boss.yaw), 0, Math.cos(boss.yaw));
+          const targetSpot = boss.pos.clone().addScaledVector(liveFwd, 1.85);
+          const snap = Math.min(1, this.stateTimer / 0.24);
+          if (this.hookStartPos && snap < 1) {
+            this.pos.lerpVectors(this.hookStartPos, targetSpot, snap * snap * (3 - 2 * snap));
+          } else {
+            this.pos.copy(targetSpot);
+          }
+          this.riposteStandSpot = targetSpot.clone();
+          this.riposteLaySpot = boss.pos.clone().addScaledVector(liveFwd, 2.15);
+          this.pos.y = 0;
+          this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
+        } else if (this.stateTimer < 1.92) {
+          const slide = Math.min(1, (this.stateTimer - 0.68) / 0.26);
+          const ease = slide * slide * (3 - 2 * slide);
+          const standSpot = this.riposteStandSpot || boss.pos.clone().addScaledVector(bossFwd, 1.85);
+          const laySpot = this.riposteLaySpot || boss.pos.clone().addScaledVector(bossFwd, 2.15);
+          this.pos.lerpVectors(standSpot, laySpot, ease);
+          this.pos.y = 0;
+          // Rotate 90 degrees so the felled knight lies SIDEWAYS (perpendicular) across Eldr's vertical guillotine chop!
+          const faceYaw = refYaw + Math.PI;
+          const sidewaysYaw = refYaw + Math.PI * 0.5;
+          this.yaw = faceYaw + (sidewaysYaw - faceYaw) * ease;
+        } else {
+          // Smooth weighted roll-and-turn back toward Eldr while stepping slightly back as knight heaves up!
+          const rise = Math.min(1, (this.stateTimer - 1.92) / 1.08);
+          const ease = rise * rise * (3 - 2 * rise);
+          const laySpot = this.riposteLaySpot || this.pos.clone();
+          const recoverSpot = laySpot.clone().addScaledVector(bossFwd, 0.35);
+          this.pos.lerpVectors(laySpot, recoverSpot, ease);
+          const sidewaysYaw = refYaw + Math.PI * 0.5;
+          const faceYaw = refYaw + Math.PI;
+          this.yaw = sidewaysYaw + (faceYaw - sidewaysYaw) * ease;
+          this.pos.y = 0;
+        }
+        const rDist = Math.hypot(this.pos.x, this.pos.z);
+        if (rDist > ARENA_RADIUS - 0.8) {
+          this.pos.x *= (ARENA_RADIUS - 0.8) / rDist;
+          this.pos.z *= (ARENA_RADIUS - 0.8) / rDist;
+        }
+        if (this.stateTimer >= this.stateDuration) {
+          this.pos.y = 0;
+          this._beginPoseBlend(0.18);
+          this.state = 'IDLE';
+        }
+      } else if (this.grabStyle === 'behead' && boss) {
         // Reaper Scythe Hook-Yank & Decapitation (Malkai):
         // 0.00->0.68s: Physically LOCKED to the curved scythe crescent hook (grabAnchor) as Malkai yanks the scythe straight back!
         // 0.68->1.60s: Drops onto one knee directly in front of Malkai awaiting the guillotine cleave
@@ -621,10 +683,10 @@ export class PlayerController {
           this.pos.copy(boss.pos).addScaledVector(bossFwd, maulDist);
           this.pos.y = 0;
           this.yaw = Math.atan2(boss.pos.x - this.pos.x, boss.pos.z - this.pos.z);
-        } else if (this.stateTimer < 2.38) {
+        } else if (this.stateTimer < 2.24) {
           this.pos.y = 0;
-          const skid = 1 - (this.stateTimer - 1.98) / 0.40;
-          this.pos.addScaledVector(bossFwd, 11.5 * skid * dt);
+          const skid = 1 - (this.stateTimer - 1.98) / 0.26;
+          this.pos.addScaledVector(bossFwd, 17.7 * skid * dt);
         } else {
           this.pos.y = 0;
         }
@@ -880,9 +942,9 @@ export class PlayerController {
       return true;
     };
 
-    if (testTargetPos(boss.pos, false)) return true;
-    if (boss.partner && boss.partner.pos && testTargetPos(boss.partner.pos, true)) return true;
-    return false;
+    if (testTargetPos(boss.pos, false)) return boss.pos;
+    if (boss.partner && boss.partner.pos && testTargetPos(boss.partner.pos, true)) return boss.partner.pos;
+    return null;
   }
 
   receiveBossGrab(boss, callbacks, grabStyle = 'hurl') {
@@ -902,8 +964,9 @@ export class PlayerController {
     this.state = 'GRABBED';
     this.grabStyle = grabStyle;
     this.hookStartPos = this.pos.clone();
+    this.hookKneelPos = null;
     this.stateTimer = 0;
-    this.stateDuration = 2.55;
+    this.stateDuration = 3.58;
     this.throwReleased = false;
     this.bufferedAction = null;
     this.comboStep = 0;
@@ -914,34 +977,38 @@ export class PlayerController {
 
   applyGrabDamage(amount, preventLethal, callbacks, statusOpts = null) {
     if (this.state === 'DEAD') return;
+    const fromProne =
+      this.state === 'GRABBED' &&
+      (this.grabStyle === 'maul' ||
+        (this.grabStyle === 'behead' && this.stateTimer >= 1.60) ||
+        (this.grabStyle === 'parry_riposte' && this.stateTimer >= 1.40) ||
+        this.stateTimer >= 2.00);
     const minHp = preventLethal ? 1 : 0;
     this.hp = Math.max(minHp, this.hp - amount);
-    if (statusOpts?.bleed) {
-      this.addStatusBuildup('bleed', statusOpts.bleed, callbacks, preventLethal);
-    }
-    if (statusOpts?.frost) {
-      this.addStatusBuildup('frost', statusOpts.frost, callbacks, preventLethal);
-    }
     if (this.hp <= 0) {
-      const fromProne =
-        this.state === 'GRABBED' &&
-        (this.grabStyle === 'maul' || (this.grabStyle === 'behead' && this.stateTimer >= 1.60) || this.stateTimer >= 2.00);
       this.pos.y = 0;
       this._die(callbacks, { fromProne });
       return;
     }
+    if (statusOpts?.bleed) {
+      this.addStatusBuildup('bleed', statusOpts.bleed, callbacks, preventLethal, fromProne);
+    }
+    if (statusOpts?.frost && this.state !== 'DEAD') {
+      this.addStatusBuildup('frost', statusOpts.frost, callbacks, preventLethal, fromProne);
+    }
+    if (this.state === 'DEAD') return;
     callbacks.onPlayerDamaged(amount);
   }
 
   /**
    * Accumulate Bleed (Malgrath) or Frostbite (Eldr) status buildup.
    */
-  addStatusBuildup(type, amount, callbacks, preventLethal = false) {
+  addStatusBuildup(type, amount, callbacks, preventLethal = false, fromProne = false) {
     if (!amount || amount <= 0 || this.state === 'DEAD') return false;
     if (type === 'bleed') {
       if (this.bleedImmunity > 0) return false;
       this.bleedBuildup = Math.min(100, this.bleedBuildup + amount);
-      this.bleedDecayDelay = 2.4;
+      this.bleedDecayDelay = 4.2;
       if (this.bleedBuildup >= 100) {
         this.bleedBuildup = 0;
         this.bleedImmunity = 3.5;
@@ -954,17 +1021,18 @@ export class PlayerController {
         this.sound.playStatusProc('bleed');
         callbacks?.onStatusProc?.('bleed', burstDmg);
         if (this.hp <= 0) {
-          this._die(callbacks);
+          if (fromProne) this.pos.y = 0;
+          this._die(callbacks, { fromProne });
         }
         return true;
       }
     } else if (type === 'frost') {
       if (this.frostDebuffTimer > 0) return false;
       this.frostBuildup = Math.min(100, this.frostBuildup + amount);
-      this.frostDecayDelay = 2.4;
+      this.frostDecayDelay = 4.2;
       if (this.frostBuildup >= 100) {
         this.frostBuildup = 0;
-        this.frostDebuffTimer = 6.0;
+        this.frostDebuffTimer = this.frostDebuffDuration;
         const burstDmg = 160;
         const minHp = preventLethal ? 1 : 0;
         this.hp = Math.max(minHp, this.hp - burstDmg);
@@ -974,7 +1042,8 @@ export class PlayerController {
         this.sound.playStatusProc('frost');
         callbacks?.onStatusProc?.('frost', burstDmg);
         if (this.hp <= 0) {
-          this._die(callbacks);
+          if (fromProne) this.pos.y = 0;
+          this._die(callbacks, { fromProne });
         }
         return true;
       }
@@ -1184,16 +1253,22 @@ export class PlayerController {
   }
 
   receiveBossParry(boss, callbacks) {
-    if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') return;
+    if (this.state === 'DEAD' || this.state === 'CRITICAL' || this.state === 'GRABBED') return false;
     const away = new THREE.Vector3().subVectors(this.pos, boss.pos);
     away.y = 0;
     if (away.lengthSq() < 0.001) away.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     else away.normalize();
 
     this._beginPoseBlend(0.05);
-    this.state = 'GUARD_BREAK';
+    // Enter locked 2-Stage Boss Critical Riposte sequence (authentic Souls parried-by-boss punish!)
+    this.state = 'GRABBED';
+    this.grabStyle = 'parry_riposte';
+    this.hookStartPos = this.pos.clone();
+    this.riposteBaseYaw = boss.yaw;
+    this.riposteStandSpot = null;
+    this.riposteLaySpot = null;
     this.stateTimer = 0;
-    this.stateDuration = 0.94;
+    this.stateDuration = 3.32;
     this.exhaustedTimer = 0.85;
     this.staminaRegenDelay = 0.85;
     this.comboStep = 0;
@@ -1208,9 +1283,11 @@ export class PlayerController {
     this.vfx.spawnBurst(sparkPos, { count: 18, color: 0xffe488, speed: 9.0, life: 0.44, size: 1.0, upBias: 2.6 });
     this.vfx.spawnRing(this.pos, { color: 0x7be4ff, startScale: 0.4, endScale: 4.8, life: 0.42, y: 1.15 });
     if (callbacks?.onBossParriedPlayer) callbacks.onBossParriedPlayer();
+    return true;
   }
 
   _die(callbacks, { fromProne = false } = {}) {
+    if (this.state === 'DEAD') return;
     this.state = 'DEAD';
     this.stateTimer = 0;
     this.deathFallDone = false;
@@ -1767,13 +1844,112 @@ export class PlayerController {
       }
     } else if (this.state === 'GRABBED') {
       const t = this.stateTimer;
-      if (this.grabStyle === 'behead') {
+      if (this.grabStyle === 'parry_riposte') {
+        // Flung wide open by Eldr's shield parry (0->0.68s) -> knocked SIDEWAYS flat onto the ice by Stage 1 sweep (0.68->0.94s)
+        // -> lies horizontally across Eldr's path awaiting overhead chop (0.94->1.48s) -> jolts under vertical waist-cleave (1.48->2.06s) -> scrambles up!
+        if (t < 0.68) {
+          const e = Math.min(1, t / 0.24);
+          const sway = Math.sin(t * 14) * 0.05;
+          bodyY = 0.92 - 0.14 * e;
+          torsoX = -0.34 * e + sway;
+          torsoY = 0.72 * e;
+          r.head.rotation.x = -0.22 * e;
+          lShX = -0.38 + (-1.22 - -0.38) * e;
+          lShZ = 0.20 + (1.28 - 0.20) * e;
+          rShX = -0.35 + (-0.18 - -0.35) * e;
+          rShZ = -0.18 + (-1.12 - -0.18) * e;
+          r.leftLeg.rotation.x = -0.36 * e;
+          r.rightLeg.rotation.x = 0.42 * e;
+        } else if (t < 0.94) {
+          // Swept violently off feet and slammed flat sideways onto the frozen floor!
+          const f = (t - 0.68) / 0.26;
+          const e = f * f * (3 - 2 * f);
+          bodyY = 0.78 + (0.34 - 0.78) * e;
+          r.body.rotation.x = (-Math.PI / 2 + 0.14) * e;
+          torsoX = -0.34 * (1 - e);
+          torsoY = 0.72 * (1 - e);
+          r.head.rotation.x = -0.22 * (1 - e);
+          r.leftLeg.rotation.x = -0.36 * (1 - e);
+          r.rightLeg.rotation.x = 0.42 * (1 - e);
+          lShX = -1.22 + (-0.45 - -1.22) * e;
+          lShZ = 1.28 + (0.95 - 1.28) * e;
+          rShX = -0.18 + (-0.45 - -0.18) * e;
+          rShZ = -1.12 + (-0.95 - -1.12) * e;
+        } else if (t < 1.48) {
+          // Sprawled helplessly sideways flat across the ice as Eldr raises the frost greataxe overhead!
+          const groan = Math.sin(t * 16) * 0.04;
+          bodyY = 0.34;
+          r.body.rotation.x = -Math.PI / 2 + 0.14;
+          torsoX = groan;
+          r.head.rotation.x = 0.16;
+          lShX = -0.45;
+          lShZ = 0.95;
+          rShX = -0.45;
+          rShZ = -0.95;
+        } else if (t < 1.92) {
+          // Violent jolt flat on the ice from the vertical waist-cleave guillotine impact!
+          const imp = Math.max(0, 1 - (t - 1.48) / 0.24);
+          bodyY = 0.34 + imp * 0.08;
+          r.body.rotation.x = -Math.PI / 2 + 0.14;
+          torsoX = -0.28 * imp;
+          r.head.rotation.x = -0.22 * imp;
+          lShX = -0.45 - 0.35 * imp;
+          lShZ = 0.95 + 0.28 * imp;
+          rShX = -0.45 - 0.35 * imp;
+          rShZ = -0.95 - 0.28 * imp;
+        } else if (t < 2.40) {
+          // Stand-up Stage 1 (0.48s): Deliberate heavy knee-tuck & torso roll, planting hands on the ice to push off!
+          const p = (t - 1.92) / 0.48;
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.34 + (0.56 - 0.34) * e;
+          r.body.rotation.x = (-Math.PI / 2 + 0.14) * (1 - e) + -0.34 * e;
+          torsoX = 0.56 * e;
+          torsoY = -0.24 * e;
+          r.head.rotation.x = 0.28 * e;
+          r.leftLeg.rotation.x = -0.84 * e;
+          r.rightLeg.rotation.x = 0.68 * e;
+          lShX = -0.45 + (-1.18 - -0.45) * e;
+          lShZ = 0.95 + (0.34 - 0.95) * e;
+          rShX = -0.45 + (-1.08 - -0.45) * e;
+          rShZ = -0.95 + (-0.34 - -0.95) * e;
+        } else if (t < 2.94) {
+          // Stand-up Stage 2 (0.54s): Strained drive up off planted knee & hand, heaving armored weight upright!
+          const p = (t - 2.40) / 0.54;
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.56 + (0.88 - 0.56) * e;
+          r.body.rotation.x = -0.34 * (1 - e);
+          torsoX = 0.56 + (0.16 - 0.56) * e;
+          torsoY = -0.24 * (1 - e);
+          r.head.rotation.x = 0.28 + (0.08 - 0.28) * e;
+          r.leftLeg.rotation.x = -0.84 + (-0.18 - -0.84) * e;
+          r.rightLeg.rotation.x = 0.68 + (0.18 - 0.68) * e;
+          lShX = -1.18 + (-0.58 - -1.18) * e;
+          lShZ = 0.34 + (0.24 - 0.34) * e;
+          rShX = -1.08 + (-0.52 - -1.08) * e;
+          rShZ = -0.34 + (-0.22 - -0.34) * e;
+        } else {
+          // Stand-up Stage 3 (0.38s): Heavy breath & settle smoothly upright into balanced combat stance!
+          const p = Math.min(1, (t - 2.94) / 0.38);
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.88 + (0.92 - 0.88) * e;
+          r.body.rotation.x = 0;
+          torsoX = 0.16 * (1 - e);
+          r.head.rotation.x = 0.08 * (1 - e);
+          r.leftLeg.rotation.x = -0.18 * (1 - e);
+          r.rightLeg.rotation.x = 0.18 * (1 - e);
+          lShX = -0.58 + (-0.38 - -0.58) * e;
+          lShZ = 0.24 + (0.20 - 0.24) * e;
+          rShX = -0.52 + (-0.35 - -0.52) * e;
+          rShZ = -0.22 + (-0.18 - -0.22) * e;
+        }
+      } else if (this.grabStyle === 'behead') {
         // Hooked & yanked forward by Malkai's curved scythe (0->0.62s) -> drops onto one knee stunned (0.62->1.60s)
-        // -> decapitation slash blasts knight flat backward (1.60->2.24s) -> scrambles back up (2.24->2.55s)!
+        // -> decapitation slash blasts knight flat backward (1.60->2.22s) -> weighted 3-stage armored get-up (2.22->3.58s)!
         if (t < 0.62) {
           const e = t / 0.62;
           bodyY = 0.92 + (0.62 - 0.92) * e;
           torsoX = 0.34 * e;
+          r.head.rotation.x = 0.42 * e;
           r.leftLeg.rotation.x = -0.78 * e;
           r.rightLeg.rotation.x = 0.84 * e;
           lShX = -0.38 + (-1.15 - -0.38) * e;
@@ -1791,25 +1967,62 @@ export class PlayerController {
           lShZ = 0.48;
           rShX = -1.05;
           rShZ = -0.48;
-        } else if (t < 2.24) {
+        } else if (t < 2.22) {
           const f = Math.min(1, (t - 1.60) / 0.30);
           bodyY = 0.62 + (0.34 - 0.62) * f;
           r.body.rotation.x = (-Math.PI / 2 + 0.16) * f;
           torsoX = 0.34 * (1 - f) - 0.32 * f;
+          r.head.rotation.x = 0.42 * (1 - f);
           r.leftLeg.rotation.x = -0.78 * (1 - f);
           r.rightLeg.rotation.x = 0.84 * (1 - f);
           lShZ = 0.95;
           rShZ = -0.95;
         } else {
-          const p = Math.min(1, (t - 2.24) / 0.31);
-          const e = p * p * (3 - 2 * p);
-          bodyY = 0.34 + (0.92 - 0.34) * e;
-          r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
-          lShZ = 0.95 * (1 - e) + 0.2 * e;
-          rShZ = -0.95 * (1 - e) - 0.18 * e;
+          // Deliberate weighted 3-stage armored get-up off the crypt stones (1.36s after landing cleanly at t=2.22s)!
+          const u = Math.min(1, (t - 2.22) / 1.36);
+          if (u < 0.35) {
+            const p = u / 0.35;
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.34 + (0.56 - 0.34) * e;
+            r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e) + -0.34 * e;
+            torsoX = -0.32 * (1 - e) + 0.54 * e;
+            r.head.rotation.x = 0.26 * e;
+            r.leftLeg.rotation.x = -0.82 * e;
+            r.rightLeg.rotation.x = 0.66 * e;
+            lShX = -0.38 + (-1.16 - -0.38) * e;
+            lShZ = 0.95 + (0.34 - 0.95) * e;
+            rShX = -0.35 + (-1.06 - -0.35) * e;
+            rShZ = -0.95 + (-0.34 - -0.95) * e;
+          } else if (u < 0.74) {
+            const p = (u - 0.35) / 0.39;
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.56 + (0.88 - 0.56) * e;
+            r.body.rotation.x = -0.34 * (1 - e);
+            torsoX = 0.54 + (0.14 - 0.54) * e;
+            r.head.rotation.x = 0.26 + (0.06 - 0.26) * e;
+            r.leftLeg.rotation.x = -0.82 + (-0.16 - -0.82) * e;
+            r.rightLeg.rotation.x = 0.66 + (0.16 - 0.66) * e;
+            lShX = -1.16 + (-0.54 - -1.16) * e;
+            lShZ = 0.34 + (0.24 - 0.34) * e;
+            rShX = -1.06 + (-0.48 - -1.06) * e;
+            rShZ = -0.34 + (-0.22 - -0.34) * e;
+          } else {
+            const p = Math.min(1, (u - 0.74) / 0.26);
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.88 + (0.92 - 0.88) * e;
+            r.body.rotation.x = 0;
+            torsoX = 0.14 * (1 - e);
+            r.head.rotation.x = 0.06 * (1 - e);
+            r.leftLeg.rotation.x = -0.16 * (1 - e);
+            r.rightLeg.rotation.x = 0.16 * (1 - e);
+            lShX = -0.54 + (-0.38 - -0.54) * e;
+            lShZ = 0.24 + (0.20 - 0.24) * e;
+            rShX = -0.48 + (-0.35 - -0.48) * e;
+            rShZ = -0.22 + (-0.18 - -0.22) * e;
+          }
         }
       } else if (this.grabStyle === 'maul') {
-        // Pinned low on the floor while Malgrath savagely bites 3 times (0.55s, 1.15s, 1.75s), then flung back!
+        // Pinned low on the floor while Malgrath savagely bites 3 times (0.55s, 1.15s, 1.75s), flung back (1.98->2.24s), then weighted get-up!
         if (t < 1.98) {
           const jolt = Math.sin(t * 28) * 0.14;
           bodyY = 0.42;
@@ -1822,18 +2035,54 @@ export class PlayerController {
           rShZ = -0.85;
           r.leftLeg.rotation.x = 0.35 + jolt;
           r.rightLeg.rotation.x = -0.25 - jolt;
-        } else if (t < 2.30) {
+        } else if (t < 2.24) {
           bodyY = 0.34;
           r.body.rotation.x = -Math.PI / 2 + 0.16;
           lShZ = 0.95;
           rShZ = -0.95;
         } else {
-          const p = Math.min(1, (t - 2.30) / 0.25);
-          const e = p * p * (3 - 2 * p);
-          bodyY = 0.34 + (0.92 - 0.34) * e;
-          r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
-          lShZ = 0.95 * (1 - e) + 0.2 * e;
-          rShZ = -0.95 * (1 - e) - 0.18 * e;
+          // Deliberate weighted 3-stage armored get-up off the forest floor (1.34s after skid stops at t=2.24s)!
+          const u = Math.min(1, (t - 2.24) / 1.34);
+          if (u < 0.35) {
+            const p = u / 0.35;
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.34 + (0.56 - 0.34) * e;
+            r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e) + -0.34 * e;
+            torsoX = 0.54 * e;
+            r.head.rotation.x = 0.26 * e;
+            r.leftLeg.rotation.x = -0.82 * e;
+            r.rightLeg.rotation.x = 0.66 * e;
+            lShX = -0.38 + (-1.16 - -0.38) * e;
+            lShZ = 0.95 + (0.34 - 0.95) * e;
+            rShX = -0.35 + (-1.06 - -0.35) * e;
+            rShZ = -0.95 + (-0.34 - -0.95) * e;
+          } else if (u < 0.74) {
+            const p = (u - 0.35) / 0.39;
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.56 + (0.88 - 0.56) * e;
+            r.body.rotation.x = -0.34 * (1 - e);
+            torsoX = 0.54 + (0.14 - 0.54) * e;
+            r.head.rotation.x = 0.26 + (0.06 - 0.26) * e;
+            r.leftLeg.rotation.x = -0.82 + (-0.16 - -0.82) * e;
+            r.rightLeg.rotation.x = 0.66 + (0.16 - 0.66) * e;
+            lShX = -1.16 + (-0.54 - -1.16) * e;
+            lShZ = 0.34 + (0.24 - 0.34) * e;
+            rShX = -1.06 + (-0.48 - -1.06) * e;
+            rShZ = -0.34 + (-0.22 - -0.34) * e;
+          } else {
+            const p = Math.min(1, (u - 0.74) / 0.26);
+            const e = p * p * (3 - 2 * p);
+            bodyY = 0.88 + (0.92 - 0.88) * e;
+            r.body.rotation.x = 0;
+            torsoX = 0.14 * (1 - e);
+            r.head.rotation.x = 0.06 * (1 - e);
+            r.leftLeg.rotation.x = -0.16 * (1 - e);
+            r.rightLeg.rotation.x = 0.16 * (1 - e);
+            lShX = -0.54 + (-0.38 - -0.54) * e;
+            lShZ = 0.24 + (0.20 - 0.24) * e;
+            rShX = -0.48 + (-0.35 - -0.48) * e;
+            rShZ = -0.22 + (-0.18 - -0.22) * e;
+          }
         }
       } else if (t < 1.54) {
         // Suspended helplessly in Ashval's left gauntlet, legs & arms struggling!
@@ -1865,13 +2114,48 @@ export class PlayerController {
         lShZ = 0.95;
         rShZ = -0.95;
       } else {
-        // Scrambling back up to feet
-        const p = Math.min(1, (t - 2.28) / 0.27);
-        const e = p * p * (3 - 2 * p);
-        bodyY = 0.34 + (0.92 - 0.34) * e;
-        r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e);
-        lShZ = 0.95 * (1 - e) + 0.2 * e;
-        rShZ = -0.95 * (1 - e) - 0.18 * e;
+        // Deliberate weighted 3-stage armored get-up off the arena flagstones (1.30s after skid stops at t=2.28s)!
+        const u = Math.min(1, (t - 2.28) / 1.30);
+        if (u < 0.35) {
+          const p = u / 0.35;
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.34 + (0.56 - 0.34) * e;
+          r.body.rotation.x = (-Math.PI / 2 + 0.16) * (1 - e) + -0.34 * e;
+          torsoX = 0.54 * e;
+          r.head.rotation.x = 0.26 * e;
+          r.leftLeg.rotation.x = -0.82 * e;
+          r.rightLeg.rotation.x = 0.66 * e;
+          lShX = -0.38 + (-1.16 - -0.38) * e;
+          lShZ = 0.95 + (0.34 - 0.95) * e;
+          rShX = -0.35 + (-1.06 - -0.35) * e;
+          rShZ = -0.95 + (-0.34 - -0.95) * e;
+        } else if (u < 0.74) {
+          const p = (u - 0.35) / 0.39;
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.56 + (0.88 - 0.56) * e;
+          r.body.rotation.x = -0.34 * (1 - e);
+          torsoX = 0.54 + (0.14 - 0.54) * e;
+          r.head.rotation.x = 0.26 + (0.06 - 0.26) * e;
+          r.leftLeg.rotation.x = -0.82 + (-0.16 - -0.82) * e;
+          r.rightLeg.rotation.x = 0.66 + (0.16 - 0.66) * e;
+          lShX = -1.16 + (-0.54 - -1.16) * e;
+          lShZ = 0.34 + (0.24 - 0.34) * e;
+          rShX = -1.06 + (-0.48 - -1.06) * e;
+          rShZ = -0.34 + (-0.22 - -0.34) * e;
+        } else {
+          const p = Math.min(1, (u - 0.74) / 0.26);
+          const e = p * p * (3 - 2 * p);
+          bodyY = 0.88 + (0.92 - 0.88) * e;
+          r.body.rotation.x = 0;
+          torsoX = 0.14 * (1 - e);
+          r.head.rotation.x = 0.06 * (1 - e);
+          r.leftLeg.rotation.x = -0.16 * (1 - e);
+          r.rightLeg.rotation.x = 0.16 * (1 - e);
+          lShX = -0.54 + (-0.38 - -0.54) * e;
+          lShZ = 0.24 + (0.20 - 0.24) * e;
+          rShX = -0.48 + (-0.35 - -0.48) * e;
+          rShZ = -0.22 + (-0.18 - -0.22) * e;
+        }
       }
     }
 
@@ -1922,7 +2206,7 @@ export class PlayerController {
     if (this.state !== 'CRITICAL') {
       r.body.position.z = 0;
     }
-    if (this.state !== 'HEAL' && this.state !== 'GUARD_BREAK') {
+    if (this.state !== 'HEAL' && this.state !== 'GUARD_BREAK' && this.state !== 'GRABBED') {
       r.head.rotation.x = 0;
     }
   }

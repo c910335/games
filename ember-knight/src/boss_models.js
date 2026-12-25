@@ -1006,6 +1006,14 @@ function buildStandardBossRig({
     depthWrite: false,
     side: THREE.DoubleSide,
   });
+  const p2BladeVeilMat = new THREE.MeshBasicMaterial({
+    color: lightColor1,
+    transparent: true,
+    opacity: 0.64,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
   const p2SolidMat = flatMat(trimColor, 0.30, 0.72, { emissive: lightColor1, emissiveIntensity: 1.25 });
   const p3AuraMat = new THREE.MeshBasicMaterial({
     color: helmStyle === 'drake' ? 0x52e0ff : helmStyle === 'halo' ? 0xfff4b8 : 0xff3b10,
@@ -1023,9 +1031,11 @@ function buildStandardBossRig({
   );
 
   let p2OffhandAura = null;
+  let shieldParryWard = null;
+  let shieldParryWardMat = null;
 
   if (helmStyle === 'anvil') {
-    // #3 Brum P2: Superheated Molten Lava Titan — Blazing Magma Chimneys, Cracking Furnace Shoulder Cauldrons & Glowing Core!
+    // #3 Brum P2: Superheated Molten Lava Titan — Blazing Magma Chimneys, Cracking Furnace Shoulder Cauldrons & Jagged Flame Vents!
     for (const s of [-1, 1]) {
       const plume = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.05, 5), p2AuraMat);
       plume.position.set(s * 0.65, chestH + 1.55, -0.22);
@@ -1033,9 +1043,15 @@ function buildStandardBossRig({
       const cauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), p2SolidMat);
       cauldron.position.set(s * (shoulderX + 0.08), chestH * 0.95, 0);
       phase2Visuals.add(cauldron);
-      const lavaVent = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.45), p2AuraMat);
-      lavaVent.position.set(s * 0.62, chestH * 0.55, 0.24);
-      phase2Visuals.add(lavaVent);
+      // Angled volcanic magma crystal spires erupting from the side furnace grates (zero rectangular bricks!)
+      const magmaFang = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.92, 4), p2AuraMat);
+      magmaFang.position.set(s * 0.66, chestH * 0.62, 0.24);
+      magmaFang.rotation.set(0.25, 0, s * -0.58);
+      phase2Visuals.add(magmaFang);
+      const magmaShard = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 4), p2SolidMat);
+      magmaShard.position.set(s * 0.58, chestH * 0.42, 0.30);
+      magmaShard.rotation.set(0.38, 0, s * -0.82);
+      phase2Visuals.add(magmaShard);
     }
     const moltenCrest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 4), p2AuraMat);
     moltenCrest.position.set(0, chestH + 0.95, 0.02);
@@ -1112,17 +1128,50 @@ function buildStandardBossRig({
     frostRing.position.set(0, chestH + 0.55, -0.22);
     phase2Visuals.add(frostRing);
     if (shieldPivot) {
+      // Silhouette-hugging octagonal glacial frost veil + jagged ice rim spikes so the sculpted Gothic shield & rune shine through!
       p2OffhandAura = new THREE.Group();
-      const iceWall = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.15, 0.24), glacierMat);
-      p2OffhandAura.add(iceWall);
+      const frostVeilPts = [
+        [-0.55, 0.86],
+        [0, 1.04],
+        [0.55, 0.86],
+        [0.64, 0.14],
+        [0.50, -0.66],
+        [0, -1.00],
+        [-0.50, -0.66],
+        [-0.64, 0.14],
+      ];
+      const shieldVeil = new THREE.Mesh(extrudeFlat(frostVeilPts, 0.16, 0.025), p2BladeVeilMat);
+      shieldVeil.position.z = 0.01;
+      p2OffhandAura.add(shieldVeil);
       for (const s of [-1, 1]) {
-        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 4), p2AuraMat);
-        sp.position.set(s * 0.55, 1.15, 0.08);
-        sp.rotation.z = s * -0.25;
-        p2OffhandAura.add(sp);
+        const topSp = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.86, 4), p2AuraMat);
+        topSp.position.set(s * 0.54, 1.08, 0.04);
+        topSp.rotation.z = s * -0.28;
+        p2OffhandAura.add(topSp);
+        const sideSp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.58, 4), p2AuraMat);
+        sideSp.position.set(s * 0.72, 0.14, 0.04);
+        sideSp.rotation.z = s * -1.35;
+        p2OffhandAura.add(sideSp);
       }
       p2OffhandAura.visible = false;
       shieldPivot.add(p2OffhandAura);
+
+      // Dedicated Golden Shield Parry Ward Ring on Eldr's left tower shield (unambiguous vs right-hand axe parryable gold star!)
+      shieldParryWardMat = new THREE.MeshBasicMaterial({
+        color: 0xffe488,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      shieldParryWard = new THREE.Group();
+      shieldParryWard.position.set(0, 0.14, 0.20);
+      const wardOuter = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 6, 18), shieldParryWardMat);
+      const wardInner = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 8), shieldParryWardMat);
+      shieldParryWard.add(wardOuter, wardInner);
+      shieldParryWard.visible = false;
+      shieldPivot.add(shieldParryWard);
     }
   } else if (helmStyle === 'halo') {
     // #8 Aurelia P2: Six-Winged Seraph Ascension — Solid Ivory-Gold 2nd & 3rd Wing Pairs + Expanded Halo!
@@ -1245,14 +1294,6 @@ function buildStandardBossRig({
   torso.add(phase3Visuals);
 
   // Bespoke silhouette-hugging Low Poly elemental weapon enchants for every weapon archetype (zero boxy clubs!)
-  const p2BladeVeilMat = new THREE.MeshBasicMaterial({
-    color: lightColor1,
-    transparent: true,
-    opacity: 0.64,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
   const p2BladeAura = new THREE.Group();
 
   if (weaponType === 'hammer') {
@@ -1551,6 +1592,7 @@ function buildStandardBossRig({
   phase3Visuals.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   p2BladeAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   if (p2OffhandAura) p2OffhandAura.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  if (shieldParryWard) shieldParryWard.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
 
   const armorMaterials = [primaryMat, secondaryMat, trimMat, capeMat, emberMat, bladeMat, bladeCoreMat];
   root.traverse((o) => {
@@ -1563,7 +1605,8 @@ function buildStandardBossRig({
       o.material !== grabGlowMat &&
       o.material !== p2AuraMat &&
       o.material !== p2BladeVeilMat &&
-      o.material !== p3AuraMat
+      o.material !== p3AuraMat &&
+      o.material !== shieldParryWardMat
     ) {
       armorMaterials.push(o.material);
     }
@@ -1608,6 +1651,8 @@ function buildStandardBossRig({
     critSigilMat,
     parryGlint,
     parryGlintMat,
+    shieldParryWard,
+    shieldParryWardMat,
     chestAnchor: critSigil,
     baseBodyY: bodyY,
     rigScale,
@@ -1862,7 +1907,7 @@ export function createBossMalgrath() {
   swordPivot.add(swordBase);
 
   const swordTip = new THREE.Object3D();
-  swordTip.position.set(0, 0, 1.85);
+  swordTip.position.set(0, 0, 1.38);
   swordPivot.add(swordTip);
 
   // Left Clawed Forearm (acts as daggerPivot + feral grab claw!)
@@ -1897,7 +1942,7 @@ export function createBossMalgrath() {
   daggerBase.position.set(0, 0, 0.15);
   daggerPivot.add(daggerBase);
   const daggerTip = new THREE.Object3D();
-  daggerTip.position.set(0, 0, 1.85);
+  daggerTip.position.set(0, 0, 1.38);
   daggerPivot.add(daggerTip);
 
   const grabGlowMat = new THREE.MeshBasicMaterial({

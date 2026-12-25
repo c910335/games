@@ -440,6 +440,8 @@ export class BaseBossController {
     if (this.rig.grabLight) this.rig.grabLight.intensity = 0;
     if (this.rig.p2BladeAura) this.rig.p2BladeAura.visible = false;
     if (this.rig.p2OffhandAura) this.rig.p2OffhandAura.visible = false;
+    if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
+    if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
 
     this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.55 * this.rigScale, 0)), {
       count: 34,
@@ -564,6 +566,8 @@ export class BaseBossController {
         this._updateMaulGrabExecution(dt, player, callbacks);
       } else if (this.grabStyle === 'behead') {
         emitTrail = this._updateBeheadGrabExecution(dt, player, callbacks);
+      } else if (this.grabStyle === 'parry_riposte') {
+        emitTrail = this._updateParryRiposteExecution(dt, player, targetYaw, callbacks);
       } else {
         this._updateGrabExecution(dt, player, callbacks);
       }
@@ -945,7 +949,7 @@ export class BaseBossController {
     }
     if (t >= 2.55) {
       this.state = 'NEUTRAL';
-      this.attackCooldown = 1.0;
+      this.attackCooldown = 1.75;
       this.grabCooldown = 8.0;
     }
   }
@@ -976,7 +980,7 @@ export class BaseBossController {
     }
     if (t >= 2.55) {
       this.state = 'NEUTRAL';
-      this.attackCooldown = 0.95;
+      this.attackCooldown = 1.75;
       this.grabCooldown = 8.0;
     }
   }
@@ -1005,7 +1009,7 @@ export class BaseBossController {
       const hookPos = player.pos.clone().add(new THREE.Vector3(0, 1.25, 0));
       this.vfx.spawnBurst(hookPos, { count: 22, color: 0xff2e6b, speed: 7.2, life: 0.44, size: 1.0 });
       this.vfx.spawnBurst(hookPos, { count: 14, color: 0x38ffbc, speed: 6.2, life: 0.40, size: 0.9 });
-      player.applyGrabDamage(100, true, callbacks);
+      player.applyGrabDamage(100, true, callbacks, { bleed: 26 });
       callbacks.onCameraShake(0.32);
     }
 
@@ -1034,7 +1038,7 @@ export class BaseBossController {
       this.vfx.spawnBurst(neckPos, { count: 40, color: 0xff2244, speed: 11.5, life: 0.56, size: 1.22 });
       this.vfx.spawnBurst(neckPos, { count: 26, color: 0x38ffbc, speed: 9.8, life: 0.52, size: 1.12 });
       this.vfx.spawnRing(neckPos, { color: 0x26ffaa, startScale: 0.45, endScale: 6.0, life: 0.46, y: neckPos.y });
-      player.applyGrabDamage(slashDmg, false, callbacks);
+      player.applyGrabDamage(slashDmg, false, callbacks, { bleed: p2 ? 44 : 36 });
       callbacks.onCameraShake(0.78);
     }
 
@@ -1044,8 +1048,95 @@ export class BaseBossController {
         this.rig.bladeLight.intensity = 0;
       }
       this.state = 'NEUTRAL';
-      this.attackCooldown = 0.95;
+      this.attackCooldown = 1.75;
       this.grabCooldown = 8.0;
+    }
+    return trail;
+  }
+
+  // Boss Parry Critical Riposte (Eldr — 2-Stage Greataxe Knockdown & Vertical Waist-Cleave Execution):
+  // Stage 1 (0.00->0.42s): Outward tower-shield deflect throwing knight open + wide right-side greataxe coil
+  // Stage 2 (0.42->0.82s): Heavy horizontal greataxe sweep (t=0.68s) knocking the knight sideways flat across the ice!
+  // Stage 3 (0.82->1.34s): Executioner overhead Frost Greataxe hoist towering over the supine sideways knight
+  // Stage 4 (1.34->1.62s): Brutal vertical guillotine chop straight down across the knight's waist (t=1.48s)!
+  // Stage 5 (1.62->2.40s): Axe buried in cracked ice -> heavy lift back to Hoplite stance
+  _updateParryRiposteExecution(dt, player, targetYaw, callbacks) {
+    const t = this.stateTimer;
+    const p2 = this.phase >= 2;
+    let trail = false;
+
+    if (t < 0.50) {
+      this.yaw = lerpAngle(this.yaw, targetYaw, Math.min(1, dt * 14));
+    }
+
+    // Gleam frost greataxe blinding glacial-cyan during the horizontal knockdown & vertical guillotine chop!
+    if (t >= 0.44 && t < 1.66) {
+      this.rig.bladeCoreMat.emissiveIntensity = 3.2;
+      this.rig.bladeLight.intensity = 16;
+    } else if (!p2 && t >= 1.66) {
+      this.rig.bladeCoreMat.emissiveIntensity = 0.35;
+      this.rig.bladeLight.intensity = 0;
+    }
+
+    if ((t >= 0.54 && t <= 0.80) || (t >= 1.32 && t <= 1.58)) {
+      trail = true;
+    }
+
+    if (!this.swingFlags.sweepSwoosh && t >= 0.56) {
+      this.swingFlags.sweepSwoosh = true;
+      this.sound.playBossSwing(true, true);
+    }
+
+    if (!this.grabStage1Done && t >= 0.68) {
+      this.grabStage1Done = true;
+      this.sound.playHit(true);
+      const hitPos = player.pos.clone().add(new THREE.Vector3(0, 1.15, 0));
+      this.vfx.spawnBurst(hitPos, { count: 30, color: 0xffe488, speed: 9.0, life: 0.46, size: 1.12 });
+      this.vfx.spawnBurst(hitPos, { count: 20, color: 0x62e2ff, speed: 8.0, life: 0.44, size: 1.02 });
+      this.vfx.spawnRing(hitPos, { color: 0x8ceeff, startScale: 0.35, endScale: 4.2, life: 0.38, y: hitPos.y });
+      // Non-lethal Stage 1 horizontal sweep knocking the knight sideways flat onto the ice!
+      player.applyGrabDamage(p2 ? 155 : 130, true, callbacks, { frost: 24 });
+      callbacks.onCameraShake(0.46);
+    }
+
+    if (!this.swingFlags.fallThud && t >= 0.90) {
+      this.swingFlags.fallThud = true;
+      this.sound.playGroundSlam(false);
+      this.vfx.spawnBurst(player.pos.clone().add(new THREE.Vector3(0, 0.22, 0)), {
+        count: 18,
+        color: 0xc8ebff,
+        speed: 4.5,
+        life: 0.42,
+        size: 0.88,
+      });
+    }
+
+    if (!this.swingFlags.guillotineSwoosh && t >= 1.34) {
+      this.swingFlags.guillotineSwoosh = true;
+      this.sound.playBossSwing(true, true);
+    }
+
+    if (!this.grabStage2Done && t >= 1.48) {
+      this.grabStage2Done = true;
+      this.sound.playCriticalFinish();
+      this.sound.playGroundSlam(true);
+      const waistPos = player.pos.clone().add(new THREE.Vector3(0, 0.42, 0));
+      this.vfx.spawnBurst(waistPos, { count: 48, color: 0x7beeff, speed: 12.2, life: 0.62, size: 1.28 });
+      this.vfx.spawnBurst(waistPos, { count: 28, color: 0xff2842, speed: 10.2, life: 0.54, size: 1.14 });
+      this.vfx.spawnRing(player.pos, { color: 0x52d4ff, startScale: 0.45, endScale: 6.8, life: 0.50, y: 0.14 });
+      // Lethal Stage 2 vertical Frost Greataxe waist-cleave guillotine chop!
+      player.applyGrabDamage(p2 ? 245 : 210, false, callbacks, { frost: 30 });
+      callbacks.onCameraShake(0.84);
+    }
+
+    if (t >= 2.40) {
+      if (!p2) {
+        this.rig.bladeCoreMat.emissiveIntensity = 0.35;
+        this.rig.bladeLight.intensity = 0;
+      }
+      this.state = 'NEUTRAL';
+      this.attackCooldown = 1.65;
+      this.parryCooldown = 4.6;
     }
     return trail;
   }
@@ -1109,8 +1200,19 @@ export class BaseBossController {
           const segDist = Math.hypot(player.pos.x - (a.x + u * vx), player.pos.z - (a.z + u * vz));
           const hookDist = Math.hypot(player.pos.x - hookPos.x, player.pos.z - hookPos.z);
           caught = hookPos.y <= 2.15 && (hookDist <= 1.12 || segDist <= 0.88);
+        } else if (this.grabStyle === 'maul') {
+          // Two-paw/jaw beast lunge: check BOTH left grabAnchor, right paw, AND their centerline jaw midpoint!
+          const rightPaw = new THREE.Vector3();
+          if (this.rig.swordPivot) this.rig.swordPivot.getWorldPosition(rightPaw);
+          else rightPaw.copy(hookPos);
+          const midJaw = hookPos.clone().add(rightPaw).multiplyScalar(0.5);
+          const dLeft = Math.hypot(player.pos.x - hookPos.x, player.pos.z - hookPos.z);
+          const dRight = Math.hypot(player.pos.x - rightPaw.x, player.pos.z - rightPaw.z);
+          const dMid = Math.hypot(player.pos.x - midJaw.x, player.pos.z - midJaw.z);
+          const catchRadius = 1.15 + this.meleeHitRadiusBonus * 0.50;
+          caught = Math.min(dLeft, dRight, dMid) <= catchRadius;
         } else {
-          const catchRadius = 1.32 + this.meleeHitRadiusBonus * 1.15;
+          const catchRadius = 1.18 + this.meleeHitRadiusBonus * 0.72;
           caught = Math.hypot(player.pos.x - hookPos.x, player.pos.z - hookPos.z) <= catchRadius;
         }
 
@@ -1132,9 +1234,10 @@ export class BaseBossController {
         }
       }
     }
-    if (t >= 1.98) {
+    // Generous Souls punish window when the player dodges an unblockable grab!
+    if (t >= 2.42) {
       this.state = 'NEUTRAL';
-      this.attackCooldown = 0.95;
+      this.attackCooldown = 1.35;
     }
     return false;
   }
@@ -1177,7 +1280,8 @@ export class BaseBossController {
       const closestY = a.y + u * (b.y - a.y);
       const scaleGrowth = Math.max(0, this.rigScale - this.baseRigScale);
       const maxHitY = 2.65 + Math.max(0, this.rigScale - 1.0) * 1.45;
-      const effectiveRadius = radius + scaleGrowth * 1.15;
+      // Weapon length already scales via rigScale; only add modest thickness margin for morphed giant paws/weapons!
+      const effectiveRadius = radius + scaleGrowth * 0.32;
       if (closestY > maxHitY) return false;
       const dist = Math.hypot(player.pos.x - (a.x + u * vx), player.pos.z - (a.z + u * vz));
       return dist <= effectiveRadius;
@@ -1311,7 +1415,9 @@ export class BaseBossController {
       lShZ: 0.25,
       dgX: 0.35,
       dgZ: 0.12,
+      shX: 0,
       shY: 0,
+      shZ: 0,
       leftLegX: Math.sin(this.walkCycle) * 0.42,
       rightLegX: -Math.sin(this.walkCycle) * 0.42,
     };
@@ -1325,6 +1431,10 @@ export class BaseBossController {
 
     if (this.state !== 'STAGGERED') {
       r.critSigilMat.opacity = 0;
+    }
+    if (r.shieldParryWard && this.state !== 'PARRY_STANCE') {
+      r.shieldParryWard.visible = false;
+      if (r.shieldParryWardMat) r.shieldParryWardMat.opacity = 0;
     }
 
     // Subtle idle wing breathing if winged
@@ -1609,7 +1719,137 @@ export class BaseBossController {
       }
     } else if (this.state === 'GRAB_EXECUTION') {
       const t = this.stateTimer;
-      if (this.grabStyle === 'behead') {
+      if (this.grabStyle === 'parry_riposte') {
+        // Boss Parry -> 2-Stage Greataxe Knockdown & Vertical Waist-Cleave Execution (Eldr):
+        // 0.00->0.30s: Crisp outward tower-shield deflect throwing player open
+        // 0.30->0.54s: Coils heavy twin-headed greataxe wide back-right
+        // 0.54->0.82s: Full-body horizontal sweep (t=0.68s) knocking the knight sideways flat onto the ice!
+        // 0.82->1.34s: Squares up & hoists blazing Frost Greataxe HIGH OVERHEAD above crown (executioner beat!)
+        // 1.34->1.56s: Brutal VERTICAL GUILLOTINE CHOP straight down across the sideways knight's waist (t=1.48s)!
+        // 1.56->1.84s: Heavy axe blade buried in the frost/waist with impact tremor
+        // 1.84->2.40s: Heavy lift smoothly back into Hoplite stance
+        const neutral = this._createBasePose();
+        this._animateNeutralPose(neutral);
+        if (t < 0.30) {
+          const e = smoothstep(t / 0.30);
+          pose.torsoY = lerp(-0.18, 0.42, e);
+          pose.torsoX = lerp(0.10, -0.06, e);
+          pose.lShX = lerp(-1.12, -1.26, e);
+          pose.lShY = lerp(-0.42, 0.32, e);
+          pose.lShZ = lerp(-0.46, 0.78, e);
+          pose.shX = lerp(1.06, 1.14, e);
+          pose.shY = lerp(0.62, 0.12, e);
+          pose.shZ = lerp(0.24, -0.18, e);
+          pose.rShX = lerp(-0.18, -0.78, e);
+          pose.rShZ = lerp(-0.82, -0.84, e);
+          pose.swX = lerp(0.62, 0.52, e);
+        } else if (t < 0.54) {
+          // Coil wide back-right for Stage 1 knockdown horizontal sweep!
+          const e = smoothstep((t - 0.30) / 0.24);
+          pose.torsoY = lerp(0.42, -0.84, e);
+          pose.torsoX = lerp(-0.06, 0.04, e);
+          pose.lShX = lerp(-1.26, -0.72, e);
+          pose.lShY = lerp(0.32, -0.10, e);
+          pose.lShZ = lerp(0.78, 0.32, e);
+          pose.shX = lerp(1.14, 0.68, e);
+          pose.shY = lerp(0.12, 0.08, e);
+          pose.shZ = lerp(-0.18, -0.06, e);
+          pose.rShX = lerp(-0.78, -1.34, e);
+          pose.rShZ = lerp(-0.84, -0.88, e);
+          pose.swX = lerp(0.52, 0.62, e);
+          pose.swZ = 0.28 * e;
+        } else if (t < 0.82) {
+          // Stage 1 Horizontal Sweep knocking the knight sideways flat across the ice!
+          const e = smoothstep((t - 0.54) / 0.28);
+          pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.10, e);
+          pose.torsoY = lerp(-0.84, 0.86, e);
+          pose.torsoX = lerp(0.04, 0.24, e);
+          pose.leftLegX = -0.24 * e;
+          pose.rightLegX = 0.26 * e;
+          pose.lShX = -0.72;
+          pose.lShY = -0.10;
+          pose.lShZ = 0.32;
+          pose.shX = 0.68;
+          pose.shY = 0.08;
+          pose.shZ = -0.06;
+          pose.rShX = lerp(-1.34, -0.82, e);
+          pose.rShZ = lerp(-0.88, 0.60, e);
+          pose.swX = lerp(0.62, 1.00, e);
+          pose.swZ = lerp(0.28, -0.32, e);
+        } else if (t < 1.34) {
+          // Chilling executioner overhead Frost Greataxe hoist towering over the sideways-lying knight!
+          // Twist wrist swZ -> +PI/2 so the twin frost blades align vertically in the chop plane (razor-edge cut, never flat slap!)
+          const e = smoothstep(Math.min(1, (t - 0.82) / 0.36));
+          pose.bodyY = lerp(this.baseBodyY - 0.10, this.baseBodyY + 0.04, e);
+          pose.torsoY = lerp(0.86, 0.06, e);
+          pose.torsoX = lerp(0.24, -0.26, e);
+          pose.leftLegX = lerp(-0.24, -0.16, e);
+          pose.rightLegX = lerp(0.26, 0.18, e);
+          pose.lShX = lerp(-0.72, -0.84, e);
+          pose.lShY = lerp(-0.10, 0.10, e);
+          pose.lShZ = lerp(0.32, 0.44, e);
+          pose.shX = lerp(0.68, 0.78, e);
+          pose.shY = lerp(0.08, -0.06, e);
+          pose.shZ = -0.06;
+          pose.rShX = lerp(-0.82, -2.44, e);
+          pose.rShZ = lerp(0.60, -0.16, e);
+          pose.swX = lerp(1.00, -0.28, e);
+          pose.swZ = lerp(-0.32, -Math.PI * 0.5, e);
+        } else if (t < 1.56) {
+          // Stage 2 VERTICAL GUILLOTINE CHOP straight down across the sideways knight's waist (razor edge locked vertical)!
+          const e = smoothstep((t - 1.34) / 0.22);
+          pose.bodyY = lerp(this.baseBodyY + 0.04, this.baseBodyY - 0.26, e);
+          pose.torsoY = lerp(0.06, 0.18, e);
+          pose.torsoX = lerp(-0.26, 0.46, e);
+          pose.leftLegX = lerp(-0.16, -0.40, e);
+          pose.rightLegX = lerp(0.18, 0.44, e);
+          pose.lShX = -0.84;
+          pose.lShY = 0.10;
+          pose.lShZ = 0.44;
+          pose.shX = 0.78;
+          pose.shY = -0.06;
+          pose.shZ = -0.06;
+          pose.rShX = lerp(-2.44, -0.80, e);
+          pose.rShZ = lerp(-0.16, 0.18, e);
+          pose.swX = lerp(-0.28, 1.34, e);
+          pose.swZ = -Math.PI * 0.5;
+        } else if (t < 1.84) {
+          // Heavy frost greataxe blade buried vertically across the knight's waist & cracked ice!
+          const tremor = Math.sin(t * 28) * 0.025;
+          pose.bodyY = this.baseBodyY - 0.26;
+          pose.torsoY = 0.18;
+          pose.torsoX = 0.46 + tremor;
+          pose.leftLegX = -0.40;
+          pose.rightLegX = 0.44;
+          pose.lShX = -0.84;
+          pose.lShY = 0.10;
+          pose.lShZ = 0.44;
+          pose.shX = 0.78;
+          pose.shY = -0.06;
+          pose.shZ = -0.06;
+          pose.rShX = -0.80 + tremor;
+          pose.rShZ = 0.18;
+          pose.swX = 1.34;
+          pose.swZ = -Math.PI * 0.5;
+        } else {
+          const e = smoothstep((t - 1.84) / 0.56);
+          pose.bodyY = lerp(this.baseBodyY - 0.26, neutral.bodyY, e);
+          pose.torsoY = lerp(0.18, neutral.torsoY, e);
+          pose.torsoX = lerp(0.46, neutral.torsoX, e);
+          pose.leftLegX = -0.40 * (1 - e);
+          pose.rightLegX = 0.44 * (1 - e);
+          pose.lShX = lerp(-0.84, neutral.lShX, e);
+          pose.lShY = lerp(0.10, neutral.lShY, e);
+          pose.lShZ = lerp(0.44, neutral.lShZ, e);
+          pose.shX = lerp(0.78, neutral.shX, e);
+          pose.shY = lerp(-0.06, neutral.shY, e);
+          pose.shZ = lerp(-0.06, neutral.shZ, e);
+          pose.rShX = lerp(-0.80, neutral.rShX, e);
+          pose.rShZ = lerp(0.18, neutral.rShZ, e);
+          pose.swX = lerp(1.34, neutral.swX, e);
+          pose.swZ = lerp(-Math.PI * 0.5, neutral.swZ, e);
+        }
+      } else if (this.grabStyle === 'behead') {
         // Exact 3D Scythe Hook-Yank -> Neck-Level Guillotine Decapitation Pose (Malkai):
         // 0.00->0.68s: Curved crescent blade LOCKED at neck height (worldY ≈ 1.24m), violently yanks arm straight back!
         // 0.68->1.50s: Draws glowing scythe wide back-right at kneeling neck height (worldY ≈ 1.15m) & pauses
@@ -1898,7 +2138,7 @@ export class BaseBossController {
     r.swordPivot.rotation.set(pose.swX, pose.swY, pose.swZ);
     r.leftShoulder.rotation.set(pose.lShX, pose.lShY, pose.lShZ);
     if (r.daggerPivot) r.daggerPivot.rotation.set(pose.dgX, 0, pose.dgZ);
-    if (r.shieldPivot) r.shieldPivot.rotation.y = pose.shY;
+    if (r.shieldPivot) r.shieldPivot.rotation.set(pose.shX, pose.shY, pose.shZ);
     r.leftLeg.rotation.x = pose.leftLegX;
     r.rightLeg.rotation.x = pose.rightLegX;
     r.capePivot.rotation.x = 0.16 + Math.abs(pose.leftLegX) * 0.36;
@@ -1940,23 +2180,31 @@ export class BaseBossController {
     if (t < start) {
       const e = smoothstep(t / Math.max(0.01, start));
       pose.torsoX = -0.22 * e;
+      pose.torsoY = -0.14 * e;
       pose.rShX = lerp(-0.42, -2.25, e);
-      pose.rShZ = lerp(-0.18, -0.30, e);
+      pose.rShZ = lerp(-0.18, -0.24, e);
       pose.swX = lerp(0.30, -0.15, e);
+      // Twist weapon shaft -90 deg so +X cutting edge / scythe crescent / halberd axe-wing / hammer face strikes DOWNWARD!
+      pose.swZ = -Math.PI * 0.5 * e;
       pose.lShX = lerp(-0.35, -1.65, e);
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
       pose.torsoX = lerp(-0.22, 0.34, e);
+      // Bring slamming arm inward across boss centerline so vertical chops strike straight onto frontal targets at all rigScales!
+      pose.torsoY = lerp(-0.14, 0.24, e);
       pose.rShX = lerp(-2.25, -0.78, e);
-      pose.rShZ = lerp(-0.30, -0.12, e);
+      pose.rShZ = lerp(-0.24, 0.26, e);
       pose.swX = lerp(-0.15, 0.72, e);
+      pose.swZ = -Math.PI * 0.5;
       pose.lShX = lerp(-1.65, -0.65, e);
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
       pose.torsoX = 0.34 * (1 - e);
+      pose.torsoY = 0.24 * (1 - e);
       pose.rShX = lerp(-0.78, -0.42, e);
-      pose.rShZ = lerp(-0.12, -0.18, e);
+      pose.rShZ = lerp(0.26, -0.18, e);
       pose.swX = lerp(0.72, 0.30, e);
+      pose.swZ = -Math.PI * 0.5 * (1 - e);
       pose.lShX = lerp(-0.65, -0.35, e);
     }
   }
@@ -1994,18 +2242,21 @@ export class BaseBossController {
       pose.rShX = lerp(-0.42, -1.95, e);
       pose.rShZ = lerp(-0.18, -0.26, e);
       pose.swX = lerp(0.30, -0.10, e);
+      pose.swZ = -Math.PI * 0.5 * e;
     } else if (t <= end) {
       const e = smoothstep((t - start) / Math.max(0.01, end - start));
       pose.torsoX = lerp(-0.14, 0.32, e);
       pose.rShX = lerp(-1.95, -0.78, e);
       pose.rShZ = lerp(-0.26, -0.10, e);
       pose.swX = lerp(-0.10, 0.68, e);
+      pose.swZ = -Math.PI * 0.5;
     } else {
       const e = smoothstep((t - end) / Math.max(0.01, recover));
       pose.torsoX = 0.32 * (1 - e);
       pose.rShX = lerp(-0.78, -0.42, e);
       pose.rShZ = lerp(-0.10, -0.18, e);
       pose.swX = lerp(0.68, 0.30, e);
+      pose.swZ = -Math.PI * 0.5 * (1 - e);
     }
   }
 
@@ -2074,7 +2325,7 @@ export class BaseBossController {
       pose.torsoY = lerp(-0.45, 0.34, e);
       pose.torsoX = lerp(0.14, 0.24, e);
       pose.lShX = lerp(-1.25, -1.62, e);
-      pose.lShZ = lerp(0.72, 0.08, e);
+      pose.lShZ = lerp(0.72, -0.06, e);
       pose.rShX = -0.18;
       pose.rShZ = -0.58;
     } else {
@@ -2082,7 +2333,7 @@ export class BaseBossController {
       pose.torsoY = 0.34 * (1 - e);
       pose.torsoX = 0.24 * (1 - e);
       pose.lShX = lerp(-1.62, -0.35, e);
-      pose.lShZ = lerp(0.08, 0.25, e);
+      pose.lShZ = lerp(-0.06, 0.25, e);
       pose.rShX = lerp(-0.18, -0.42, e);
       pose.rShZ = lerp(-0.58, -0.18, e);
     }

@@ -215,10 +215,10 @@ export class KaelvosController extends BaseBossController {
           }
         }
       }
-      if (t >= 4.00) {
+      if (t >= 4.55) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p3 ? 0.85 : p2 ? 0.95 : 1.10;
+        this.attackCooldown = p3 ? 1.22 : p2 ? 1.35 : 1.52;
       }
     } else if (this.currentAttack === 'SPEAR_COMBO') {
       const hits = [
@@ -276,10 +276,10 @@ export class KaelvosController extends BaseBossController {
           }
         }
       }
-      if (t >= 1.98) {
+      if (t >= 2.48) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.92;
+        this.attackCooldown = p2 ? 1.08 : 1.35;
       }
     } else if (this.currentAttack === 'STORM_PILLARS') {
       if (t < 0.56) {
@@ -306,9 +306,9 @@ export class KaelvosController extends BaseBossController {
           callbacks.onCameraShake(0.32);
         }
       }
-      if (t >= 1.66) {
+      if (t >= 2.06) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.90;
+        this.attackCooldown = p2 ? 1.00 : 1.26;
       }
     } else if (this.currentAttack === 'STORM_BOLT_WAVE') {
       if (t < 0.50) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
@@ -434,10 +434,10 @@ export class KaelvosController extends BaseBossController {
       } else {
         this.pos.y = 0;
       }
-      if (t >= 2.02) {
+      if (t >= 2.48) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.64 : 0.88;
+        this.attackCooldown = p2 ? 1.06 : 1.34;
       }
     }
     return trail;

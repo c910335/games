@@ -111,7 +111,7 @@ export class MalgrathController extends BaseBossController {
           trail = !sw.dagger;
           this.pos.addScaledVector(fwd, 7.6 * dt);
           if (t >= sw.s + 0.03 && !this.swingFlags['h' + sw.key]) {
-            if (this._tryBladeSegmentHit(player, { useDagger: sw.dagger, radius: 1.12, damage: sw.dmg, staminaDrain: 24, parryable: true, bleed: p2 ? 32 : 26 }, callbacks, dt)) {
+            if (this._tryBladeSegmentHit(player, { useDagger: sw.dagger, radius: 0.78, damage: sw.dmg, staminaDrain: 24, parryable: true, bleed: p2 ? 32 : 26 }, callbacks, dt)) {
               this.swingFlags['h' + sw.key] = true;
               if (this.state !== 'ATTACK') return false;
             }
@@ -136,8 +136,8 @@ export class MalgrathController extends BaseBossController {
         this.pos.addScaledVector(fwd, (dist < 2.4 ? 8.5 : (p2 ? 19.5 : 17.0)) * dt);
         this.pos.y = Math.sin(p * Math.PI) * 0.75;
         if (t >= 0.55 && !this.swingFlags.h1) {
-          const hitR = this._tryBladeSegmentHit(player, { radius: 1.25, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.6, bleed: p2 ? 42 : 36 }, callbacks, dt);
-          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 1.25, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.6, bleed: p2 ? 42 : 36 }, callbacks, dt);
+          const hitR = this._tryBladeSegmentHit(player, { radius: 0.84, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.6, bleed: p2 ? 42 : 36 }, callbacks, dt);
+          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.84, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.6, bleed: p2 ? 42 : 36 }, callbacks, dt);
           if (hitR || hitL) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
@@ -146,10 +146,10 @@ export class MalgrathController extends BaseBossController {
       } else {
         this.pos.y = 0;
       }
-      if (t >= 1.58) {
+      if (t >= 2.02) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.55 : 0.80;
+        this.attackCooldown = p2 ? 0.92 : 1.18;
       }
     } else if (this.currentAttack === 'BEAST_GRAB') {
       this._runGrabLunge(dt, t, player, targetYaw, callbacks, fwd);
@@ -177,9 +177,9 @@ export class MalgrathController extends BaseBossController {
           callbacks.onCameraShake(0.48);
         }
       }
-      if (t >= 1.72) {
+      if (t >= 2.14) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.62 : 0.88;
+        this.attackCooldown = p2 ? 1.00 : 1.26;
       }
     } else if (this.currentAttack === 'FERAL_UPPERCUT_SLAM') {
       // Twin-Claw Cross-Rend (parryable) -> Rearing Overhead Double-Fist Earth Slam (unparryable crimson shockwave!)
@@ -193,8 +193,8 @@ export class MalgrathController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 7.2 * dt);
         if (t >= 0.49 && !this.swingFlags.h1) {
-          const hitR = this._tryBladeSegmentHit(player, { radius: 1.25, damage: p2 ? 190 : 155, staminaDrain: 30, parryable: true, knockback: 1.4, bleed: 32 }, callbacks, dt);
-          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 1.25, damage: p2 ? 190 : 155, staminaDrain: 30, parryable: true, knockback: 1.4, bleed: 32 }, callbacks, dt);
+          const hitR = this._tryBladeSegmentHit(player, { radius: 0.84, damage: p2 ? 190 : 155, staminaDrain: 30, parryable: true, knockback: 1.4, bleed: 32 }, callbacks, dt);
+          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.84, damage: p2 ? 190 : 155, staminaDrain: 30, parryable: true, knockback: 1.4, bleed: 32 }, callbacks, dt);
           if (hitR || hitL) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
@@ -213,13 +213,13 @@ export class MalgrathController extends BaseBossController {
         this.vfx.spawnRing(imp, { color: 0xff1e38, startScale: 0.6, endScale: 6.2, life: 0.48 });
         this.vfx.spawnBurst(imp.clone().add(new THREE.Vector3(0, 0.35, 0)), { count: 34, color: 0xff3b52, speed: 9.5, life: 0.52, size: 1.15 });
         callbacks.onCameraShake(0.58);
-        if (Math.hypot(player.pos.x - imp.x, player.pos.z - imp.z) <= 4.1 + this.meleeHitRadiusBonus) {
+        if (Math.hypot(player.pos.x - imp.x, player.pos.z - imp.z) <= 3.55 + this.meleeHitRadiusBonus * 0.45) {
           player.receiveBossAttack({ damage: p2 ? 285 : 235, staminaDrain: 48, parryable: false, knockback: 4.2, bleed: 40 }, this, callbacks);
         }
       }
-      if (t >= 1.94) {
+      if (t >= 2.40) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.60 : 0.85;
+        this.attackCooldown = p2 ? 1.02 : 1.28;
       }
     } else if (this.currentAttack === 'BLOOD_RUSH_BITE') {
       // Twin predatory lunging beast jaw-bites + claw slashes!
@@ -238,8 +238,8 @@ export class MalgrathController extends BaseBossController {
           trail = true;
           this.pos.addScaledVector(fwd, 12.0 * dt);
           if (t >= sn.s + 0.03 && !this.swingFlags['h' + sn.key]) {
-            const hitR = this._tryBladeSegmentHit(player, { radius: 1.28, damage: sn.dmg, staminaDrain: 32, parryable: true, knockback: sn.kb, bleed: p2 ? 38 : 34 }, callbacks, dt);
-            const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 1.28, damage: sn.dmg, staminaDrain: 32, parryable: true, knockback: sn.kb, bleed: p2 ? 38 : 34 }, callbacks, dt);
+            const hitR = this._tryBladeSegmentHit(player, { radius: 0.86, damage: sn.dmg, staminaDrain: 32, parryable: true, knockback: sn.kb, bleed: p2 ? 38 : 34 }, callbacks, dt);
+            const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.86, damage: sn.dmg, staminaDrain: 32, parryable: true, knockback: sn.kb, bleed: p2 ? 38 : 34 }, callbacks, dt);
             if (hitR || hitL) {
               this.swingFlags['h' + sn.key] = true;
               if (this.state !== 'ATTACK') return false;

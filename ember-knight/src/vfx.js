@@ -103,7 +103,30 @@ export class VfxSystem {
     this._octGeo = new THREE.OctahedronGeometry(0.11, 0);
     this._ringGeo = new THREE.RingGeometry(0.72, 1.0, 20);
     this._poolDiscGeo = new THREE.CircleGeometry(1.0, 18);
-    this._waveGeo = new THREE.BoxGeometry(3.4, 0.72, 0.55);
+    // Sculpted Low Poly swept crescent blade-wave (matches 3.4m x 0.55m OBB collision with zero blocky brick!)
+    const waveShape = new THREE.Shape();
+    waveShape.moveTo(-1.72, -0.34);
+    waveShape.lineTo(-1.12, 0.16);
+    waveShape.lineTo(-0.48, 0.34);
+    waveShape.lineTo(0.0, 0.40);
+    waveShape.lineTo(0.48, 0.34);
+    waveShape.lineTo(1.12, 0.16);
+    waveShape.lineTo(1.72, -0.34);
+    waveShape.lineTo(1.02, -0.08);
+    waveShape.lineTo(0.42, 0.04);
+    waveShape.lineTo(0.0, 0.08);
+    waveShape.lineTo(-0.42, 0.04);
+    waveShape.lineTo(-1.02, -0.08);
+    waveShape.closePath();
+    this._waveGeo = new THREE.ExtrudeGeometry(waveShape, {
+      depth: 0.52,
+      bevelEnabled: true,
+      bevelThickness: 0.09,
+      bevelSize: 0.06,
+      bevelSegments: 1,
+    });
+    this._waveGeo.rotateX(Math.PI / 2);
+    this._waveGeo.translate(0, 0.26, 0);
     this._boltSegGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.0, 5);
     this._fissureGeo = new THREE.CircleGeometry(0.72, 6);
     this._pillarOuterGeo = new THREE.ConeGeometry(0.62, 3.2, 5);

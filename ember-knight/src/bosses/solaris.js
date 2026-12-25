@@ -177,9 +177,9 @@ export class SolarisController extends BaseBossController {
           });
         }
       }
-      if (t >= 2.08) {
+      if (t >= 2.52) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.6 : 0.84;
+        this.attackCooldown = p3 ? 0.92 : p2 ? 1.06 : 1.32;
       }
     } else if (this.currentAttack === 'SOLAR_THRUST') {
       if (t < 0.50) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
@@ -231,9 +231,9 @@ export class SolarisController extends BaseBossController {
           callbacks.onCameraShake(p3 ? 0.42 : 0.32);
         }
       }
-      if (t >= 1.66) {
+      if (t >= 2.08) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.65 : 0.9;
+        this.attackCooldown = p3 ? 0.92 : p2 ? 1.05 : 1.30;
       }
     } else if (this.currentAttack === 'ECLIPSE_CATACLYSM') {
       if (t < 0.44) {
@@ -291,10 +291,10 @@ export class SolarisController extends BaseBossController {
           }
         }
       }
-      if (t >= 2.02) {
+      if (t >= 2.56) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = 0.72;
+        this.attackCooldown = p3 ? 1.15 : 1.38;
       }
     } else if (this.currentAttack === 'ECLIPSE_WHIRLWIND') {
       // Soul-of-Cinder Twin 360° Flame Greatsword Cyclone (plus P3 Solar Burst finisher!)
@@ -333,9 +333,9 @@ export class SolarisController extends BaseBossController {
           player.receiveBossAttack({ damage: 245, staminaDrain: 46, parryable: false, fire: true, knockback: 4.0 }, this, callbacks);
         }
       }
-      if (t >= (p3 ? 2.18 : 1.92)) {
+      if (t >= (p3 ? 2.65 : 2.34)) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p3 ? 0.52 : p2 ? 0.62 : 0.85;
+        this.attackCooldown = p3 ? 0.98 : p2 ? 1.10 : 1.34;
       }
     } else if (this.currentAttack === 'CORONA_JUDGMENT') {
       // Calls down 2 fair-spaced (0.78s interval > 0.56s roll!) Black-Sun Sky Bolts -> lunging parryable execution cleave!
@@ -403,9 +403,9 @@ export class SolarisController extends BaseBossController {
           }
         }
       }
-      if (t >= 3.00) {
+      if (t >= 3.52) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p3 ? 0.52 : p2 ? 0.65 : 0.88;
+        this.attackCooldown = p3 ? 1.02 : p2 ? 1.16 : 1.42;
       }
     }
     return trail;

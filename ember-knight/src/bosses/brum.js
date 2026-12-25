@@ -171,9 +171,9 @@ export class BrumController extends BaseBossController {
         this.vfx.spawnBurst(impactPos.clone().add(new THREE.Vector3(0, 0.3, 0)), { count: 34, color: 0xff8028, speed: 9.5, life: 0.55, size: 1.2 });
         callbacks.onCameraShake(0.65);
       }
-      if (t >= 2.32) {
+      if (t >= 2.78) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.82 : 1.08;
+        this.attackCooldown = p2 ? 1.20 : 1.48;
       }
     } else if (this.currentAttack === 'MOLTEN_QUAKE') {
       if (t < 0.68) {
@@ -202,9 +202,9 @@ export class BrumController extends BaseBossController {
           callbacks.onCameraShake(0.52);
         }
       }
-      if (t >= 1.88) {
+      if (t >= 2.34) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.82 : 1.08;
+        this.attackCooldown = p2 ? 1.18 : 1.46;
       }
     } else if (this.currentAttack === 'TRIPLE_FORGE_SLAM') {
       const beats = [
@@ -240,9 +240,9 @@ export class BrumController extends BaseBossController {
           callbacks.onCameraShake(0.55);
         }
       }
-      if (t >= 3.12) {
+      if (t >= 3.68) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = 0.95;
+        this.attackCooldown = 1.45;
       }
     } else if (this.currentAttack === 'FORGE_CHARGE') {
       // Colossal Bulldozer Hammer Drag across the forge -> explosive upward shovel-uppercut!
@@ -307,9 +307,9 @@ export class BrumController extends BaseBossController {
           }
         }
       }
-      if (t >= 2.24) {
+      if (t >= 2.72) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.85 : 1.12;
+        this.attackCooldown = p2 ? 1.22 : 1.50;
       }
     } else if (this.currentAttack === 'ANVIL_GOLF_SWING') {
       // Single delayed colossal ground-scraping 270° sweep with huge knockback!
@@ -340,9 +340,9 @@ export class BrumController extends BaseBossController {
           }
         }
       }
-      if (t >= 2.04) {
+      if (t >= 2.48) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.80 : 1.05;
+        this.attackCooldown = p2 ? 1.15 : 1.42;
       }
     }
     return trail;
@@ -437,6 +437,7 @@ export class BrumController extends BaseBossController {
         pose.lShX = lerp(-0.24, -2.12, e);
         pose.lShZ = lerp(0.34, -0.12, e);
         pose.swX = lerp(-0.22, -0.14, e);
+        pose.swZ = -Math.PI * 0.5 * e;
       } else if (t <= 1.34) {
         const e = smoothstep((t - 1.08) / 0.26);
         pose.bodyY = lerp(this.baseBodyY, 1.40, e);
@@ -447,6 +448,7 @@ export class BrumController extends BaseBossController {
         pose.rShZ = lerp(0.18, 0.42, e);
         pose.lShX = lerp(-2.12, -0.80, e);
         pose.swX = lerp(-0.14, 0.86, e);
+        pose.swZ = -Math.PI * 0.5;
       } else {
         const e = smoothstep((t - 1.34) / 0.98);
         pose.bodyY = lerp(1.40, this.baseBodyY, e);
@@ -458,6 +460,7 @@ export class BrumController extends BaseBossController {
         pose.lShX = lerp(-0.80, -0.24, e);
         pose.lShZ = lerp(-0.12, 0.34, e);
         pose.swX = lerp(0.86, -0.22, e);
+        pose.swZ = -Math.PI * 0.5 * (1 - e);
       }
     } else if (this.currentAttack === 'MOLTEN_QUAKE') {
       this._posePlungeGround(pose, t, 0.68, 0.92, 0.96);
@@ -472,6 +475,7 @@ export class BrumController extends BaseBossController {
           pose.rShZ = lerp(-0.18, 0.22, e);
           pose.lShX = lerp(-0.35, -1.85, e);
           pose.swX = lerp(0.30, -0.12, e);
+          pose.swZ = -Math.PI * 0.5 * e;
         } else if (lt <= end) {
           const e = smoothstep((lt - start) / Math.max(0.01, end - start));
           pose.bodyY = lerp(this.baseBodyY, 1.40, e);
@@ -482,6 +486,7 @@ export class BrumController extends BaseBossController {
           pose.rShZ = lerp(0.22, 0.42, e);
           pose.lShX = lerp(-1.85, -0.80, e);
           pose.swX = lerp(-0.12, 0.86, e);
+          pose.swZ = -Math.PI * 0.5;
         } else {
           const e = smoothstep((lt - end) / Math.max(0.01, rec));
           pose.bodyY = lerp(1.40, this.baseBodyY, e);
@@ -492,6 +497,7 @@ export class BrumController extends BaseBossController {
           pose.rShZ = lerp(0.42, -0.18, e);
           pose.lShX = lerp(-0.80, -0.35, e);
           pose.swX = lerp(0.86, 0.30, e);
+          pose.swZ = -Math.PI * 0.5 * (1 - e);
         }
       };
       if (t < 1.02) titanSlam(t, 0.62, 0.86, 0.16);

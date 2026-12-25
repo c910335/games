@@ -142,6 +142,7 @@ export class HudController {
   renderRoster(roster, selectedId, progress, isUnlockedFn, onSelect) {
     if (!this.bossRosterList) return;
     const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    const hadFocusInRoster = this.bossRosterList.contains(document.activeElement);
     this.bossRosterList.innerHTML = '';
 
     const defeatedCount = progress.defeated.length;
@@ -227,6 +228,11 @@ export class HudController {
       this.bossRosterList.appendChild(btn);
     }
 
+    if (hadFocusInRoster) {
+      const selBtn = this.bossRosterList.querySelector(`.boss-card[data-boss-id="${selectedId}"]`);
+      selBtn?.focus({ preventScroll: true });
+    }
+
     const active = roster.find((b) => b.id === selectedId) || roster[0];
     if (this.startBtn && active) {
       const loc = getBossLocalized(active.id, active);
@@ -284,6 +290,15 @@ export class HudController {
       <span class="stat-item">${t('statHits')}<strong>${t('statCount', stats.hitsTaken)}</strong></span>
       ${badges.join('')}
     `;
+
+    // Auto-focus primary CTA (Next Boss / Retry) so keyboard players can immediately press Enter!
+    const primaryCta =
+      this.nextBossBtn && !this.nextBossBtn.classList.contains('hidden')
+        ? this.nextBossBtn
+        : retryBtn && !retryBtn.classList.contains('hidden')
+        ? retryBtn
+        : document.getElementById('back-title-btn');
+    primaryCta?.focus();
   }
 
   addBossDamageNumber(dmg) {
@@ -337,7 +352,7 @@ export class HudController {
       this.frostRow.classList.toggle('chilled', chilled);
       if (showFrost) {
         this.frostFill.style.width = chilled
-          ? `${Math.min(100, (player.frostDebuffTimer / 6.0) * 100)}%`
+          ? `${Math.min(100, (player.frostDebuffTimer / (player.frostDebuffDuration || 12.0)) * 100)}%`
           : `${Math.min(100, player.frostBuildup)}%`;
         if (this.frostLabel) {
           this.frostLabel.textContent = chilled ? t('frostChilledLabel') : t('frostLabel');
@@ -396,11 +411,12 @@ export class HudController {
           : reticleTarget.rig.chestAnchor;
       anchor.getWorldPosition(this._projVec);
       this._projVec.project(camera);
-      const inFront = this._projVec.z < 1;
+      const inView =
+        this._projVec.z < 1 && Math.abs(this._projVec.x) <= 1.02 && Math.abs(this._projVec.y) <= 1.02;
       const sx = (this._projVec.x * 0.5 + 0.5) * window.innerWidth;
       const sy = (-this._projVec.y * 0.5 + 0.5) * window.innerHeight;
 
-      if ((lockedOn || critReady) && inFront) {
+      if ((lockedOn || critReady) && inView) {
         this.lockonReticle.classList.remove('hidden');
         this.lockonReticle.classList.toggle('crit-ready', critReady);
         this.lockonReticle.style.left = `${sx}px`;

@@ -6,7 +6,7 @@ import { BaseBossController, lerpAngle, smoothstep, lerp } from './base_boss.js'
 // #7 霜冠守望・艾爾德 (Eldr, Frostbound Warden)
 // Heavy Hoplite Glacial Tower Shield:
 // - Reactive GUARDING (deflects frontal Light 35%, Guard-Counters on 2nd Light, shatters on Heavy 125%!)
-// - Telegraphed PARRY_STANCE (parries frontal Light/Heavy into devastating PARRY_RIPOSTE;
+// - Telegraphed PARRY_STANCE (parries frontal Light/Heavy into a 2-Stage Critical Riposte;
 //   beaten by waiting, flanking behind, or unparryable Full Charged Heavy!)
 // - Signature Shield Attacks: SHIELD_BASH & GLACIAL_SHIELD_SLAM!
 // ============================================================================
@@ -25,17 +25,19 @@ export class EldrController extends BaseBossController {
       deathColor: 0xc2ecff,
       phaseScales: [1.0, 1.12],
     });
-    this.guardCooldown = 2.0;
-    this.parryCooldown = 5.0;
+    this.guardCooldown = 1.4;
+    this.parryCooldown = 1.4;
   }
 
   _onReset() {
-    this.guardCooldown = 2.0;
-    this.guardDuration = 2.1;
+    this.guardCooldown = 1.4;
+    this.guardDuration = 2.0;
     this.guardHitsBlocked = 0;
-    this.parryCooldown = 5.0;
-    this.parryDuration = 1.45;
+    this.parryCooldown = 1.4;
+    this.parryDuration = 1.50;
     this._parriedPlayerThisHit = false;
+    if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
+    if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
   }
 
   get isGuarding() {
@@ -57,11 +59,14 @@ export class EldrController extends BaseBossController {
   }
 
   _animateNeutralPose(pose) {
-    // Stalwart Hoplite stance: Glacial Tower Shield held angled forward, greataxe held low!
-    pose.torsoY = 0.22;
-    pose.lShX = -0.78;
-    pose.lShZ = -0.22;
-    pose.shY = -0.22;
+    // Stalwart Hoplite stance: Glacial Tower Shield held upright at left flank facing forward, greataxe held low!
+    pose.torsoY = -0.18;
+    pose.lShX = -0.58;
+    pose.lShY = -0.18;
+    pose.lShZ = 0.08;
+    pose.shX = 0.56;
+    pose.shY = 0.12;
+    pose.shZ = -0.06;
     pose.rShX = -0.28;
     pose.rShZ = -0.36;
     pose.swX = 0.45;
@@ -73,6 +78,8 @@ export class EldrController extends BaseBossController {
     const shieldPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.95, 1.45, Math.cos(this.yaw) * 0.95));
 
     if (this.state === 'PARRY_STANCE' && frontal) {
+      if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
+      if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
       // Full Charged Heavy CANNOT be parried — smashes straight through Eldr's parry stance!
       if (opts.isCharged) {
         const effectiveDmg = Math.round(amount * 1.35);
@@ -81,16 +88,19 @@ export class EldrController extends BaseBossController {
         this.vfx.spawnRing(this.pos, { color: 0x7be4ff, startScale: 0.5, endScale: 5.8, life: 0.48 });
         this.state = 'NEUTRAL';
         this.attackCooldown = 1.05;
-        this.parryCooldown = 9.0;
+        this.parryCooldown = 4.6;
         return super.takeDamage(effectiveDmg, Math.round(poiseDamage * 2.4), callbacks, opts);
       }
-      // BOSS PARRY SUCCESS! Deflects player's Light or uncharged Heavy and chains into PARRY_RIPOSTE!
+      // BOSS PARRY SUCCESS! Deflects player's Light or uncharged Heavy straight into a 2-Stage Critical Riposte!
       this._parriedPlayerThisHit = true;
-      this.parryCooldown = 9.0;
-      this.state = 'ATTACK';
-      this.currentAttack = 'PARRY_RIPOSTE';
-      this.attackTimer = 0;
+      this.parryCooldown = 4.6;
+      this.state = 'GRAB_EXECUTION';
+      this.grabStyle = 'parry_riposte';
+      this.stateTimer = 0;
+      this.currentAttack = null;
       this.swingFlags = {};
+      this.grabStage1Done = false;
+      this.grabStage2Done = false;
       this.vfx.spawnBurst(shieldPos, { count: 34, color: 0xffe488, speed: 11.0, life: 0.52, size: 1.2 });
       this.vfx.spawnRing(shieldPos, { color: 0x8ce8ff, startScale: 0.4, endScale: 4.8, life: 0.44, y: 1.35 });
       return 0;
@@ -104,7 +114,7 @@ export class EldrController extends BaseBossController {
         this.vfx.spawnRing(this.pos, { color: 0x7be4ff, startScale: 0.5, endScale: 5.2, life: 0.45 });
         this.state = 'NEUTRAL';
         this.attackCooldown = 1.0;
-        this.guardCooldown = 5.5;
+        this.guardCooldown = 4.2;
         this.guardHitsBlocked = 0;
         return super.takeDamage(effectiveDmg, Math.round(poiseDamage * 2.2), callbacks, opts);
       } else {
@@ -115,7 +125,7 @@ export class EldrController extends BaseBossController {
         // 2nd consecutive blocked Light hit triggers an instant Souls Guard Counter SHIELD_BASH!
         if (this.guardHitsBlocked >= 2) {
           this.guardHitsBlocked = 0;
-          this.guardCooldown = 5.2;
+          this.guardCooldown = 3.8;
           this.state = 'ATTACK';
           this.currentAttack = 'SHIELD_BASH';
           this.attackTimer = 0.14;
@@ -130,26 +140,56 @@ export class EldrController extends BaseBossController {
   _afterStateUpdate(dt, player, dist) {
     if (this.guardCooldown > 0) this.guardCooldown = Math.max(0, this.guardCooldown - dt);
     if (this.parryCooldown > 0) this.parryCooldown = Math.max(0, this.parryCooldown - dt);
-    // Reactive Hoplite Guard when player starts R1-spamming up close!
+    // Reactive Hoplite Defense when player engages up close (framerate-independent per-step chance):
     if (
       this.state === 'NEUTRAL' &&
-      this.guardCooldown <= 0 &&
-      this.attackCooldown > 0.12 &&
-      dist < 4.5 &&
+      this.attackCooldown > 0.06 &&
+      dist < 4.8 &&
       player &&
       player.state === 'LIGHT' &&
-      player.stateTimer < 0.12 &&
-      Math.random() < 0.38
+      player.stateTimer < 0.16
     ) {
-      this.state = 'GUARDING';
-      this.stateTimer = 0;
-      this.guardDuration = this.phase >= 2 ? 1.55 : 1.85;
-      this.guardHitsBlocked = 0;
-      this.sound.playBlock();
+      const canGuard = this.guardCooldown <= 0;
+      const canParry = this.parryCooldown <= 0 && player.comboStep >= 2;
+      const stepScale = Math.min(1, dt * 60);
+      if (canGuard && canParry) {
+        if (Math.random() < 0.14 * stepScale) {
+          if (Math.random() < 0.5) {
+            this.state = 'PARRY_STANCE';
+            this.stateTimer = 0;
+            this.parryDuration = this.phase >= 2 ? 1.45 : 1.55;
+            this.sound.playParryAttempt();
+            this.vfx.spawnRing(this.pos, { color: 0xffe488, startScale: 0.35, endScale: 3.0, life: 0.35, y: 1.35 });
+          } else {
+            this.state = 'GUARDING';
+            this.stateTimer = 0;
+            this.guardDuration = this.phase >= 2 ? 1.60 : 1.90;
+            this.guardHitsBlocked = 0;
+            this.sound.playBlock();
+          }
+        }
+      } else if (canParry && Math.random() < 0.12 * stepScale) {
+        // Punish R1-spam on 2nd/3rd combo swings with a clearly telegraphed Golden Shield Parry Stance!
+        this.state = 'PARRY_STANCE';
+        this.stateTimer = 0;
+        this.parryDuration = this.phase >= 2 ? 1.45 : 1.55;
+        this.sound.playParryAttempt();
+        this.vfx.spawnRing(this.pos, { color: 0xffe488, startScale: 0.35, endScale: 3.0, life: 0.35, y: 1.35 });
+      } else if (canGuard && Math.random() < 0.075 * stepScale) {
+        this.state = 'GUARDING';
+        this.stateTimer = 0;
+        this.guardDuration = this.phase >= 2 ? 1.60 : 1.90;
+        this.guardHitsBlocked = 0;
+        this.sound.playBlock();
+      }
     }
   }
 
   _updateCustomState(dt, player, dist, targetYaw) {
+    if (this.rig.shieldParryWard && this.state !== 'PARRY_STANCE') {
+      this.rig.shieldParryWard.visible = false;
+      if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
+    }
     if (this.state === 'GUARDING') {
       this.yaw = lerpAngle(this.yaw, targetYaw, dt * 6.5);
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -163,14 +203,20 @@ export class EldrController extends BaseBossController {
         this.attackTimer = 0;
         this.swingFlags = {};
         this.currentAttack = 'SHIELD_BASH';
-        this.guardCooldown = 5.5;
+        this.guardCooldown = 4.2;
         this.guardHitsBlocked = 0;
       }
     } else if (this.state === 'PARRY_STANCE') {
       // Lock facing after brief stance square-up so players who flank behind Eldr reliably bypass frontal parry!
       this.yaw = lerpAngle(this.yaw, targetYaw, dt * (this.stateTimer < 0.16 ? 6.5 : 0.9));
       const pulse = 0.65 + Math.sin(this.stateTimer * 18) * 0.35;
-      this._showParryGlint(pulse, false);
+      // Display dedicated golden ward ring on Eldr's LEFT tower shield (never reuse right-hand axe parryable glint!)
+      if (this.rig.shieldParryWard && this.rig.shieldParryWardMat) {
+        this.rig.shieldParryWard.visible = true;
+        this.rig.shieldParryWardMat.opacity = pulse * 0.9;
+        this.rig.shieldParryWard.rotation.z = this.stateTimer * 2.4;
+        this.rig.shieldParryWard.scale.setScalar(0.92 + pulse * 0.16);
+      }
       if (Math.random() < 0.45) {
         const sPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.9, 1.45, Math.cos(this.yaw) * 0.9));
         this.vfx.spawnBurst(sPos, { count: 1, color: 0xffe488, speed: 2.2, life: 0.26, gravity: -1.5, size: 0.75 });
@@ -178,7 +224,8 @@ export class EldrController extends BaseBossController {
       if (this.stateTimer >= this.parryDuration) {
         this.state = 'NEUTRAL';
         this.attackCooldown = 0.72;
-        this.parryCooldown = 8.5;
+        this.parryCooldown = 4.2;
+        if (this.rig.shieldParryWard) this.rig.shieldParryWard.visible = false;
       }
     }
   }
@@ -186,18 +233,22 @@ export class EldrController extends BaseBossController {
   _pickAttack(dist) {
     const p2 = this.phase === 2;
     const roll = Math.random();
-    if (this.parryCooldown <= 0 && dist < 4.8 && roll < (p2 ? 0.24 : 0.18)) {
-      this.state = 'PARRY_STANCE';
-      this.stateTimer = 0;
-      this.parryDuration = p2 ? 1.35 : 1.45;
-      this.sound.playParryAttempt();
-      this.vfx.spawnRing(this.pos, { color: 0xffe488, startScale: 0.35, endScale: 3.0, life: 0.35, y: 1.35 });
-      return;
-    }
-    if (this.guardCooldown <= 0 && dist < 5.6 && roll < 0.46) {
+    const canParry = this.parryCooldown <= 0 && dist < 5.6;
+    const canGuard = this.guardCooldown <= 0 && dist < 5.6;
+    const defenseChance = p2 ? 0.58 : 0.54;
+    if ((canParry || canGuard) && roll < defenseChance) {
+      const pickParry = canParry && canGuard ? Math.random() < 0.5 : canParry;
+      if (pickParry) {
+        this.state = 'PARRY_STANCE';
+        this.stateTimer = 0;
+        this.parryDuration = p2 ? 1.45 : 1.55;
+        this.sound.playParryAttempt();
+        this.vfx.spawnRing(this.pos, { color: 0xffe488, startScale: 0.35, endScale: 3.0, life: 0.35, y: 1.35 });
+        return;
+      }
       this.state = 'GUARDING';
       this.stateTimer = 0;
-      this.guardDuration = p2 ? 1.85 : 2.2;
+      this.guardDuration = p2 ? 1.85 : 2.15;
       this.guardHitsBlocked = 0;
       this.sound.playBlock();
       return;
@@ -228,40 +279,7 @@ export class EldrController extends BaseBossController {
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     let trail = false;
 
-    if (this.currentAttack === 'PARRY_RIPOSTE') {
-      // Devastating Frost Greataxe Riposte Cleave right after Eldr parries the player!
-      if (t < 0.52) {
-        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 12);
-        if (t >= 0.22) this._showParryGlint((t - 0.22) / 0.30, true);
-      }
-      if (t >= 0.56 && !this.swingFlags.s1) {
-        this.swingFlags.s1 = true;
-        this.sound.playBossSwing(true, true);
-      }
-      if (t >= 0.56 && t <= 0.84) {
-        trail = true;
-        this.pos.addScaledVector(fwd, 9.5 * dt);
-        if (t >= 0.60 && !this.swingFlags.h1) {
-          if (
-            this._tryBladeSegmentHit(
-              player,
-              { radius: 1.15, damage: p2 ? 275 : 235, staminaDrain: 55, parryable: false, fire: false, knockback: 4.6, frost: 44 },
-              callbacks,
-              dt
-            )
-          ) {
-            this.swingFlags.h1 = true;
-            this.vfx.spawnRing(player.pos, { color: 0x6ce2ff, startScale: 0.4, endScale: 4.6, life: 0.42 });
-            callbacks.onCameraShake(0.55);
-            if (this.state !== 'ATTACK') return false;
-          }
-        }
-      }
-      if (t >= 1.48) {
-        this.state = 'NEUTRAL';
-        this.attackCooldown = 0.82;
-      }
-    } else if (this.currentAttack === 'GLACIAL_SHIELD_SLAM') {
+    if (this.currentAttack === 'GLACIAL_SHIELD_SLAM') {
       // Overhead Glacial Tower Shield Earthshatter (unparryable shockwave) -> Frost Greataxe horizontal sweep!
       if (t < 0.62) {
         this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
@@ -320,9 +338,9 @@ export class EldrController extends BaseBossController {
           }
         }
       }
-      if (t >= 2.26) {
+      if (t >= 2.72) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.92;
+        this.attackCooldown = p2 ? 1.08 : 1.35;
       }
     } else if (this.currentAttack === 'AXE_CLEAVE') {
       if (t < 0.56) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 7.5);
@@ -424,9 +442,9 @@ export class EldrController extends BaseBossController {
           callbacks.onCameraShake(0.32);
         }
       }
-      if (t >= 1.70) {
+      if (t >= 2.12) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.72 : 0.95;
+        this.attackCooldown = p2 ? 1.05 : 1.32;
       }
     } else if (this.currentAttack === 'GLACIAL_WAVE') {
       if (t < 0.54) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 9);
@@ -465,85 +483,61 @@ export class EldrController extends BaseBossController {
   }
 
   _animateCustomStatePose(pose) {
+    if (this.rig.shieldParryWard && this.state !== 'PARRY_STANCE') {
+      this.rig.shieldParryWard.visible = false;
+      if (this.rig.shieldParryWardMat) this.rig.shieldParryWardMat.opacity = 0;
+    }
     if (this.state === 'GUARDING') {
+      // Fortress Greatshield Wall: tower shield planted dead-vertical squarely across Eldr's chest facing the player!
       const e = smoothstep(Math.min(1, this.stateTimer / 0.22));
-      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.10, e);
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.14, e);
       pose.torsoX = 0.14 * e;
-      pose.torsoY = lerp(0.22, 0.48, e);
-      pose.lShX = lerp(-0.78, -1.32, e);
-      pose.lShZ = lerp(-0.22, -0.66, e);
-      pose.shY = lerp(-0.22, -0.52, e);
-      pose.rShX = lerp(-0.28, -0.68, e);
-      pose.rShZ = lerp(-0.36, -0.48, e);
+      pose.torsoY = lerp(-0.18, -0.34, e);
+      pose.headX = 0.08 * e;
+      pose.leftLegX = -0.22 * e;
+      pose.rightLegX = 0.26 * e;
+      pose.lShX = lerp(-0.58, -1.16, e);
+      pose.lShY = lerp(-0.18, -0.22, e);
+      pose.lShZ = lerp(0.08, -0.44, e);
+      pose.shX = lerp(0.56, 1.08, e);
+      pose.shY = lerp(0.12, 0.78, e);
+      pose.shZ = lerp(-0.06, 0.28, e);
+      pose.rShX = lerp(-0.28, -0.46, e);
+      pose.rShZ = lerp(-0.36, -0.56, e);
+      pose.swX = lerp(0.45, 0.56, e);
     } else if (this.state === 'PARRY_STANCE') {
+      // Coiled Golden Shield Parry Stance: upright shield tucked tight across chest ready to whip wide-left, axe cocked low-back!
       const e = smoothstep(Math.min(1, this.stateTimer / 0.20));
-      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.08, e);
+      pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.10, e);
       pose.torsoX = 0.10 * e;
-      pose.torsoY = lerp(0.22, 0.58, e);
-      pose.lShX = lerp(-0.78, -1.16, e);
-      pose.lShZ = lerp(-0.22, -0.82, e);
-      pose.shY = lerp(-0.22, -0.72, e);
+      pose.torsoY = lerp(-0.18, -0.18, e);
+      pose.leftLegX = -0.16 * e;
+      pose.rightLegX = 0.18 * e;
+      pose.lShX = lerp(-0.58, -1.12, e);
+      pose.lShY = lerp(-0.18, -0.42, e);
+      pose.lShZ = lerp(0.08, -0.46, e);
+      pose.shX = lerp(0.56, 1.06, e);
+      pose.shY = lerp(0.12, 0.62, e);
+      pose.shZ = lerp(-0.06, 0.24, e);
       pose.rShX = lerp(-0.28, -0.18, e);
-      pose.rShZ = lerp(-0.36, -0.72, e);
+      pose.rShZ = lerp(-0.36, -0.82, e);
       pose.swX = lerp(0.45, 0.62, e);
     }
   }
 
   _animateAttackPose(pose) {
     const t = this.attackTimer;
-    if (this.currentAttack === 'PARRY_RIPOSTE') {
-      if (t < 0.28) {
-        // Crisp outward shield parry flourish throwing attacker wide open!
-        const e = smoothstep(t / 0.28);
-        pose.torsoY = lerp(0.58, -0.72, e);
-        pose.lShX = lerp(-1.16, -1.45, e);
-        pose.lShZ = lerp(-0.82, 0.88, e);
-        pose.shY = lerp(-0.72, 0.45, e);
-        pose.rShX = lerp(-0.18, -1.68, e);
-        pose.rShZ = lerp(-0.72, -0.82, e);
-        pose.swX = lerp(0.62, 0.38, e);
-      } else if (t < 0.56) {
-        const e = smoothstep((t - 0.28) / 0.28);
-        pose.torsoY = lerp(-0.72, -0.78, e);
-        pose.torsoX = -0.04 * e;
-        pose.lShX = lerp(-1.45, -0.88, e);
-        pose.lShZ = lerp(0.88, 0.25, e);
-        pose.shY = lerp(0.45, -0.10, e);
-        pose.rShX = lerp(-1.68, -1.55, e);
-        pose.rShZ = lerp(-0.82, -0.76, e);
-        pose.swX = lerp(0.38, 0.35, e);
-        pose.swZ = 0.24 * e;
-      } else if (t <= 0.84) {
-        const e = smoothstep((t - 0.56) / 0.28);
-        pose.torsoY = lerp(-0.78, 0.82, e);
-        pose.torsoX = lerp(-0.04, 0.24, e);
-        pose.lShX = lerp(-0.88, -0.78, e);
-        pose.lShZ = lerp(0.25, -0.22, e);
-        pose.shY = lerp(-0.10, -0.22, e);
-        pose.rShX = lerp(-1.55, -0.68, e);
-        pose.rShZ = lerp(-0.76, 0.56, e);
-        pose.swX = lerp(0.35, 0.92, e);
-        pose.swZ = lerp(0.24, -0.32, e);
-      } else {
-        const e = smoothstep((t - 0.84) / 0.64);
-        pose.torsoY = lerp(0.82, 0.22, e);
-        pose.torsoX = 0.24 * (1 - e);
-        pose.lShX = -0.78;
-        pose.lShZ = -0.22;
-        pose.shY = -0.22;
-        pose.rShX = lerp(-0.68, -0.28, e);
-        pose.rShZ = lerp(0.56, -0.36, e);
-        pose.swX = lerp(0.92, 0.45, e);
-        pose.swZ = -0.32 * (1 - e);
-      }
-    } else if (this.currentAttack === 'GLACIAL_SHIELD_SLAM') {
+    if (this.currentAttack === 'GLACIAL_SHIELD_SLAM') {
       if (t < 0.68) {
         const e = smoothstep(t / 0.68);
         pose.torsoX = -0.22 * e;
-        pose.torsoY = lerp(0.22, 0.42, e);
-        pose.lShX = lerp(-0.78, -2.38, e);
-        pose.lShZ = lerp(-0.22, -0.35, e);
-        pose.shY = lerp(-0.22, -0.30, e);
+        pose.torsoY = lerp(-0.18, -0.42, e);
+        pose.lShX = lerp(-0.58, -2.32, e);
+        pose.lShY = lerp(-0.18, -0.22, e);
+        pose.lShZ = lerp(0.08, -0.28, e);
+        pose.shX = lerp(0.56, 1.25, e);
+        pose.shY = lerp(0.12, 0.26, e);
+        pose.shZ = lerp(-0.06, 0.10, e);
         pose.rShX = lerp(-0.28, -0.58, e);
         pose.rShZ = -0.36;
         pose.swX = 0.45;
@@ -551,10 +545,13 @@ export class EldrController extends BaseBossController {
         const e = smoothstep((t - 0.68) / 0.26);
         pose.bodyY = lerp(this.baseBodyY, this.baseBodyY - 0.22, e);
         pose.torsoX = lerp(-0.22, 0.42, e);
-        pose.torsoY = lerp(0.42, -0.12, e);
-        pose.lShX = lerp(-2.38, -0.82, e);
-        pose.lShZ = lerp(-0.35, -0.18, e);
-        pose.shY = -0.30;
+        pose.torsoY = lerp(-0.42, 0.12, e);
+        pose.lShX = lerp(-2.32, -0.86, e);
+        pose.lShY = lerp(-0.22, -0.18, e);
+        pose.lShZ = lerp(-0.28, -0.12, e);
+        pose.shX = lerp(1.25, 0.80, e);
+        pose.shY = lerp(0.26, 0.14, e);
+        pose.shZ = lerp(0.10, 0.02, e);
         pose.rShX = -0.58;
         pose.rShZ = -0.36;
         pose.swX = 0.45;
@@ -562,64 +559,101 @@ export class EldrController extends BaseBossController {
         const e = smoothstep((t - 0.94) / 0.40);
         pose.bodyY = lerp(this.baseBodyY - 0.22, this.baseBodyY, e);
         pose.torsoX = lerp(0.42, -0.04, e);
-        pose.torsoY = lerp(-0.12, -0.68, e);
-        pose.lShX = lerp(-0.82, -0.78, e);
-        pose.lShZ = lerp(-0.18, -0.22, e);
-        pose.shY = lerp(-0.30, -0.22, e);
+        pose.torsoY = lerp(0.12, -0.68, e);
+        pose.lShX = lerp(-0.86, -0.58, e);
+        pose.lShY = -0.18;
+        pose.lShZ = lerp(-0.12, 0.08, e);
+        pose.shX = lerp(0.80, 0.56, e);
+        pose.shY = lerp(0.14, 0.12, e);
+        pose.shZ = lerp(0.02, -0.06, e);
         pose.rShX = lerp(-0.58, -1.55, e);
         pose.rShZ = lerp(-0.36, -0.76, e);
         pose.swX = lerp(0.45, 0.35, e);
-        pose.swZ = 0.24 * e;
+        pose.swZ = -0.58 * e;
       } else if (t <= 1.60) {
         const e = smoothstep((t - 1.34) / 0.26);
         pose.torsoX = lerp(-0.04, 0.24, e);
         pose.torsoY = lerp(-0.68, 0.82, e);
-        pose.lShX = -0.78;
-        pose.lShZ = -0.22;
-        pose.shY = -0.22;
+        pose.lShX = -0.58;
+        pose.lShY = -0.18;
+        pose.lShZ = 0.08;
+        pose.shX = 0.56;
+        pose.shY = 0.12;
+        pose.shZ = -0.06;
         pose.rShX = lerp(-1.55, -0.68, e);
         pose.rShZ = lerp(-0.76, 0.56, e);
         pose.swX = lerp(0.35, 0.92, e);
-        pose.swZ = lerp(0.24, -0.32, e);
+        pose.swZ = lerp(-0.58, -0.22, e);
       } else {
         const e = smoothstep((t - 1.60) / 0.66);
         pose.torsoX = 0.24 * (1 - e);
-        pose.torsoY = lerp(0.82, 0.22, e);
-        pose.lShX = -0.78;
-        pose.lShZ = -0.22;
-        pose.shY = -0.22;
+        pose.torsoY = lerp(0.82, -0.18, e);
+        pose.lShX = -0.58;
+        pose.lShY = -0.18;
+        pose.lShZ = 0.08;
+        pose.shX = 0.56;
+        pose.shY = 0.12;
+        pose.shZ = -0.06;
         pose.rShX = lerp(-0.68, -0.28, e);
         pose.rShZ = lerp(0.56, -0.36, e);
         pose.swX = lerp(0.92, 0.45, e);
-        pose.swZ = -0.32 * (1 - e);
+        pose.swZ = -0.22 * (1 - e);
       }
     } else if (this.currentAttack === 'AXE_CLEAVE') {
-      if (t < 0.94) this._poseSlash1(pose, t, 0.60, 0.84, 0.60, 0.10);
-      else this._poseOverheadSlam(pose, t - 0.94, 0.34, 0.60, 0.70);
+      pose.shX = 0.32;
+      if (t < 0.94) {
+        this._poseSlash1(pose, t, 0.60, 0.84, 0.60, 0.10);
+        // Align frost greataxe cutting edge cleanly along the diagonal-horizontal sweep arc!
+        if (t < 0.60) pose.swZ = -0.58 * smoothstep(t / 0.60);
+        else if (t <= 0.84) pose.swZ = lerp(-0.58, -0.22, smoothstep((t - 0.60) / 0.24));
+        else pose.swZ = lerp(-0.22, -0.52, smoothstep((t - 0.84) / 0.10));
+      } else {
+        const t2 = t - 0.94;
+        this._poseOverheadSlam(pose, t2, 0.34, 0.60, 0.70);
+        if (t2 < 0.34) pose.swZ = lerp(-0.52, -Math.PI * 0.5, smoothstep(t2 / 0.34));
+      }
     } else if (this.currentAttack === 'SHIELD_BASH') {
       if (t < 0.54) {
         const e = smoothstep(t / 0.54);
-        pose.torsoY = lerp(0.22, 0.55, e);
-        pose.torsoX = 0.18 * e;
-        pose.lShX = lerp(-0.78, -1.35, e);
-        pose.lShZ = lerp(-0.22, -0.62, e);
+        pose.torsoY = lerp(-0.18, -0.48, e);
+        pose.torsoX = 0.16 * e;
+        pose.lShX = lerp(-0.58, -1.20, e);
+        pose.lShY = lerp(-0.18, -0.42, e);
+        pose.lShZ = lerp(0.08, -0.34, e);
+        pose.shX = lerp(0.56, 1.12, e);
+        pose.shY = lerp(0.12, 0.34, e);
+        pose.shZ = lerp(-0.06, 0.16, e);
       } else if (t <= 0.84) {
         const e = smoothstep((t - 0.54) / 0.30);
-        pose.torsoY = lerp(0.55, -0.42, e);
-        pose.torsoX = lerp(0.18, 0.32, e);
-        pose.lShX = lerp(-1.35, -1.52, e);
-        pose.lShZ = lerp(-0.62, 0.28, e);
+        pose.torsoY = lerp(-0.48, 0.28, e);
+        pose.torsoX = lerp(0.16, 0.32, e);
+        pose.lShX = lerp(-1.20, -1.42, e);
+        pose.lShY = lerp(-0.42, -0.18, e);
+        pose.lShZ = lerp(-0.34, 0.12, e);
+        pose.shX = lerp(1.12, 1.32, e);
+        pose.shY = lerp(0.34, 0.10, e);
+        pose.shZ = lerp(0.16, -0.04, e);
       } else {
         const e = smoothstep((t - 0.84) / 0.74);
-        pose.torsoY = lerp(-0.42, 0.22, e);
+        pose.torsoY = lerp(0.28, -0.18, e);
         pose.torsoX = 0.32 * (1 - e);
-        pose.lShX = lerp(-1.52, -0.78, e);
-        pose.lShZ = lerp(0.28, -0.22, e);
+        pose.lShX = lerp(-1.42, -0.58, e);
+        pose.lShY = -0.18;
+        pose.lShZ = lerp(0.12, 0.08, e);
+        pose.shX = lerp(1.32, 0.56, e);
+        pose.shY = lerp(0.10, 0.12, e);
+        pose.shZ = lerp(-0.04, -0.06, e);
       }
     } else if (this.currentAttack === 'FROST_SPIKES') {
+      pose.shX = 0.32;
       this._posePlungeGround(pose, t, 0.58, 0.84, 0.86);
     } else if (this.currentAttack === 'GLACIAL_WAVE') {
+      pose.shX = 0.32;
       this._poseSlash1(pose, t, 0.58, 0.84, 0.58, 0.68);
+      // Align greataxe blade cleanly along the sweeping glacial wave arc!
+      if (t < 0.58) pose.swZ = -0.58 * smoothstep(t / 0.58);
+      else if (t <= 0.84) pose.swZ = lerp(-0.58, -0.22, smoothstep((t - 0.58) / 0.26));
+      else pose.swZ = -0.22 * (1 - smoothstep((t - 0.84) / 0.68));
     }
   }
 }

@@ -83,6 +83,11 @@ function loadLang() {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved && COPY[saved]) return saved;
+    const ekRaw = window.localStorage.getItem('ember_knight_settings_v1');
+    if (ekRaw) {
+      const ekLang = JSON.parse(ekRaw)?.lang;
+      if (ekLang && COPY[ekLang]) return ekLang;
+    }
   } catch {
     // ignore storage restrictions
   }

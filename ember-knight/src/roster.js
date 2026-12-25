@@ -241,15 +241,29 @@ export function isBossRushUnlocked(progress = loadProgress()) {
   return BOSS_ROSTER.every((b) => progress.defeated.includes(b.id));
 }
 
+const HUB_LANG_KEY = 'games_hub_lang_v1';
+const VALID_LANGS = ['zh-Hant', 'en', 'ja'];
+
 export function loadSettings() {
   try {
+    const hubLang = window.localStorage.getItem(HUB_LANG_KEY);
     const raw = window.localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) {
+      return {
+        ...DEFAULT_SETTINGS,
+        lang: VALID_LANGS.includes(hubLang) ? hubLang : DEFAULT_SETTINGS.lang,
+      };
+    }
     const parsed = JSON.parse(raw);
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
-      lang: ['zh-Hant', 'en', 'ja'].includes(parsed.lang) ? parsed.lang : DEFAULT_SETTINGS.lang,
+      // Prefer shared Hub language key whenever valid (saveSettings keeps both keys mirrored!)
+      lang: VALID_LANGS.includes(hubLang)
+        ? hubLang
+        : VALID_LANGS.includes(parsed.lang)
+        ? parsed.lang
+        : DEFAULT_SETTINGS.lang,
       bgmEnabled: Boolean(parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled),
       bgmVolume: Math.max(0, Math.min(100, Number(parsed.bgmVolume ?? DEFAULT_SETTINGS.bgmVolume))),
       sfxEnabled: Boolean(parsed.sfxEnabled ?? DEFAULT_SETTINGS.sfxEnabled),
@@ -269,6 +283,9 @@ export function loadSettings() {
 export function saveSettings(settings) {
   try {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    if (VALID_LANGS.includes(settings?.lang)) {
+      window.localStorage.setItem(HUB_LANG_KEY, settings.lang);
+    }
   } catch {
     // Ignore storage errors
   }

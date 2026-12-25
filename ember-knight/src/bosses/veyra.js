@@ -507,7 +507,7 @@ export class VeyraController {
 
   _tryBladeSegmentHit(
     player,
-    { useDagger = false, radius = 0.78, damage, staminaDrain, parryable = true, knockback = 2.0 },
+    { useDagger = false, radius = 0.78, damage, staminaDrain, parryable = true, knockback = 2.0, frost = 0 },
     callbacks,
     dt = 0
   ) {
@@ -547,7 +547,7 @@ export class VeyraController {
     if (!hit) return false;
 
     const result = player.receiveBossAttack(
-      { damage, staminaDrain, parryable, fire: false, knockback },
+      { damage, staminaDrain, parryable, fire: false, knockback, frost },
       this,
       callbacks
     );
@@ -578,7 +578,7 @@ export class VeyraController {
         trail = true;
         this.pos.addScaledVector(fwd, 4.8 * dt);
         if (t >= 0.49 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.84, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.84, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true, frost: p2 ? 22 : 0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -595,7 +595,7 @@ export class VeyraController {
       if (t >= 0.94 && t <= 1.14) {
         this.pos.addScaledVector(fwd, 5.2 * dt);
         if (t >= 0.97 && !this.swingFlags.h2) {
-          if (this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.86, damage: p2 ? 145 : 120, staminaDrain: 22, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.86, damage: p2 ? 145 : 120, staminaDrain: 22, parryable: true, frost: p2 ? 22 : 0 }, callbacks, dt)) {
             this.swingFlags.h2 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -613,7 +613,7 @@ export class VeyraController {
         trail = true;
         this.pos.addScaledVector(fwd, 13.5 * dt);
         if (t >= 1.55 && !this.swingFlags.h3) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.64, damage: p2 ? 210 : 175, staminaDrain: 32, parryable: true, knockback: 2.8 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.64, damage: p2 ? 210 : 175, staminaDrain: 32, parryable: true, knockback: 2.8, frost: p2 ? 30 : 0 }, callbacks, dt)) {
             this.swingFlags.h3 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -661,7 +661,7 @@ export class VeyraController {
         }
         this.pos.addScaledVector(fwd, (p2 ? 20.5 : 18.0) * dt);
         if (t >= 0.89 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.62, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.0 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.62, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.0, frost: p2 ? 32 : 0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -685,8 +685,8 @@ export class VeyraController {
         trail = true;
         this.pos.addScaledVector(fwd, 10.5 * dt);
         if (t >= 0.90 && !this.swingFlags.h1) {
-          const hitR = this._tryBladeSegmentHit(player, { radius: 0.88, damage: p2 ? 245 : 210, staminaDrain: 38, parryable: true, knockback: 3.2 }, callbacks, dt);
-          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.88, damage: p2 ? 245 : 210, staminaDrain: 38, parryable: true, knockback: 3.2 }, callbacks, dt);
+          const hitR = this._tryBladeSegmentHit(player, { radius: 0.88, damage: p2 ? 245 : 210, staminaDrain: 38, parryable: true, knockback: 3.2, frost: p2 ? 34 : 0 }, callbacks, dt);
+          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.88, damage: p2 ? 245 : 210, staminaDrain: 38, parryable: true, knockback: 3.2, frost: p2 ? 34 : 0 }, callbacks, dt);
           if (hitR || hitL) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
@@ -718,6 +718,7 @@ export class VeyraController {
           this.vfx.spawnFlameWall(this.pos, fwd, {
             phase2: p2,
             damage: p2 ? 240 : 205,
+            frost: p2 ? 34 : 0,
             arenaRadius: ARENA_RADIUS - 0.9,
             ringMode: true,
             arcRadius: 2.95,
@@ -729,9 +730,9 @@ export class VeyraController {
           callbacks.onCameraShake(0.28);
         }
       }
-      if (t >= 1.62) {
+      if (t >= 2.02) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.65 : 0.88;
+        this.attackCooldown = p2 ? 0.98 : 1.24;
       }
     }
 
@@ -747,7 +748,7 @@ export class VeyraController {
         trail = true;
         const volley = (this.swingFlags.volley ??= { hit: false });
         if (t >= 0.59 && !volley.hit) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.86, damage: 200, staminaDrain: 34, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.86, damage: 200, staminaDrain: 34, parryable: true, frost: 30 }, callbacks, dt)) {
             volley.hit = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -760,6 +761,7 @@ export class VeyraController {
             innerColor: 0xf0fbff,
             sparkColor: 0x8be4ff,
             speed: 16.0,
+            frost: 30,
             volley,
           });
         }
@@ -792,7 +794,15 @@ export class VeyraController {
             if (
               this._tryBladeSegmentHit(
                 player,
-                { useDagger: c.dagger, radius: 0.92, damage: c.dmg, staminaDrain: 24, parryable: true, knockback: c.kb },
+                {
+                  useDagger: c.dagger,
+                  radius: 0.92,
+                  damage: c.dmg,
+                  staminaDrain: 24,
+                  parryable: true,
+                  knockback: c.kb,
+                  frost: p2 ? (c.key === '4' ? 30 : 20) : 0,
+                },
                 callbacks,
                 dt
               )
@@ -803,9 +813,9 @@ export class VeyraController {
           }
         }
       }
-      if (t >= 2.42) {
+      if (t >= 2.84) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.56 : 0.80;
+        this.attackCooldown = p2 ? 0.95 : 1.22;
       }
     }
 
@@ -837,6 +847,7 @@ export class VeyraController {
           innerColor: 0xf4fcff,
           sparkColor: 0xb8f0ff,
           speed: 18.2,
+          frost: p2 ? 24 : 0,
         });
       }
       if (!this.swingFlags.d2 && t >= 1.24) {
@@ -851,12 +862,13 @@ export class VeyraController {
           innerColor: 0xf4fcff,
           sparkColor: 0xc8b2ff,
           speed: 19.0,
+          frost: p2 ? 24 : 0,
         });
       }
-      if (t >= 1.88) {
+      if (t >= 2.20) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.58 : 0.82;
+        this.attackCooldown = p2 ? 0.85 : 1.08;
       }
     }
 

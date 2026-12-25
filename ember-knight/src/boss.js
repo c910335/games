@@ -365,7 +365,7 @@ export class BossController {
       }
       if (t >= 2.55) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = 1.05;
+        this.attackCooldown = 1.75;
         this.grabCooldown = 8.0;
       }
     } else if (this.state === 'CRITICAL_RECOVER') {
@@ -721,9 +721,9 @@ export class BossController {
         });
         callbacks.onCameraShake(0.42);
       }
-      if (t >= 2.08) {
+      if (t >= 2.45) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.6 : 0.85;
+        this.attackCooldown = p2 ? 0.95 : 1.25;
       }
     }
 
@@ -789,9 +789,9 @@ export class BossController {
         });
         callbacks.onCameraShake(0.24);
       }
-      if (t >= 1.66) {
+      if (t >= 2.05) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.75 : 0.98;
+        this.attackCooldown = p2 ? 1.05 : 1.32;
       }
     }
 
@@ -835,10 +835,10 @@ export class BossController {
           }
         }
       }
-      if (t >= 1.98) {
+      if (t >= 2.48) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = 0.78;
+        this.attackCooldown = 1.28;
       }
     }
 
@@ -922,9 +922,9 @@ export class BossController {
       }
 
       // Generous whiff recovery punish window if the player rolled cleanly past!
-      if (t >= 2.38) {
+      if (t >= 2.82) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.65 : 0.85;
+        this.attackCooldown = p2 ? 1.05 : 1.32;
       }
     }
 
@@ -1005,9 +1005,9 @@ export class BossController {
         this.vfx.spawnRing(imp, { color: 0xff6b22, startScale: 0.45, endScale: 4.8, life: 0.44 });
         callbacks.onCameraShake(0.42);
       }
-      if (t >= 2.08) {
+      if (t >= 2.48) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.62 : 0.86;
+        this.attackCooldown = p2 ? 1.00 : 1.28;
       }
     }
 
@@ -1478,10 +1478,10 @@ export class BossController {
           rShY = -0.47 + (0.14 - -0.47) * e;
           rShZ = -0.44 + (0.12 - -0.44) * e;
           swX = 1.72 + (0.65 - 1.72) * e;
-          swZ = -0.38 * (1 - e);
+          swZ = -0.38 + (-Math.PI * 0.5 - -0.38) * e;
           lShX = -0.25 + (-1.25 - -0.25) * e;
         } else if (t < 2.24) {
-          // Phase 2 Hit 3: Crushing centerline overhead slam planting blade onto the stones!
+          // Phase 2 Hit 3: Crushing centerline overhead slam planting blade edge onto the stones!
           const p = Math.min(1, (t - 1.88) / 0.18);
           const e = p * p * (3 - 2 * p);
           r.torso.rotation.y = 0.14 + 0.04 * e;
@@ -1490,6 +1490,7 @@ export class BossController {
           rShY = 0.14 + 0.04 * e;
           rShZ = 0.12 + 0.04 * e;
           swX = 0.65 + (0.92 - 0.65) * e;
+          swZ = -Math.PI * 0.5;
           lShX = -1.25 + (0.10 - -1.25) * e;
         } else {
           // Phase 2 Hit 3 smooth recovery pulling greatsword back up to neutral!
@@ -1501,11 +1502,12 @@ export class BossController {
           rShY = 0.18 * (1 - e);
           rShZ = 0.16 + (-0.22 - 0.16) * e;
           swX = 0.92 + (0.45 - 0.92) * e;
+          swZ = -Math.PI * 0.5 * (1 - e);
           lShX = 0.10 + (-0.25 - 0.10) * e;
         }
       } else if (this.currentAttack === 'DELAYED_SLAM') {
         if (t < 0.96) {
-          // Smoothly hoist greatsword high overhead with ominous delayed pause!
+          // Smoothly hoist greatsword high overhead with ominous delayed pause (edge aligned vertically)!
           const p = Math.min(1, t / 0.48);
           const e = p * p * (3 - 2 * p);
           const tremor = t > 0.52 ? Math.sin(t * 28) * 0.015 : 0;
@@ -1516,8 +1518,9 @@ export class BossController {
           rShZ = -0.22 + (0.12 - -0.22) * e;
           lShX = -0.25 + (-1.35 - -0.25) * e;
           swX = 0.45 + (0.65 - 0.45) * e;
+          swZ = -Math.PI * 0.5 * e;
         } else if (t < 1.38) {
-          // Explosive centerline overhead slam planting blade onto the stones!
+          // Explosive centerline overhead slam planting blade edge onto the stones!
           const p = Math.min(1, (t - 0.96) / 0.18);
           const e = p * p * (3 - 2 * p);
           r.torso.rotation.y = 0.14 + 0.04 * e;
@@ -1527,6 +1530,7 @@ export class BossController {
           rShZ = 0.12 + 0.04 * e;
           lShX = -1.35 + (0.10 - -1.35) * e;
           swX = 0.65 + (0.92 - 0.65) * e;
+          swZ = -Math.PI * 0.5;
         } else {
           // Smooth recovery pulling greatsword up from the flagstones
           const p = Math.min(1, (t - 1.38) / 0.70);
@@ -1538,6 +1542,7 @@ export class BossController {
           rShZ = 0.16 + (-0.22 - 0.16) * e;
           lShX = 0.10 + (-0.25 - 0.10) * e;
           swX = 0.92 + (0.45 - 0.92) * e;
+          swZ = -Math.PI * 0.5 * (1 - e);
         }
       } else if (this.currentAttack === 'LUNGE_THRUST') {
         if (t < 0.54) {
@@ -1625,7 +1630,7 @@ export class BossController {
         }
       } else if (this.currentAttack === 'LEAP_FLAME_SLAM') {
         if (t < 0.42) {
-          // Smooth crouch coil before leaping
+          // Smooth crouch coil before leaping (twisting greatsword blade edge into vertical plane!)
           const p = t / 0.42;
           const e = p * p * (3 - 2 * p);
           r.body.position.y = 1.48 - 0.36 * e;
@@ -1638,6 +1643,7 @@ export class BossController {
           rShZ = -0.22 + (0.10 - -0.22) * e;
           lShX = -0.25 + (-0.95 - -0.25) * e;
           swX = 0.45 + (0.55 - 0.45) * e;
+          swZ = -Math.PI * 0.5 * e;
         } else if (t < 0.84) {
           // Airborne ascent & apex: hoist flaming greatsword high overhead!
           const p = (t - 0.42) / 0.42;
@@ -1653,8 +1659,9 @@ export class BossController {
           rShZ = 0.10 + 0.04 * e;
           lShX = -0.95 + (-1.45 - -0.95) * e;
           swX = 0.55 + (0.72 - 0.55) * e;
+          swZ = -Math.PI * 0.5;
         } else if (t < 1.32) {
-          // Descending flame slam planting blade cleanly onto impact crater (zero underground clip!)
+          // Descending flame slam planting blade edge cleanly onto impact crater (zero underground clip!)
           const p = Math.min(1, (t - 0.84) / 0.22);
           const e = p * p * (3 - 2 * p);
           r.body.position.y = 1.48 - 0.30 * e;
@@ -1667,6 +1674,7 @@ export class BossController {
           rShZ = 0.14 + 0.02 * e;
           lShX = -1.45 + (0.12 - -1.45) * e;
           swX = 0.72 + (0.86 - 0.72) * e;
+          swZ = -Math.PI * 0.5;
         } else {
           // Smooth rise from impact crater back to combat stance
           const p = Math.min(1, (t - 1.32) / 0.66);
@@ -1681,6 +1689,7 @@ export class BossController {
           rShZ = 0.16 + (-0.22 - 0.16) * e;
           lShX = 0.12 + (-0.25 - 0.12) * e;
           swX = 0.86 + (0.45 - 0.86) * e;
+          swZ = -Math.PI * 0.5 * (1 - e);
         }
       } else if (this.currentAttack === 'EMBER_WAVE') {
         if (t < 0.62) {
@@ -1817,6 +1826,7 @@ export class BossController {
           rShX = -1.35 + (-2.32 - -1.35) * e;
           rShZ = 0.62 + (-0.22 - 0.62) * e;
           swX = 0.72 + (-0.08 - 0.72) * e;
+          swZ = -Math.PI * 0.5 * e;
           lShX = -0.25 + (-1.55 - -0.25) * e;
         } else if (t < 1.34) {
           const e = smoothstep((t - 1.06) / 0.28);
@@ -1824,6 +1834,7 @@ export class BossController {
           rShX = -2.32 + (-0.78 - -2.32) * e;
           rShZ = -0.22 + (0.08 - -0.22) * e;
           swX = -0.08 + (0.82 - -0.08) * e;
+          swZ = -Math.PI * 0.5;
           lShX = -1.55 + (-0.55 - -1.55) * e;
         } else {
           const e = smoothstep((t - 1.34) / 0.74);
@@ -1831,6 +1842,7 @@ export class BossController {
           rShX = -0.78 + (-0.32 - -0.78) * e;
           rShZ = 0.08 + (-0.22 - 0.08) * e;
           swX = 0.82 + (0.45 - 0.82) * e;
+          swZ = -Math.PI * 0.5 * (1 - e);
           lShX = -0.55 + (-0.25 - -0.55) * e;
         }
       }

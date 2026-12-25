@@ -191,10 +191,10 @@ export class AureliaController extends BaseBossController {
           this.vfx.spawnRing(this.pos, { color: 0xffdc66, startScale: 0.4, endScale: 4.2, life: 0.4 });
         }
       }
-      if (t >= 3.05) {
+      if (t >= 3.58) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.92;
+        this.attackCooldown = this.phase >= 3 ? 1.08 : p2 ? 1.22 : 1.45;
       }
     } else if (this.currentAttack === 'HALBERD_JUDGMENT') {
       const hits = [
@@ -271,9 +271,9 @@ export class AureliaController extends BaseBossController {
           callbacks.onCameraShake(0.35);
         }
       }
-      if (t >= 1.70) {
+      if (t >= 2.12) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.92;
+        this.attackCooldown = p2 ? 1.02 : 1.28;
       }
     } else if (this.currentAttack === 'HOLY_WAVE') {
       if (t < 0.52) this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
@@ -412,9 +412,9 @@ export class AureliaController extends BaseBossController {
           }
         }
       }
-      if (t >= 3.12) {
+      if (t >= 3.62) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.68 : 0.92;
+        this.attackCooldown = p2 ? 1.10 : 1.38;
       }
     }
     return trail;

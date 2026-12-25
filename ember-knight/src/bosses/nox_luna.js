@@ -181,7 +181,7 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 5.2 * dt);
         if (t >= 0.48 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.88, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.88, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true, bleed: p2 ? 24 : 0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -197,7 +197,7 @@ export class NoxLunaController extends BaseBossController {
       if (t >= 0.90 && t <= 1.10) {
         this.pos.addScaledVector(fwd, 5.6 * dt);
         if (t >= 0.94 && !this.swingFlags.h2) {
-          if (this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.88, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.88, damage: p2 ? 155 : 130, staminaDrain: 24, parryable: true, bleed: p2 ? 24 : 0 }, callbacks, dt)) {
             this.swingFlags.h2 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -214,7 +214,7 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 12.5 * dt);
         if (t >= 1.51 && !this.swingFlags.h3) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.72, damage: p2 ? 205 : 170, staminaDrain: 32, parryable: true, knockback: 2.8 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.72, damage: p2 ? 205 : 170, staminaDrain: 32, parryable: true, knockback: 2.8, bleed: p2 ? 32 : 0 }, callbacks, dt)) {
             this.swingFlags.h3 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -235,7 +235,7 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 19.0 * dt);
         if (t >= 0.58 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.64, damage: p2 ? 215 : 185, staminaDrain: 34, parryable: true, knockback: 3.0 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.64, damage: p2 ? 215 : 185, staminaDrain: 34, parryable: true, knockback: 3.0, bleed: p2 ? 34 : 0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -256,17 +256,17 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 7.2 * dt);
         if (t >= 0.88 && !this.swingFlags.h1) {
-          const hitR = this._tryBladeSegmentHit(player, { radius: 0.92, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.2 }, callbacks, dt);
-          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.92, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.2 }, callbacks, dt);
+          const hitR = this._tryBladeSegmentHit(player, { radius: 0.92, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.2, bleed: p2 ? 38 : 0 }, callbacks, dt);
+          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.92, damage: p2 ? 235 : 195, staminaDrain: 36, parryable: true, knockback: 3.2, bleed: p2 ? 38 : 0 }, callbacks, dt);
           if (hitR || hitL) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
         }
       }
-      if (t >= 1.84) {
+      if (t >= 2.28) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.62 : 0.86;
+        this.attackCooldown = p2 ? 0.98 : 1.24;
       }
     } else if (this.currentAttack === 'SHADOW_CROSS_STEP') {
       // Swift curved flanking shadow-step -> inward void slash -> reverse twin X-cleave!
@@ -292,7 +292,7 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 8.2 * dt);
         if (t >= 0.56 && !this.swingFlags.h1) {
-          if (this._tryBladeSegmentHit(player, { radius: 0.94, damage: p2 ? 185 : 155, staminaDrain: 28, parryable: true, knockback: 1.4 }, callbacks, dt)) {
+          if (this._tryBladeSegmentHit(player, { radius: 0.94, damage: p2 ? 185 : 155, staminaDrain: 28, parryable: true, knockback: 1.4, bleed: p2 ? 26 : 0 }, callbacks, dt)) {
             this.swingFlags.h1 = true;
             if (this.state !== 'ATTACK') return false;
           }
@@ -308,17 +308,17 @@ export class NoxLunaController extends BaseBossController {
         trail = true;
         this.pos.addScaledVector(fwd, 9.5 * dt);
         if (t >= 1.12 && !this.swingFlags.h2) {
-          const hitR = this._tryBladeSegmentHit(player, { radius: 0.96, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.2 }, callbacks, dt);
-          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.96, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.2 }, callbacks, dt);
+          const hitR = this._tryBladeSegmentHit(player, { radius: 0.96, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.2, bleed: p2 ? 34 : 0 }, callbacks, dt);
+          const hitL = !hitR && this._tryBladeSegmentHit(player, { useDagger: true, radius: 0.96, damage: p2 ? 225 : 190, staminaDrain: 34, parryable: true, knockback: 3.2, bleed: p2 ? 34 : 0 }, callbacks, dt);
           if (hitR || hitL) {
             this.swingFlags.h2 = true;
             if (this.state !== 'ATTACK') return false;
           }
         }
       }
-      if (t >= 1.98) {
+      if (t >= 2.38) {
         this.state = 'NEUTRAL';
-        this.attackCooldown = p2 ? 0.58 : 0.82;
+        this.attackCooldown = p2 ? 0.92 : 1.18;
       }
     }
     return trail;
