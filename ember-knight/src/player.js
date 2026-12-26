@@ -19,10 +19,10 @@ export class PlayerController {
     this.maxFlasks = 3;
     this.incomingDamageMult = 1.0;
 
-    // Single source of truth for Parry timing (60fps frame-tuned: 10f startup 0.167s, 12f active 0.200s -> 0.367s, 0.253s recovery)
-    this.parryStartup = 0.167;
-    this.parryActiveEnd = 0.367;
-    this.parryDuration = 0.62;
+    // Single source of truth for Parry timing (60fps frame-tuned: 8f startup 0.133s, 12f active 0.200s -> 0.333s, 0.257s recovery)
+    this.parryStartup = 0.133;
+    this.parryActiveEnd = 0.333;
+    this.parryDuration = 0.59;
 
     this.reset();
   }
@@ -1858,7 +1858,7 @@ export class PlayerController {
       const dur = this.parryDuration;
 
       if (st < start) {
-        // Startup (10f): briskly raise shield upright across right-chest with FRONT FACE 100% straight forward (early partial block!), then hold coiled!
+        // Startup (8f): briskly raise shield upright across right-chest with FRONT FACE 100% straight forward (early partial block!), then hold coiled!
         const p = Math.min(1, st / (start * 0.45));
         const ease = 1 - (1 - p) * (1 - p);
         torsoY = -0.62 * ease;

@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS = {
   bloom: true,
   reducedShake: false,
   gamepadRumble: true,
-  difficulty: 'normal', // 'easy' (1.0x HP) | 'normal' (1.6x HP) | 'hard' (1.6x HP, 1.6x Boss DMG)
+  difficulty: 'normal', // 'easy' (1.0x HP, 1.0x DMG) | 'normal' (1.6x HP, 1.0x DMG) | 'hard' (2.0x HP, 1.6x DMG) | 'nightmare' (4.0x HP, 2.0x DMG)
 };
 
 export const BOSS_ROSTER = [
@@ -155,143 +155,281 @@ export function getNextPlayableBoss(bossId) {
   return next.implemented ? next : null;
 }
 
-export function loadProgress() {
-  const fallback = {
+export const DIFFICULTIES = ['easy', 'normal', 'hard', 'nightmare'];
+
+export function normalizeDifficulty(difficulty) {
+  return DIFFICULTIES.includes(difficulty) ? difficulty : 'normal';
+}
+
+const VALID_BOSS_IDS = new Set(BOSS_ROSTER.map((b) => b.id));
+
+function createEmptySlot() {
+  return {
     defeated: [],
-    hardDefeated: [],
     bestTimes: {},
-    bestTimesByDiff: { easy: {}, normal: {}, hard: {} },
     noHit: [],
     noFlask: [],
     bossRushBest: null,
-    bossRushBestByDiff: {},
     bossRushNoHit: false,
-    bossRushHard: false,
+  };
+}
+
+function sanitizeSlot(raw) {
+  const slot = createEmptySlot();
+  if (!raw || typeof raw !== 'object') return slot;
+  if (Array.isArray(raw.defeated)) {
+    slot.defeated = [...new Set(raw.defeated.filter((id) => VALID_BOSS_IDS.has(id)))];
+  }
+  const defeatedSet = new Set(slot.defeated);
+  if (raw.bestTimes && typeof raw.bestTimes === 'object') {
+    for (const [id, val] of Object.entries(raw.bestTimes)) {
+      if (VALID_BOSS_IDS.has(id) && typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+        slot.bestTimes[id] = val;
+      }
+    }
+  }
+  if (Array.isArray(raw.noHit)) {
+    slot.noHit = [...new Set(raw.noHit.filter((id) => defeatedSet.has(id)))];
+  }
+  if (Array.isArray(raw.noFlask)) {
+    slot.noFlask = [...new Set(raw.noFlask.filter((id) => defeatedSet.has(id)))];
+  }
+  if (typeof raw.bossRushBest === 'number' && Number.isFinite(raw.bossRushBest) && raw.bossRushBest >= 0) {
+    slot.bossRushBest = raw.bossRushBest;
+  }
+  slot.bossRushNoHit = slot.bossRushBest !== null && Boolean(raw.bossRushNoHit);
+  return slot;
+}
+
+function isSlotEmpty(slot) {
+  return (
+    slot.defeated.length === 0 &&
+    Object.keys(slot.bestTimes).length === 0 &&
+    slot.noHit.length === 0 &&
+    slot.noFlask.length === 0 &&
+    slot.bossRushBest === null &&
+    !slot.bossRushNoHit
+  );
+}
+
+export function loadAllProgress() {
+  const fallback = {
+    version: 2,
+    nightmareUnlocked: false,
+    byDifficulty: {
+      easy: createEmptySlot(),
+      normal: createEmptySlot(),
+      hard: createEmptySlot(),
+      nightmare: createEmptySlot(),
+    },
   };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+
+    if (parsed.byDifficulty && typeof parsed.byDifficulty === 'object') {
+      const byDifficulty = {
+        easy: sanitizeSlot(parsed.byDifficulty.easy),
+        normal: sanitizeSlot(parsed.byDifficulty.normal),
+        hard: sanitizeSlot(parsed.byDifficulty.hard),
+        nightmare: sanitizeSlot(parsed.byDifficulty.nightmare),
+      };
+      const unlocked =
+        Boolean(parsed.nightmareUnlocked) ||
+        BOSS_ROSTER.every((b) => byDifficulty.normal.defeated.includes(b.id)) ||
+        BOSS_ROSTER.every((b) => byDifficulty.hard.defeated.includes(b.id)) ||
+        byDifficulty.nightmare.defeated.length > 0;
+      return {
+        version: 2,
+        nightmareUnlocked: unlocked,
+        byDifficulty,
+      };
+    }
+
+    // Migrate legacy v1.0.0 / v1.1.0 flat saves into independent per-difficulty slots
     const byDiff = parsed.bestTimesByDiff && typeof parsed.bestTimesByDiff === 'object' ? parsed.bestTimesByDiff : null;
-    const legacyBestTimes = parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {};
-    const normalTimes =
-      byDiff && byDiff.normal && typeof byDiff.normal === 'object'
-        ? { ...byDiff.normal }
-        : { ...legacyBestTimes };
     const rushByDiff =
-      parsed.bossRushBestByDiff && typeof parsed.bossRushBestByDiff === 'object'
-        ? { ...parsed.bossRushBestByDiff }
-        : typeof parsed.bossRushBest === 'number'
-        ? { normal: parsed.bossRushBest }
-        : {};
+      parsed.bossRushBestByDiff && typeof parsed.bossRushBestByDiff === 'object' ? parsed.bossRushBestByDiff : null;
+    const legacyBest = parsed.bestTimes && typeof parsed.bestTimes === 'object' ? parsed.bestTimes : {};
+    const legacyDefeated = Array.isArray(parsed.defeated) ? parsed.defeated : [];
+
+    const easyBest = byDiff?.easy && typeof byDiff.easy === 'object' ? byDiff.easy : {};
+    const hardBest = byDiff?.hard && typeof byDiff.hard === 'object' ? byDiff.hard : {};
+    const normalBest = byDiff?.normal && typeof byDiff.normal === 'object' ? byDiff.normal : legacyBest;
+
+    const easyDefeated = Object.keys(easyBest);
+    const hardDefeated = [
+      ...new Set([...(Array.isArray(parsed.hardDefeated) ? parsed.hardDefeated : []), ...Object.keys(hardBest)]),
+    ];
+    const easyOnlyOrHard = new Set([...easyDefeated, ...hardDefeated]);
+    const normalDefeated = byDiff
+      ? [...new Set([...Object.keys(normalBest), ...legacyDefeated.filter((id) => !easyOnlyOrHard.has(id))])]
+      : legacyDefeated;
+
+    const easyRushBest = typeof rushByDiff?.easy === 'number' ? rushByDiff.easy : null;
+    const hardRushBest = typeof rushByDiff?.hard === 'number' ? rushByDiff.hard : null;
+    const normalRushBest =
+      typeof rushByDiff?.normal === 'number'
+        ? rushByDiff.normal
+        : easyRushBest === null && hardRushBest === null && typeof parsed.bossRushBest === 'number'
+        ? parsed.bossRushBest
+        : null;
+
+    const normalSet = new Set(normalDefeated);
+    const hardSet = new Set(hardDefeated);
+    const easySet = new Set(easyDefeated);
+    const routeBadges = (list) => {
+      const out = { easy: [], normal: [], hard: [] };
+      if (!Array.isArray(list)) return out;
+      for (const id of list) {
+        if (normalSet.has(id)) out.normal.push(id);
+        else if (hardSet.has(id)) out.hard.push(id);
+        else if (easySet.has(id)) out.easy.push(id);
+      }
+      return out;
+    };
+    const routedNoHit = routeBadges(parsed.noHit);
+    const routedNoFlask = routeBadges(parsed.noFlask);
+    const legacyRushNoHit = Boolean(parsed.bossRushNoHit);
+    const normalRushNoHit = legacyRushNoHit && normalRushBest !== null;
+    const hardRushNoHit = legacyRushNoHit && !normalRushNoHit && hardRushBest !== null;
+    const easyRushNoHit = legacyRushNoHit && !normalRushNoHit && !hardRushNoHit && easyRushBest !== null;
+
+    const migrated = {
+      easy: sanitizeSlot({
+        defeated: easyDefeated,
+        bestTimes: easyBest,
+        noHit: routedNoHit.easy,
+        noFlask: routedNoFlask.easy,
+        bossRushBest: easyRushBest,
+        bossRushNoHit: easyRushNoHit,
+      }),
+      normal: sanitizeSlot({
+        defeated: normalDefeated,
+        bestTimes: normalBest,
+        noHit: routedNoHit.normal,
+        noFlask: routedNoFlask.normal,
+        bossRushBest: normalRushBest,
+        bossRushNoHit: normalRushNoHit,
+      }),
+      hard: sanitizeSlot({
+        defeated: hardDefeated,
+        bestTimes: hardBest,
+        noHit: routedNoHit.hard,
+        noFlask: routedNoFlask.hard,
+        bossRushBest: hardRushBest,
+        bossRushNoHit: hardRushNoHit,
+      }),
+      nightmare: createEmptySlot(),
+    };
+    const migratedNightmareUnlocked =
+      BOSS_ROSTER.every((b) => migrated.normal.defeated.includes(b.id)) ||
+      BOSS_ROSTER.every((b) => migrated.hard.defeated.includes(b.id));
+
     return {
-      defeated: Array.isArray(parsed.defeated) ? parsed.defeated : [],
-      hardDefeated: Array.isArray(parsed.hardDefeated) ? parsed.hardDefeated : [],
-      bestTimes: legacyBestTimes,
-      bestTimesByDiff: {
-        easy: byDiff?.easy && typeof byDiff.easy === 'object' ? { ...byDiff.easy } : {},
-        normal: normalTimes,
-        hard: byDiff?.hard && typeof byDiff.hard === 'object' ? { ...byDiff.hard } : {},
-      },
-      noHit: Array.isArray(parsed.noHit) ? parsed.noHit : [],
-      noFlask: Array.isArray(parsed.noFlask) ? parsed.noFlask : [],
-      bossRushBest: typeof parsed.bossRushBest === 'number' ? parsed.bossRushBest : null,
-      bossRushBestByDiff: rushByDiff,
-      bossRushNoHit: Boolean(parsed.bossRushNoHit),
-      bossRushHard: Boolean(parsed.bossRushHard),
+      version: 2,
+      nightmareUnlocked: migratedNightmareUnlocked,
+      byDifficulty: migrated,
     };
   } catch {
     return fallback;
   }
 }
 
-export function saveProgress(progress) {
+export function isNightmareUnlocked(allProgress = loadAllProgress()) {
+  if (!allProgress?.byDifficulty) return false;
+  if (allProgress.nightmareUnlocked) return true;
+  const { normal, hard, nightmare } = allProgress.byDifficulty;
+  return (
+    BOSS_ROSTER.every((b) => normal.defeated.includes(b.id)) ||
+    BOSS_ROSTER.every((b) => hard.defeated.includes(b.id)) ||
+    nightmare.defeated.length > 0
+  );
+}
+
+export function getAvailableDifficulties(allProgress = loadAllProgress()) {
+  return isNightmareUnlocked(allProgress) ? DIFFICULTIES : ['easy', 'normal', 'hard'];
+}
+
+export function saveAllProgress(allProgress) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    const unlocked = isNightmareUnlocked(allProgress);
+    const allEmpty = DIFFICULTIES.every((d) => isSlotEmpty(allProgress.byDifficulty[d]));
+    if (allEmpty && !unlocked) {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ version: 2, nightmareUnlocked: unlocked, byDifficulty: allProgress.byDifficulty })
+      );
+    }
   } catch {
     // Ignore storage quota / privacy mode errors
   }
 }
 
-export function resetProgress() {
-  const empty = {
-    defeated: [],
-    hardDefeated: [],
-    bestTimes: {},
-    bestTimesByDiff: { easy: {}, normal: {}, hard: {} },
-    noHit: [],
-    noFlask: [],
-    bossRushBest: null,
-    bossRushBestByDiff: {},
-    bossRushNoHit: false,
-    bossRushHard: false,
-  };
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
-  return empty;
+export function loadProgress(difficulty = 'normal') {
+  const diff = normalizeDifficulty(difficulty);
+  return loadAllProgress().byDifficulty[diff];
+}
+
+export function saveProgress(progress, difficulty = 'normal') {
+  const diff = normalizeDifficulty(difficulty);
+  const all = loadAllProgress();
+  all.byDifficulty[diff] = sanitizeSlot(progress);
+  saveAllProgress(all);
+}
+
+export function resetProgress(difficulty = 'normal') {
+  const diff = normalizeDifficulty(difficulty);
+  const all = loadAllProgress();
+  all.byDifficulty[diff] = createEmptySlot();
+  saveAllProgress(all);
+  return all.byDifficulty[diff];
 }
 
 export function markBossDefeated(bossId, timeSec, { noHit = false, noFlask = false, difficulty = 'normal' } = {}) {
-  const prog = loadProgress();
-  const diff = ['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal';
+  const diff = normalizeDifficulty(difficulty);
+  const all = loadAllProgress();
+  const slot = all.byDifficulty[diff];
   const rounded = Number(timeSec.toFixed(1));
-  if (!prog.defeated.includes(bossId)) {
-    prog.defeated.push(bossId);
+  if (!slot.defeated.includes(bossId)) {
+    slot.defeated.push(bossId);
   }
-  if (diff === 'hard' && !prog.hardDefeated.includes(bossId)) {
-    prog.hardDefeated.push(bossId);
+  if (typeof slot.bestTimes[bossId] !== 'number' || rounded < slot.bestTimes[bossId]) {
+    slot.bestTimes[bossId] = rounded;
   }
-  const diffMap = prog.bestTimesByDiff[diff] || (prog.bestTimesByDiff[diff] = {});
-  if (typeof diffMap[bossId] !== 'number' || rounded < diffMap[bossId]) {
-    diffMap[bossId] = rounded;
+  if (noHit && !slot.noHit.includes(bossId)) {
+    slot.noHit.push(bossId);
   }
-  // Recompute summary bestTimes[bossId] from Standard/Hard clears whenever any exist
-  // (Easy clears never overwrite Standard/Hard or legacy records!).
-  const nonEasy = [prog.bestTimesByDiff.normal?.[bossId], prog.bestTimesByDiff.hard?.[bossId]].filter(
-    (v) => typeof v === 'number'
-  );
-  if (nonEasy.length > 0) {
-    prog.bestTimes[bossId] = Math.min(...nonEasy);
-  } else if (typeof prog.bestTimesByDiff.easy?.[bossId] === 'number') {
-    prog.bestTimes[bossId] = prog.bestTimesByDiff.easy[bossId];
+  if (noFlask && !slot.noFlask.includes(bossId)) {
+    slot.noFlask.push(bossId);
   }
-  if (noHit && !prog.noHit.includes(bossId)) {
-    prog.noHit.push(bossId);
+  if (
+    diff === 'nightmare' ||
+    ((diff === 'normal' || diff === 'hard') && BOSS_ROSTER.every((b) => slot.defeated.includes(b.id)))
+  ) {
+    all.nightmareUnlocked = true;
   }
-  if (noFlask && !prog.noFlask.includes(bossId)) {
-    prog.noFlask.push(bossId);
-  }
-  saveProgress(prog);
-  return prog;
+  saveAllProgress(all);
+  return slot;
 }
 
 export function markBossRushComplete(totalTimeSec, { noHit = false, difficulty = 'normal' } = {}) {
-  const prog = loadProgress();
-  const diff = ['easy', 'normal', 'hard'].includes(difficulty) ? difficulty : 'normal';
+  const diff = normalizeDifficulty(difficulty);
+  const all = loadAllProgress();
+  const slot = all.byDifficulty[diff];
   const rounded = Number(totalTimeSec.toFixed(1));
-  const prevDiffBest = prog.bossRushBestByDiff[diff];
-  if (typeof prevDiffBest !== 'number' || rounded < prevDiffBest) {
-    prog.bossRushBestByDiff[diff] = rounded;
-  }
-  const nonEasyRush = [prog.bossRushBestByDiff.normal, prog.bossRushBestByDiff.hard].filter(
-    (v) => typeof v === 'number'
-  );
-  if (nonEasyRush.length > 0) {
-    prog.bossRushBest = Math.min(...nonEasyRush);
-  } else if (typeof prog.bossRushBestByDiff.easy === 'number') {
-    prog.bossRushBest = prog.bossRushBestByDiff.easy;
+  if (typeof slot.bossRushBest !== 'number' || rounded < slot.bossRushBest) {
+    slot.bossRushBest = rounded;
   }
   if (noHit) {
-    prog.bossRushNoHit = true;
+    slot.bossRushNoHit = true;
   }
-  if (diff === 'hard') {
-    prog.bossRushHard = true;
-  }
-  saveProgress(prog);
-  return prog;
+  saveAllProgress(all);
+  return slot;
 }
 
 export function isBossRushUnlocked(progress = loadProgress()) {
@@ -343,7 +481,7 @@ export function loadSettings() {
       bloom: Boolean(parsed.bloom ?? DEFAULT_SETTINGS.bloom),
       reducedShake: Boolean(parsed.reducedShake ?? DEFAULT_SETTINGS.reducedShake),
       gamepadRumble: Boolean(parsed.gamepadRumble ?? DEFAULT_SETTINGS.gamepadRumble),
-      difficulty: ['easy', 'normal', 'hard'].includes(parsed.difficulty) ? parsed.difficulty : 'normal',
+      difficulty: DIFFICULTIES.includes(parsed.difficulty) ? parsed.difficulty : 'normal',
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -367,5 +505,15 @@ export function isBossUnlocked(bossId, progress = loadProgress()) {
   if (!BOSS_ROSTER[idx].implemented) return false;
   if (idx === 0) return true;
   const prevId = BOSS_ROSTER[idx - 1].id;
-  return progress.defeated.includes(prevId);
+  return progress.defeated.includes(bossId) || progress.defeated.includes(prevId);
+}
+
+export function getHighestUnlockedBossId(progress = loadProgress()) {
+  let highest = BOSS_ROSTER[0].id;
+  for (const boss of BOSS_ROSTER) {
+    if (isBossUnlocked(boss.id, progress)) {
+      highest = boss.id;
+    }
+  }
+  return highest;
 }

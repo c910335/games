@@ -41,8 +41,11 @@ import {
   markBossDefeated,
   markBossRushComplete,
   isBossRushUnlocked,
+  isNightmareUnlocked,
+  getAvailableDifficulties,
   resetProgress,
   isBossUnlocked,
+  getHighestUnlockedBossId,
   loadSettings,
   saveSettings,
 } from './roster.js';
@@ -156,8 +159,11 @@ class EmberKnightGame {
     this.bossRig = this.bossRigs.ashval;
     this.sparring = new SparringController(this.dummyRig, this.vfx, this.sound, this.dummyTrail);
     this.trainingDummy = this.sparring;
-    this.progress = loadProgress();
     this.settings = loadSettings();
+    if (this.settings.difficulty === 'nightmare' && !isNightmareUnlocked()) {
+      this.settings.difficulty = 'normal';
+    }
+    this.progress = loadProgress(this.settings.difficulty);
     this.composer = null;
     this.bloomPass = null;
 
@@ -303,7 +309,7 @@ class EmberKnightGame {
 
   _refreshLocalizedUI() {
     applyStaticI18n();
-    this.hud.setDifficultyLabel(this.settings.difficulty);
+    this.hud.setDifficultyLabel(this.settings.difficulty, isNightmareUnlocked());
     if (this.mode === 'TITLE') {
       const leadEl = document.getElementById('controls-dialog-lead');
       if (leadEl) leadEl.textContent = t('dialogLeadTitle');
@@ -348,19 +354,35 @@ class EmberKnightGame {
   }
 
   _applySettings(persist = true) {
+    const nmUnlocked = isNightmareUnlocked();
+    if (this.settings.difficulty === 'nightmare' && !nmUnlocked) {
+      this.settings.difficulty = 'normal';
+    }
     if (persist) saveSettings(this.settings);
     this.bgm.setEnabled(this.settings.bgmEnabled);
     this.bgm.setVolume(this.settings.bgmVolume / 100);
     this.sound.setMuted(!this.settings.sfxEnabled);
     this.sound.setVolume(this.settings.sfxVolume / 100);
     this.hud.reducedFlash = Boolean(this.settings.reducedShake);
-    this.hud.setDifficultyLabel(this.settings.difficulty);
+    this.hud.setDifficultyLabel(this.settings.difficulty, nmUnlocked);
+    this.progress = loadProgress(this.settings.difficulty);
     if (this.mode === 'TITLE') {
-      this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
-        this.sound.unlock();
-        if (id !== this.selectedBossId) this.sound.playUiSelect();
-        this.selectBoss(id);
-      }, this.settings.difficulty);
+      clearTimeout(this._resetConfirmTimer);
+      const resetBtn = document.getElementById('reset-progress-btn');
+      if (resetBtn) {
+        resetBtn.classList.remove('confirming');
+        resetBtn.textContent = t('resetProgress');
+      }
+      if (!isBossUnlocked(this.selectedBossId, this.progress)) {
+        this.selectedBossId = getHighestUnlockedBossId(this.progress);
+        this.selectBoss(this.selectedBossId);
+      } else {
+        this.hud.renderRoster(BOSS_ROSTER, this.selectedBossId, this.progress, isBossUnlocked, (id) => {
+          this.sound.unlock();
+          if (id !== this.selectedBossId) this.sound.playUiSelect();
+          this.selectBoss(id);
+        }, this.settings.difficulty);
+      }
     }
     if (!this.settings.pointerLock) this._exitPointerLock();
 
@@ -477,9 +499,10 @@ class EmberKnightGame {
       this.camera.fov = baseFov;
       this.camera.updateProjectionMatrix();
     }
-    this.progress = loadProgress();
+    this.progress = loadProgress(this.settings.difficulty);
+    this.hud.setDifficultyLabel(this.settings.difficulty, isNightmareUnlocked());
     if (!isBossUnlocked(this.selectedBossId, this.progress)) {
-      this.selectedBossId = 'ashval';
+      this.selectedBossId = getHighestUnlockedBossId(this.progress);
     }
     this.hud.showTitle();
     this.selectBoss(this.selectedBossId);
@@ -543,7 +566,7 @@ class EmberKnightGame {
     });
 
     const cycleDifficulty = (delta = 1) => {
-      const order = ['easy', 'normal', 'hard'];
+      const order = getAvailableDifficulties();
       const curIdx = Math.max(0, order.indexOf(this.settings.difficulty));
       this.settings.difficulty = order[(curIdx + delta + order.length) % order.length];
       this._applySettings(true);
@@ -587,7 +610,7 @@ class EmberKnightGame {
         clearTimeout(this._resetConfirmTimer);
         resetProgressBtn.classList.remove('confirming');
         resetProgressBtn.textContent = t('resetProgress');
-        this.progress = resetProgress();
+        this.progress = resetProgress(this.settings.difficulty);
         this.selectedBossId = 'ashval';
         this.selectBoss('ashval');
         resetProgressBtn.blur();
@@ -1125,10 +1148,13 @@ class EmberKnightGame {
     }
     this._prevFlasks = this.player.flasks;
 
-    // Apply 3-Tier Difficulty: Easy (1.0x HP, 1.0x DMG) | Standard/Normal (1.6x HP, 1.0x DMG) | Hard (1.6x HP, 1.6x Boss DMG)
+    // Apply 4-Tier Difficulty:
+    // Easy (1.0x HP, 1.0x DMG) | Standard (1.6x HP, 1.0x DMG) | Hard (2.0x HP, 1.6x Boss DMG) | Nightmare (4.0x HP, 2.0x Boss DMG)
     const diff = this.settings.difficulty;
-    this.boss.setHpMultiplier?.(diff === 'easy' ? 1.0 : 1.6);
-    this.player.setIncomingDamageMultiplier?.(diff === 'hard' ? 1.6 : 1.0);
+    const hpMult = diff === 'nightmare' ? 4.0 : diff === 'hard' ? 2.0 : diff === 'normal' ? 1.6 : 1.0;
+    const dmgMult = diff === 'nightmare' ? 2.0 : diff === 'hard' ? 1.6 : 1.0;
+    this.boss.setHpMultiplier?.(hpMult);
+    this.player.setIncomingDamageMultiplier?.(dmgMult);
     this.boss.reset();
     this.sound.setBossProfile(meta.soundProfile);
     this._syncBossVisibility(this.selectedBossId);
@@ -2125,8 +2151,10 @@ class EmberKnightGame {
           let nextBoss = null;
           let rushOpts = null;
           let displayStats = this.stats;
+          let justUnlockedNightmare = false;
 
           if (this.pendingVictory) {
+            const wasNightmareUnlocked = isNightmareUnlocked();
             const noHit = this.stats.hitsTaken === 0;
             const noFlask = this.stats.flasksUsed === 0;
             this.progress = markBossDefeated(this.selectedBossId, this.stats.time, {
@@ -2134,6 +2162,7 @@ class EmberKnightGame {
               noFlask,
               difficulty: this.settings.difficulty,
             });
+            justUnlockedNightmare = !wasNightmareUnlocked && isNightmareUnlocked();
 
             if (this.bossRushActive) {
               this.bossRushStats.time += this.stats.time;
@@ -2170,6 +2199,7 @@ class EmberKnightGame {
           this.hud.showResult(this.pendingVictory, displayStats, nextBoss, rushOpts, {
             bossMeta: getBossMeta(this.selectedBossId),
             difficulty: this.settings.difficulty,
+            justUnlockedNightmare,
           });
           this._syncGamepadEdges();
           this.bgm.setMode(this.pendingVictory ? 'VICTORY' : 'DEFEAT');

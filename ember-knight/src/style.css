@@ -933,6 +933,12 @@ html[lang="en"] .pantheon-header-right .pantheon-progress {
   background: linear-gradient(155deg, rgba(132, 28, 32, 0.90) 52%, rgba(84, 16, 20, 0.92) 52%);
 }
 
+.difficulty-btn.nightmare-mode {
+  color: #ebd6ff;
+  border-color: #b46cff;
+  background: linear-gradient(155deg, rgba(92, 28, 138, 0.92) 52%, rgba(48, 14, 78, 0.95) 52%);
+}
+
 .souls-btn.rush-btn {
   background: linear-gradient(155deg, rgba(154, 38, 42, 0.90) 52%, rgba(86, 16, 22, 0.95) 52%);
   border-color: #f08a6c;
@@ -956,6 +962,11 @@ html[lang="en"] .pantheon-header-right .pantheon-progress {
 .badge-hard-crest {
   color: #ff8e84;
   text-shadow: 0 0 8px rgba(235, 84, 72, 0.72);
+}
+
+.badge-nightmare-crest {
+  color: #d8a6ff;
+  text-shadow: 0 0 9px rgba(180, 108, 255, 0.82);
 }
 
 .setting-label {
@@ -986,6 +997,12 @@ html[lang="en"] .pantheon-header-right .pantheon-progress {
   background: rgba(114, 24, 28, 0.85);
 }
 
+.setting-diff-pill.nightmare-mode {
+  color: #ebd6ff;
+  border-color: #b46cff;
+  background: rgba(78, 22, 118, 0.88);
+}
+
 .prestige-pill {
   display: inline-flex;
   align-items: center;
@@ -997,6 +1014,13 @@ html[lang="en"] .pantheon-header-right .pantheon-progress {
   border: 1px solid rgba(255, 215, 115, 0.65);
   clip-path: var(--chamfer-sm);
   background: linear-gradient(155deg, rgba(142, 98, 28, 0.45) 50%, rgba(88, 58, 16, 0.45) 50%);
+}
+
+.prestige-pill.nightmare-unlock {
+  color: #f0dcff;
+  border-color: rgba(188, 120, 255, 0.88);
+  background: linear-gradient(155deg, rgba(102, 34, 152, 0.78) 50%, rgba(56, 16, 92, 0.82) 50%);
+  box-shadow: 0 0 14px rgba(176, 98, 255, 0.45);
 }
 
 .dialog-header-row {
@@ -1505,6 +1529,12 @@ html[lang="en"] .pantheon-header-right .pantheon-progress {
   color: #ffc2bc;
   border-color: rgba(229, 83, 75, 0.72);
   background: rgba(98, 20, 24, 0.65);
+}
+
+.result-meta.nightmare-mode {
+  color: #ebd6ff;
+  border-color: rgba(180, 108, 255, 0.78);
+  background: rgba(72, 20, 112, 0.68);
 }
 
 .result-banner.victory .result-en {

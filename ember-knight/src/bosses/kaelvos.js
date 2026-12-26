@@ -390,26 +390,35 @@ export class KaelvosController extends BaseBossController {
         this.attackCooldown = p2 ? 0.58 : 0.80;
       }
     } else if (this.currentAttack === 'WING_GALE_SLAM') {
-      // Violent drake wing gust (unparryable close burst) -> soaring spear lightning crash!
-      if (t < 0.44) {
-        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 9);
-        if (t >= 0.16) this._showParryGlint((t - 0.16) / 0.28, true);
-      } else if (!this.swingFlags.gale && t >= 0.46) {
+      // Clear wing-raise gather -> downstroke drake wing gust (0.76s fair startup) -> soaring spear lightning crash!
+      if (t < 0.72) {
+        this.yaw = lerpAngle(this.yaw, targetYaw, dt * 8);
+        if (t >= 0.24) this._showParryGlint((t - 0.24) / 0.48, true);
+        if (t >= 0.34 && !this.swingFlags.galeWarn) {
+          this.swingFlags.galeWarn = true;
+          this.vfx.spawnRing(new THREE.Vector3(this.pos.x, 0.12, this.pos.z), {
+            color: 0xff5a3c,
+            startScale: 4.0 + this.meleeHitRadiusBonus * 0.8,
+            endScale: 0.9,
+            life: 0.42,
+          });
+        }
+      } else if (!this.swingFlags.gale && t >= 0.76) {
         this.swingFlags.gale = true;
         this.sound.playBossSwing(true, true);
-        this.vfx.spawnRing(this.pos, { color: 0x80ecff, startScale: 0.5, endScale: 5.4, life: 0.42, y: 1.0 });
+        this.vfx.spawnRing(this.pos, { color: 0x80ecff, startScale: 0.5, endScale: 4.6, life: 0.42, y: 1.0 });
         this.vfx.spawnBurst(this.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), { count: 24, color: 0xffe488, speed: 9.5, life: 0.44, size: 1.0 });
         callbacks.onCameraShake(0.36);
-        if (dist < 4.4 + this.meleeHitRadiusBonus) {
+        if (dist < 3.9 + this.meleeHitRadiusBonus) {
           player.receiveBossAttack({ damage: p2 ? 175 : 145, staminaDrain: 34, parryable: false, knockback: 1.8 }, this, callbacks);
         }
       }
-      if (t >= 0.52 && t < 1.02) {
+      if (t >= 0.84 && t < 1.44) {
         this.yaw = lerpAngle(this.yaw, targetYaw, dt * 10);
-        const hop = Math.sin(((t - 0.52) / 0.50) * Math.PI);
+        const hop = Math.sin(((t - 0.84) / 0.60) * Math.PI);
         this.pos.y = hop * 2.2;
-        if (t >= 0.76) this._showParryGlint((t - 0.76) / 0.28);
-      } else if (t >= 1.02 && t <= 1.30) {
+        if (t >= 1.14) this._showParryGlint((t - 1.14) / 0.30);
+      } else if (t >= 1.44 && t <= 1.72) {
         this.pos.y = 0;
         trail = true;
         this.pos.addScaledVector(fwd, 9.5 * dt);
@@ -417,13 +426,13 @@ export class KaelvosController extends BaseBossController {
           this.swingFlags.s2 = true;
           this.sound.playBossSwing(true, true);
         }
-        if (t >= 1.06 && !this.swingFlags.h2) {
+        if (t >= 1.48 && !this.swingFlags.h2) {
           if (this._tryBladeSegmentHit(player, { radius: 1.08, damage: p3 ? 285 : p2 ? 260 : 220, staminaDrain: 44, parryable: true, knockback: 3.8 }, callbacks, dt)) {
             this.swingFlags.h2 = true;
             if (this.state !== 'ATTACK') return false;
           }
         }
-        if (t >= 1.24 && !this.swingFlags.bolt) {
+        if (t >= 1.66 && !this.swingFlags.bolt) {
           this.swingFlags.bolt = true;
           const imp = this._getBladeTipGroundPos();
           this.sound.playGroundSlam(true);
@@ -434,7 +443,7 @@ export class KaelvosController extends BaseBossController {
       } else {
         this.pos.y = 0;
       }
-      if (t >= 2.48) {
+      if (t >= 2.90) {
         this.pos.y = 0;
         this.state = 'NEUTRAL';
         this.attackCooldown = p2 ? 1.06 : 1.34;
@@ -554,26 +563,48 @@ export class KaelvosController extends BaseBossController {
       pose.wingSpread = 0.88;
       pose.wingFlap = -0.45;
     } else if (this.currentAttack === 'WING_GALE_SLAM') {
-      if (t < 0.52) {
-        const e = smoothstep(t / 0.46);
-        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.26, e);
-        pose.torsoX = lerp(0, -0.28, e);
+      if (t < 0.54) {
+        // Clear wing-raise gather telegraph before blasting!
+        const e = smoothstep(t / 0.54);
+        pose.bodyY = lerp(this.baseBodyY, this.baseBodyY + 0.28, e);
+        pose.torsoX = lerp(0, -0.30, e);
         pose.leftLegX = 0.35 * e;
         pose.rightLegX = 0.48 * e;
-        pose.wingSpread = lerp(0.3, 1.28, e);
-        pose.wingFlap = Math.sin(e * Math.PI) * 0.92;
+        pose.wingSpread = lerp(0.25, 1.38, e);
+        pose.wingFlap = lerp(0, 0.96, e);
+      } else if (t < 0.76) {
+        // Crisp violent wing downstroke right into the 0.76s gale detonation!
+        const e = smoothstep((t - 0.54) / 0.22);
+        pose.bodyY = lerp(this.baseBodyY + 0.28, this.baseBodyY + 0.06, e);
+        pose.torsoX = lerp(-0.30, 0.14, e);
+        pose.leftLegX = lerp(0.35, 0.12, e);
+        pose.rightLegX = lerp(0.48, 0.18, e);
+        pose.wingSpread = lerp(1.38, 1.10, e);
+        pose.wingFlap = lerp(0.96, -0.58, e);
+      } else if (t < 0.84) {
+        // Smooth C0 recoil bridge into the soaring hop slam
+        const e = smoothstep((t - 0.76) / 0.08);
+        pose.bodyY = lerp(this.baseBodyY + 0.06, this.baseBodyY + 0.10, e);
+        pose.torsoX = lerp(0.14, 0.06, e);
+        pose.leftLegX = lerp(0.12, 0.08, e);
+        pose.rightLegX = lerp(0.18, 0.12, e);
+        pose.wingSpread = lerp(1.10, 1.02, e);
+        pose.wingFlap = lerp(-0.58, 0, e);
       } else {
-        const lt = t - 0.52;
-        this._poseOverheadSlam(pose, lt, 0.50, 0.78, 0.72);
-        if (lt < 0.50) {
-          const rem = 1 - smoothstep(lt / 0.50);
-          pose.bodyY += 0.26 * rem;
-          pose.torsoX += -0.28 * rem;
-          pose.leftLegX += 0.35 * rem;
-          pose.rightLegX += 0.48 * rem;
+        const lt = t - 0.84;
+        this._poseOverheadSlam(pose, lt, 0.60, 0.88, 0.72);
+        if (lt < 0.30) {
+          const rem = 1 - smoothstep(lt / 0.30);
+          pose.bodyY += 0.10 * rem;
+          pose.torsoX += 0.06 * rem;
+          pose.leftLegX += 0.08 * rem;
+          pose.rightLegX += 0.12 * rem;
         }
-        pose.wingSpread = 1.02;
-        pose.wingFlap = t < 1.02 ? Math.sin(t * 16) * 0.58 : 0.1;
+        pose.wingSpread = lt < 0.60 ? 1.02 : lerp(1.02, 0.25, smoothstep((lt - 0.60) / 0.50));
+        pose.wingFlap =
+          lt < 0.60
+            ? Math.sin(lt * 16) * 0.58
+            : lerp(Math.sin(0.60 * 16) * 0.58, 0.1, smoothstep((lt - 0.60) / 0.30));
       }
     }
   }

@@ -109,21 +109,30 @@ export class HudController {
     this.introSkipHint?.classList.toggle('hidden', !visible);
   }
 
-  setDifficultyLabel(difficulty) {
+  setDifficultyLabel(difficulty, nightmareUnlocked = true) {
     const isEasy = difficulty === 'easy';
     const isHard = difficulty === 'hard';
-    const label = isEasy ? t('diffEasy') : isHard ? t('diffHard') : t('diffNormal');
+    const isNightmare = difficulty === 'nightmare';
+    const label = isEasy
+      ? t('diffEasy')
+      : isNightmare
+      ? t('diffNightmare')
+      : isHard
+      ? t('diffHard')
+      : t('diffNormal');
     if (this.difficultyToggleBtn) {
       this.difficultyToggleBtn.textContent = label;
-      this.difficultyToggleBtn.title = t('diffTooltip');
+      this.difficultyToggleBtn.title = nightmareUnlocked ? t('diffTooltip') : t('diffTooltipLocked');
       this.difficultyToggleBtn.classList.toggle('easy-mode', isEasy);
       this.difficultyToggleBtn.classList.toggle('hard-mode', isHard);
+      this.difficultyToggleBtn.classList.toggle('nightmare-mode', isNightmare);
     }
     const settingsDiffEl = document.getElementById('setting-difficulty-val');
     if (settingsDiffEl) {
       settingsDiffEl.textContent = label;
       settingsDiffEl.classList.toggle('easy-mode', isEasy);
       settingsDiffEl.classList.toggle('hard-mode', isHard);
+      settingsDiffEl.classList.toggle('nightmare-mode', isNightmare);
     }
   }
 
@@ -169,22 +178,22 @@ export class HudController {
       if (defeatedCount === 0) {
         this.resetProgressBtn.classList.remove('confirming');
         this.resetProgressBtn.textContent = t('resetProgress');
-      } else if (!this.resetProgressBtn.classList.contains('confirming')) {
-        this.resetProgressBtn.textContent = t('resetProgress');
+      } else {
+        this.resetProgressBtn.textContent = this.resetProgressBtn.classList.contains('confirming')
+          ? t('resetConfirm')
+          : t('resetProgress');
       }
     }
 
     if (this.bossRushBtn) {
       const rushUnlocked = defeatedCount >= roster.length;
       this.bossRushBtn.classList.toggle('hidden', !rushUnlocked);
-      const rushBest =
-        typeof progress.bossRushBestByDiff?.[difficulty] === 'number'
-          ? progress.bossRushBestByDiff[difficulty]
-          : progress.bossRushBest;
+      const rushBest = progress.bossRushBest;
+      const tierCrest = difficulty === 'nightmare' ? '◈' : difficulty === 'hard' ? '❖' : '';
       if (rushUnlocked && typeof rushBest === 'number') {
         const rm = Math.floor(rushBest / 60);
         const rs = Math.floor(rushBest % 60).toString().padStart(2, '0');
-        this.bossRushBtn.textContent = t('bossRushBtnBest', progress.bossRushNoHit, `${rm}:${rs}`, progress.bossRushHard);
+        this.bossRushBtn.textContent = t('bossRushBtnBest', progress.bossRushNoHit, `${rm}:${rs}`, tierCrest);
       } else {
         this.bossRushBtn.textContent = t('bossRushBtn');
       }
@@ -196,11 +205,11 @@ export class HudController {
     for (const boss of visibleRoster) {
       const defeated = progress.defeated.includes(boss.id);
       const selected = boss.id === selectedId;
-      const diffBest = progress.bestTimesByDiff?.[difficulty]?.[boss.id];
-      const best = typeof diffBest === 'number' ? diffBest : progress.bestTimes[boss.id];
-      const hasHard = Array.isArray(progress.hardDefeated) && progress.hardDefeated.includes(boss.id);
-      const hasNoHit = Array.isArray(progress.noHit) && progress.noHit.includes(boss.id);
-      const hasNoFlask = Array.isArray(progress.noFlask) && progress.noFlask.includes(boss.id);
+      const best = typeof progress.bestTimes?.[boss.id] === 'number' ? progress.bestTimes[boss.id] : null;
+      const hasNightmare = difficulty === 'nightmare' && defeated;
+      const hasHard = difficulty === 'hard' && defeated;
+      const hasNoHit = defeated && Array.isArray(progress.noHit) && progress.noHit.includes(boss.id);
+      const hasNoFlask = defeated && Array.isArray(progress.noFlask) && progress.noFlask.includes(boss.id);
       const loc = getBossLocalized(boss.id, boss);
 
       const btn = document.createElement('button');
@@ -225,17 +234,23 @@ export class HudController {
       nameSpan.className = 'boss-card-name';
       nameSpan.textContent = `${numerals[boss.index - 1] || boss.index}. ${loc.name}`;
       top.appendChild(nameSpan);
-      if (hasHard || hasNoHit || hasNoFlask) {
+      if (hasNightmare || hasHard || hasNoHit || hasNoFlask) {
         const badgeSpan = document.createElement('span');
         badgeSpan.className = 'boss-badges';
         badgeSpan.title = [
+          hasNightmare ? t('badgeNightmareClear') : '',
           hasHard ? t('badgeHardClear') : '',
           hasNoHit ? t('badgeNoHit') : '',
           hasNoFlask ? t('badgeNoFlask') : '',
         ]
           .filter(Boolean)
           .join(' • ');
-        if (hasHard) {
+        if (hasNightmare) {
+          const nmCrest = document.createElement('span');
+          nmCrest.className = 'badge-nightmare-crest';
+          nmCrest.textContent = '◈';
+          badgeSpan.appendChild(nmCrest);
+        } else if (hasHard) {
           const hardCrest = document.createElement('span');
           hardCrest.className = 'badge-hard-crest';
           hardCrest.textContent = '❖';
@@ -280,7 +295,7 @@ export class HudController {
     }
   }
 
-  showResult(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal' } = {}) {
+  showResult(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal', justUnlockedNightmare = false } = {}) {
     this.hud.classList.add('hidden');
     this.resultScreen.classList.remove('hidden');
     this.resultBanner.classList.toggle('victory', victory);
@@ -297,13 +312,21 @@ export class HudController {
     }
 
     if (this.resultMeta) {
-      const diffLabel = difficulty === 'easy' ? t('diffEasy') : difficulty === 'hard' ? t('diffHard') : t('diffNormal');
+      const diffLabel =
+        difficulty === 'easy'
+          ? t('diffEasy')
+          : difficulty === 'nightmare'
+          ? t('diffNightmare')
+          : difficulty === 'hard'
+          ? t('diffHard')
+          : t('diffNormal');
       const subject = rushOpts?.completed
         ? t('bossRushBtn')
         : bossMeta
         ? getBossLocalized(bossMeta.id, bossMeta).name
         : '';
       this.resultMeta.textContent = subject ? `${subject} • ${diffLabel}` : diffLabel;
+      this.resultMeta.classList.toggle('nightmare-mode', difficulty === 'nightmare');
       this.resultMeta.classList.toggle('hard-mode', difficulty === 'hard');
       this.resultMeta.classList.toggle('easy-mode', difficulty === 'easy');
       this.resultMeta.classList.remove('hidden');
@@ -337,6 +360,9 @@ export class HudController {
     const mins = Math.floor(stats.time / 60);
     const secs = Math.floor(stats.time % 60).toString().padStart(2, '0');
     const badges = [];
+    if (victory && justUnlockedNightmare) {
+      badges.push(`<span class="prestige-pill nightmare-unlock">◈ ${t('nightmareUnlockedBadge')}</span>`);
+    }
     if (victory && stats.hitsTaken === 0) badges.push(`<span class="prestige-pill">✦ ${t('badgeNoHit')}</span>`);
     if (victory && (stats.flasksUsed ?? 0) === 0 && !rushOpts?.active) {
       badges.push(`<span class="prestige-pill">◆ ${t('badgeNoFlask')}</span>`);
