@@ -165,6 +165,15 @@ export const STRINGS = {
     tabChangelog: '版本紀錄',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.1</span>
+        <strong class="changelog-ver-title">提示閱讀與結算介面優化</strong>
+      </div>
+      <ul>
+        <li><strong>結算畫面關卡標示</strong>：通關與失敗結算卡片上方新增關卡編號與名稱徽章（涵蓋主線關卡、每日街區天數與日期、自訂街區名稱），方便辨識與截圖留念。</li>
+        <li><strong>提示停留時間與排版</strong>：延長智慧提示顯示時間至 10～12 秒（一般提示延長至 4 秒），支援點擊提示橫幅立即收起，並優化手機多行長提示排版。</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">《城市縫合 — Cityseam》首發正式版</strong>
       </div>
@@ -487,6 +496,15 @@ export const STRINGS = {
     tabChangelog: 'Release Notes',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.1</span>
+        <strong class="changelog-ver-title">Hint Readability &amp; Result Card Polish</strong>
+      </div>
+      <ul>
+        <li><strong>Level Badge on Result Cards</strong>: Added a level ID &amp; name badge to victory and defeat cards across Campaign levels, Daily Districts (day number, district theme &amp; date), and Custom levels.</li>
+        <li><strong>Longer Hint Display &amp; Tap-to-Dismiss</strong>: Extended smart hint toast durations to 10–12 seconds (4 seconds for standard notices), added tap/click-to-dismiss on the hint banner, and improved multi-line wrapping on mobile.</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">Cityseam — Initial Release</strong>
       </div>
@@ -808,6 +826,15 @@ export const STRINGS = {
     tabSettings: '設定',
     tabChangelog: '更新履歴',
     changelogIntroHtml: `
+      <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.1</span>
+        <strong class="changelog-ver-title">ヒント表示とリザルト画面の改善</strong>
+      </div>
+      <ul>
+        <li><strong>リザルト画面にステージ番号・名前を表示</strong>：クリア／失敗カード上部にステージ番号とステージ名のバッジを追加（通常ステージ・デイリー街区の日数と日付・カスタム面すべてに対応）。</li>
+        <li><strong>ヒント表示時間の延長とタップ消去</strong>：スマートヒントの表示時間を 10〜12 秒（通常通知は 4 秒）へ延長し、バナーのタップ／クリックで即座に閉じられるように改善、スマホでの複数行折り返し表示も最適化。</li>
+      </ul>
+      <hr class="changelog-divider" />
       <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">街縫い Cityseam — 初期リリース</strong>

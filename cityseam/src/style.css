@@ -1044,6 +1044,55 @@ dialog .gp-focus {
     0 6px 16px rgba(132, 34, 28, 0.28);
 }
 
+.result-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0 auto 8px;
+  padding: 4px 12px 4px 6px;
+  background: rgba(255, 250, 238, 0.92);
+  border: 1.5px solid var(--linen-border-strong);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(90, 58, 20, 0.08);
+}
+
+.result-level-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #6b4305;
+  background: linear-gradient(180deg, #fae5ae, #e6b856);
+  border: 1px solid #b58020;
+  border-radius: 999px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+}
+
+.result-card.fail .result-level {
+  border-color: rgba(184, 75, 66, 0.42);
+}
+
+.result-card.fail .result-level-id {
+  color: #fff3f1;
+  background: linear-gradient(180deg, #d86d63, #b5453c);
+  border-color: #8f2d25;
+}
+
+.result-level-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.result-level-date {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
 .result-title {
   font-family: var(--font-display);
   font-size: 27px;
@@ -1310,6 +1359,12 @@ dialog[open]::backdrop {
   font-size: 13.5px;
   line-height: 1.65;
   color: var(--ink);
+}
+
+.changelog-divider {
+  border: 0;
+  border-top: 1.5px dashed var(--linen-border-strong);
+  margin: 12px 0;
 }
 
 .changelog-links-section {

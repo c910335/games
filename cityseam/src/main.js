@@ -138,6 +138,8 @@ const chapterTabsEl = document.getElementById('chapter-tabs');
 const levelGridEl = document.getElementById('level-grid');
 
 const resBadge = document.getElementById('result-badge');
+const resLevelId = document.getElementById('result-level-id');
+const resLevelName = document.getElementById('result-level-name');
 const resTitle = document.getElementById('result-title');
 const resSub = document.getElementById('result-sub');
 const resUnlock = document.getElementById('result-unlock');
@@ -1726,10 +1728,70 @@ function shareCustomResult() {
   }
 }
 
+let lastResultMeta = null;
+
+function updateResultLevelMeta() {
+  if (!resLevelId || !resLevelName) return;
+  const dict = t();
+  const def = getCurrentDef();
+  if (dailyLevelDef) {
+    resLevelId.textContent = `#${dailyLevelDef.dailyDayNumber}`;
+    resLevelName.textContent = '';
+    const chLabel = dict.chapters?.[dailyLevelDef.chapter] || '';
+    if (chLabel) {
+      resLevelName.append(document.createTextNode(`${chLabel} · `));
+    }
+    const dateSpan = document.createElement('span');
+    dateSpan.className = 'result-level-date';
+    dateSpan.textContent = dailyLevelDef.dailyDateKey;
+    resLevelName.append(dateSpan);
+  } else if (customLevelDef) {
+    resLevelId.textContent = def.id || 'CUSTOM';
+    resLevelName.textContent = customLevelDef.customName || dict.customLevelName;
+  } else {
+    resLevelId.textContent = def.id;
+    resLevelName.textContent = dict.levels?.[def.id]?.name || def.id;
+  }
+}
+
+function updateResultCardCopy() {
+  if (!gameState || !lastResultMeta) return;
+  const dict = t();
+  updateResultLevelMeta();
+  if (lastResultMeta.status === 'won') {
+    resTitle.textContent = dailyLevelDef
+      ? dict.winDailyTitle(dailyLevelDef.dailyDayNumber)
+      : lastResultMeta.isGrandFinale
+        ? dict.winMasterTitle
+        : dict.winTitle;
+    resSub.textContent = lastResultMeta.metPar ? dict.winSubGold : dict.winSubNormal;
+    if (lastResultMeta.unlockedChapterId && dict.chapters?.[lastResultMeta.unlockedChapterId]) {
+      resUnlock.textContent = dict.winChapterUnlockFmt(dict.chapters[lastResultMeta.unlockedChapterId]);
+      resUnlock.classList.remove('hidden');
+    } else if (dailyLevelDef && lastResultMeta.dailyStreak >= 2 && dict.dailyStreakFmt) {
+      resUnlock.textContent = dict.dailyStreakFmt(lastResultMeta.dailyStreak);
+      resUnlock.classList.remove('hidden');
+    } else {
+      resUnlock.classList.add('hidden');
+    }
+    resStats.textContent = dict.winStatsFmt(
+      lastResultMeta.totalActions,
+      lastResultMeta.showOptimalPar ? lastResultMeta.parActions : null,
+      gameState.stitches,
+      gameState.snips || 0,
+      gameState.steps
+    );
+  } else {
+    resTitle.textContent = dict.failTitle;
+    resSub.textContent = dict.failReasons[lastResultMeta.failReason] || dict.failReasons.chasm;
+    resUnlock.classList.add('hidden');
+    resStats.textContent = '';
+  }
+}
+
 function showResultCardNow() {
   if (!gameState || gameState.status === 'playing' || (screenMode !== 'playing' && screenMode !== 'result')) return;
   const def = getCurrentDef();
-  const dict = t();
 
   screenMode = 'result';
   updateInputHintBar();
@@ -1775,7 +1837,7 @@ function showResultCardNow() {
     const parActions = def.parActions || (def.parSteps + (def.parStitches || 1));
     const showOptimalPar = hasOptimalPar(def);
     const metPar = showOptimalPar && totalActions <= parActions;
-    let unlockedNextChapterName = null;
+    let unlockedNextChapterId = null;
 
     if (dailyLevelDef) {
       const dKey = `DAILY:${dailyLevelDef.dailyDateKey}`;
@@ -1801,37 +1863,27 @@ function showResultCardNow() {
       if (!wasCleared && currentLevelIdx + 1 < LEVELS.length) {
         const nextDef = LEVELS[currentLevelIdx + 1];
         if (nextDef.chapter !== def.chapter) {
-          unlockedNextChapterName = dict.chapters[nextDef.chapter];
+          unlockedNextChapterId = nextDef.chapter;
         }
       }
     }
 
     const isGrandFinale = !customLevelDef && !dailyLevelDef && currentLevelIdx === LEVELS.length - 1;
+    const dailyStreak = dailyLevelDef ? computeDailyStreak(progress) : 0;
+    lastResultMeta = {
+      status: 'won',
+      totalActions,
+      parActions,
+      showOptimalPar,
+      metPar,
+      isGrandFinale,
+      unlockedChapterId: unlockedNextChapterId,
+      dailyStreak,
+      failReason: null,
+    };
     resultCard.classList.remove('fail');
     resBadge.textContent = isGrandFinale ? '✦★✦' : metPar ? '★' : '✓';
-    resTitle.textContent = dailyLevelDef
-      ? dict.winDailyTitle(dailyLevelDef.dailyDayNumber)
-      : isGrandFinale
-        ? dict.winMasterTitle
-        : dict.winTitle;
-    resSub.textContent = metPar ? dict.winSubGold : dict.winSubNormal;
-    if (unlockedNextChapterName) {
-      resUnlock.textContent = dict.winChapterUnlockFmt(unlockedNextChapterName);
-      resUnlock.classList.remove('hidden');
-    } else if (dailyLevelDef) {
-      const streak = computeDailyStreak(progress);
-      if (streak >= 2 && dict.dailyStreakFmt) {
-        resUnlock.textContent = dict.dailyStreakFmt(streak);
-        resUnlock.classList.remove('hidden');
-      }
-    }
-    resStats.textContent = dict.winStatsFmt(
-      totalActions,
-      showOptimalPar ? parActions : null,
-      gameState.stitches,
-      gameState.snips || 0,
-      gameState.steps
-    );
+    updateResultCardCopy();
     resUndoBtn.classList.add('hidden');
     resWatchBtn.classList.toggle('hidden', replayFrames.length < 2);
     const canShareCustom = Boolean(customLevelDef && customLevelDef.proofTrace?.length);
@@ -1846,11 +1898,20 @@ function showResultCardNow() {
     else if (dailyLevelDef) resShareDailyBtn.focus();
     else resLevelsBtn.focus();
   } else {
+    lastResultMeta = {
+      status: 'failed',
+      totalActions: 0,
+      parActions: 0,
+      showOptimalPar: false,
+      metPar: false,
+      isGrandFinale: false,
+      unlockedChapterId: null,
+      dailyStreak: 0,
+      failReason: gameState.failReason || 'chasm',
+    };
     resultCard.classList.add('fail');
     resBadge.textContent = '✕';
-    resTitle.textContent = dict.failTitle;
-    resSub.textContent = dict.failReasons[gameState.failReason] || dict.failReasons.chasm;
-    resStats.textContent = '';
+    updateResultCardCopy();
     resNextBtn.classList.add('hidden');
     resShareDailyBtn.classList.add('hidden');
     resShareCustomBtn?.classList.add('hidden');
@@ -2229,6 +2290,11 @@ function applyLocalization() {
   studio.renderPalette();
   if (studio.isDraftsDialogOpen()) studio.renderDraftsDialog();
   if (gameState) updateHud();
+  if (screenMode === 'result' && gameState) {
+    updateResultCardCopy();
+    resShareMsg.classList.add('hidden');
+    clearDailyShareCard();
+  }
   updateInputHintBar();
 }
 
