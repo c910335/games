@@ -398,7 +398,7 @@ const stage = new SeamcraftStage3D(canvas, {
     audio.startBgm();
     if (seam) {
       audio.playPin();
-      if (screenMode === 'playing') showToast(t().hintPinStart, 'info', 2600);
+      if (screenMode === 'playing') showToast(t().hintPinStart, 'info', 4000);
     } else if (screenMode === 'playing') {
       hideToast();
     }
@@ -544,18 +544,29 @@ function stopReplay() {
   }
 }
 
-function showToast(msg, kind = 'error', duration = 2600) {
+function showToast(msg, kind = 'error', duration = 4000) {
   hudToast.textContent = msg;
   hudToast.classList.remove('hidden', 'info', 'hint');
   if (kind === 'info') hudToast.classList.add('info');
   if (kind === 'hint') hudToast.classList.add('hint');
-  if (toastTimer) window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => hudToast.classList.add('hidden'), duration);
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (duration > 0) {
+    toastTimer = window.setTimeout(() => {
+      hudToast.classList.add('hidden');
+      toastTimer = null;
+    }, duration);
+  }
 }
 
 function hideToast() {
   hudToast.classList.add('hidden');
-  if (toastTimer) window.clearTimeout(toastTimer);
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+    toastTimer = null;
+  }
 }
 
 function describeTileForInspector(state, x, y) {
@@ -961,23 +972,23 @@ function applyHintResult(res, isActionTier) {
   if (!res?.solvable || !res.nextAction) {
     stage.setHintHighlight(null);
     btnStep.classList.remove('hint-pulse');
-    showToast(res?.exhausted ? dict.hintTooComplex : dict.hintDeadEnd, res?.exhausted ? 'info' : 'error', 3600);
+    showToast(res?.exhausted ? dict.hintTooComplex : dict.hintDeadEnd, res?.exhausted ? 'info' : 'error', 10000);
     return;
   }
   const act = res.nextAction;
   if (isActionTier) {
     stage.setHintHighlight(null);
     btnStep.classList.remove('hint-pulse');
-    if (act.type === 'step') showToast(dict.hintTier1Step, 'hint', 3400);
-    else if (act.type === 'snip') showToast(dict.hintTier1Snip, 'hint', 3400);
-    else if (act.axis === 'x') showToast(dict.hintTier1StitchX, 'hint', 3400);
-    else showToast(dict.hintTier1StitchY, 'hint', 3400);
+    if (act.type === 'step') showToast(dict.hintTier1Step, 'hint', 10000);
+    else if (act.type === 'snip') showToast(dict.hintTier1Snip, 'hint', 10000);
+    else if (act.axis === 'x') showToast(dict.hintTier1StitchX, 'hint', 10000);
+    else showToast(dict.hintTier1StitchY, 'hint', 10000);
   } else {
     stage.setHintHighlight(act);
     btnStep.classList.toggle('hint-pulse', act.type === 'step');
-    if (act.type === 'stitch') showToast(dict.hintTier2Stitch, 'hint', 4200);
-    else if (act.type === 'snip') showToast(dict.hintTier2Snip, 'hint', 4200);
-    else showToast(dict.hintTier2Step, 'hint', 4200);
+    if (act.type === 'stitch') showToast(dict.hintTier2Stitch, 'hint', 10000);
+    else if (act.type === 'snip') showToast(dict.hintTier2Snip, 'hint', 10000);
+    else showToast(dict.hintTier2Step, 'hint', 10000);
   }
 }
 
@@ -1001,7 +1012,7 @@ function handleHint() {
   if (conceptText && hintTier === 1) {
     stage.setHintHighlight(null);
     btnStep.classList.remove('hint-pulse');
-    showToast(conceptText, 'hint', 4200);
+    showToast(conceptText, 'hint', 12000);
     return;
   }
 
@@ -2361,6 +2372,7 @@ btnSnip.addEventListener('click', () => handleSnip());
 btnPeek.addEventListener('click', () => togglePeek());
 btnReset.addEventListener('click', handleReset);
 btnHint.addEventListener('click', handleHint);
+hudToast?.addEventListener('click', hideToast);
 btnLevels.addEventListener('click', openTitleScreen);
 
 btnStep.addEventListener('pointerdown', (e) => {
