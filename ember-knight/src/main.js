@@ -204,6 +204,7 @@ class EmberKnightGame {
     // Input state
     this.keys = new Set();
     this.mouseRightDown = false;
+    this._activeGamepadIndex = -1;
     this.prevPadButtons = [];
     this.padRollHoldTime = 0;
     this.padDidSprint = false;
@@ -259,10 +260,18 @@ class EmberKnightGame {
     }
   }
 
+  _getActiveGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      if (p && p.connected !== false) return p;
+    }
+    return null;
+  }
+
   _rumble(strong = 0.5, weak = 0.3, durationMs = 120) {
     if (!this.settings.gamepadRumble) return;
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads[0];
+    const pad = this._getActiveGamepad();
     const act = pad?.vibrationActuator;
     if (!act || typeof act.playEffect !== 'function') return;
     try {
@@ -334,7 +343,7 @@ class EmberKnightGame {
     const el = document.getElementById('touch-device-notice');
     if (!el) return;
     const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
-    const hasGamepad = Boolean(navigator.getGamepads?.()[0]);
+    const hasGamepad = Boolean(this._getActiveGamepad());
     el.classList.toggle('hidden', !(isCoarse && !hasGamepad));
   }
 
@@ -574,22 +583,22 @@ class EmberKnightGame {
     this._cycleDifficulty = cycleDifficulty;
 
     if (difficultyToggleBtn) {
-      difficultyToggleBtn.addEventListener('click', () => {
+      difficultyToggleBtn.addEventListener('click', (e) => {
         this.sound.unlock();
         this.sound.playUiSelect();
         cycleDifficulty(1);
-        difficultyToggleBtn.blur();
+        if (e.detail > 0) difficultyToggleBtn.blur();
       });
     }
 
     if (langToggleBtn) {
-      langToggleBtn.addEventListener('click', () => {
+      langToggleBtn.addEventListener('click', (e) => {
         this.sound.unlock();
         this.sound.playUiSelect();
         this.settings.lang = cycleLang();
         saveSettings(this.settings);
         this._refreshLocalizedUI();
-        langToggleBtn.blur();
+        if (e.detail > 0) langToggleBtn.blur();
       });
     }
 
@@ -877,12 +886,21 @@ class EmberKnightGame {
           }
           return;
         }
-        if (code === 'Enter' && document.activeElement?.classList.contains('boss-card')) {
-          e.preventDefault();
-          const cardBossId = document.activeElement.dataset.bossId;
-          this.sound.unlock();
-          this.bossRushActive = false;
-          this.startMatch(cardBossId || this.selectedBossId);
+        if (code === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+          const active = document.activeElement;
+          const isOtherActionControl =
+            active &&
+            active !== document.body &&
+            active.id !== 'start-btn' &&
+            !active.classList.contains('boss-card') &&
+            ['BUTTON', 'A', 'SELECT', 'INPUT'].includes(active.tagName);
+          if (!isOtherActionControl) {
+            e.preventDefault();
+            const cardBossId = active?.classList?.contains('boss-card') ? active.dataset.bossId : null;
+            this.sound.unlock();
+            this.bossRushActive = false;
+            this.startMatch(cardBossId || this.selectedBossId);
+          }
           return;
         }
         return;
@@ -948,6 +966,14 @@ class EmberKnightGame {
         this.player.queueAction('PARRY');
       } else if (code === 'KeyR') {
         this.player.queueAction('HEAL');
+      } else if (this.isTraining && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (code === 'KeyT') {
+          e.preventDefault();
+          document.getElementById('sparring-toggle-btn')?.click();
+        } else if (code === 'KeyB') {
+          e.preventDefault();
+          document.getElementById('enter-boss-btn')?.click();
+        }
       }
     });
 
@@ -982,8 +1008,14 @@ class EmberKnightGame {
       }
     });
 
-    window.addEventListener('gamepadconnected', () => this._syncTouchNotice());
-    window.addEventListener('gamepaddisconnected', () => this._syncTouchNotice());
+    window.addEventListener('gamepadconnected', () => {
+      this._syncTouchNotice();
+      this._syncGamepadEdges();
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      this._syncTouchNotice();
+      this._syncGamepadEdges();
+    });
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.mode !== 'PLAYING' || this.paused) return;
@@ -1074,12 +1106,13 @@ class EmberKnightGame {
   }
 
   _syncGamepadEdges() {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads[0];
+    const pad = this._getActiveGamepad();
+    this._activeGamepadIndex = pad ? pad.index : -1;
     this.prevPadButtons = pad ? pad.buttons.map((b) => Boolean(b?.pressed)) : [];
     this.padRollHoldTime = 0;
     this.padDidSprint = false;
     this.padSuppressRollUntilRelease = Boolean(pad?.buttons[1]?.pressed);
+    this.padRightStickSwitchLatch = false;
   }
 
   startBossRush() {
@@ -1247,9 +1280,14 @@ class EmberKnightGame {
     let heavyHeld = this.keys.has('KeyE') || this.keys.has('KeyK');
 
     // Gamepad Combat Support (Authentic Souls Mapping: B/Circle TAP-RELEASE = Roll, HOLD = Sprint!)
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads[0];
-    if (pad) {
+    const pad = this._getActiveGamepad();
+    if (!pad) {
+      if (this._activeGamepadIndex !== -1 || this.prevPadButtons.length > 0) {
+        this._syncGamepadEdges();
+      }
+    } else if (pad.index !== this._activeGamepadIndex) {
+      this._syncGamepadEdges();
+    } else {
       const lx = Math.abs(pad.axes[0]) > 0.18 ? pad.axes[0] : 0;
       const ly = Math.abs(pad.axes[1]) > 0.18 ? -pad.axes[1] : 0;
       if (lx !== 0 || ly !== 0) {
@@ -1349,9 +1387,17 @@ class EmberKnightGame {
   }
 
   _pollMenuGamepad(dt) {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads[0];
-    if (!pad) return;
+    const pad = this._getActiveGamepad();
+    if (!pad) {
+      if (this._activeGamepadIndex !== -1 || this.prevPadButtons.length > 0) {
+        this._syncGamepadEdges();
+      }
+      return;
+    }
+    if (pad.index !== this._activeGamepadIndex) {
+      this._syncGamepadEdges();
+      return;
+    }
 
     if (this.padNavCooldown > 0) this.padNavCooldown = Math.max(0, this.padNavCooldown - dt);
     const pressed = (idx) => Boolean(pad.buttons[idx]?.pressed);
