@@ -53,7 +53,49 @@ for dir in "${ROOT_DIR}"/*/; do
   fi
 done
 
-# 3. Sanity-check generated output
+# 3. Optional absolute OG/canonical URL injection when SITE_ORIGIN is set
+#    (e.g. SITE_ORIGIN="https://tatsujin.moe/games" in GitHub Pages CI, or your own server URL).
+#    When unset, HTML keeps portable relative og:image URLs (./og-cityseam.jpg, ./assets/og-games-hub.jpg).
+if [ -n "${SITE_ORIGIN:-}" ]; then
+  BASE_URL="${SITE_ORIGIN%/}"
+  echo "==> Rewriting OG preview URLs for origin: ${BASE_URL}"
+  node -e '
+    const fs = require("fs");
+    const path = require("path");
+    const outDir = process.argv[1];
+    const base = process.argv[2];
+    const rewrite = (relHtml, subPath) => {
+      const file = path.join(outDir, relHtml);
+      if (!fs.existsSync(file)) return;
+      let html = fs.readFileSync(file, "utf8");
+      const pageUrl = subPath ? `${base}/${subPath}/` : `${base}/`;
+      const imgPrefix = subPath ? `${base}/${subPath}/` : `${base}/`;
+      html = html.replace(
+        /(<meta\s+(?:property="og:image"|name="twitter:image")\s+content=")\.\/([^"]+")/g,
+        `$1${imgPrefix}$2`
+      );
+      if (!html.includes("rel=\"canonical\"")) {
+        html = html.replace(
+          /(<meta\s+name="theme-color"[^>]*\/>)/,
+          `$1\n    <link rel="canonical" href="${pageUrl}" />`
+        );
+      }
+      if (!html.includes("property=\"og:url\"")) {
+        html = html.replace(
+          /(<meta\s+property="og:type"[^>]*\/>)/,
+          `$1\n    <meta property="og:url" content="${pageUrl}" />`
+        );
+      }
+      fs.writeFileSync(file, html);
+    };
+    rewrite("index.html", "");
+    rewrite("cityseam/index.html", "cityseam");
+  ' "${OUT_DIR}" "${BASE_URL}"
+fi
+
+# 4. Sanity-check generated output
 test -f "${OUT_DIR}/index.html"
 test -f "${OUT_DIR}/ember-knight/index.html"
+test -f "${OUT_DIR}/cityseam/index.html"
+test -f "${OUT_DIR}/cityseam/og-cityseam.jpg"
 echo "==> GitHub Pages artifact ready at ${OUT_DIR}"

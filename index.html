@@ -6,10 +6,9 @@
     <title>GAMES ARCHIVE — 網頁遊戲倉庫</title>
     <meta
       name="description"
-      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵盤滑鼠與遊戲手把。現已收錄 Low Poly 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》。"
+      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵鼠、手把與手機觸控。現已收錄 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》與 3D 微縮城市摺疊解謎《城市縫合 Cityseam》。"
     />
     <meta name="theme-color" content="#d6b26f" />
-    <link rel="canonical" href="https://tatsujin.moe/games/" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -19,25 +18,24 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="GAMES ARCHIVE" />
     <meta property="og:locale" content="zh_TW" />
-    <meta property="og:url" content="https://tatsujin.moe/games/" />
     <meta property="og:title" content="GAMES ARCHIVE — 網頁遊戲倉庫" />
     <meta
       property="og:description"
-      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵盤滑鼠與遊戲手把。現已收錄 Low Poly 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》。"
+      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵鼠、手把與手機觸控。現已收錄 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》與 3D 微縮城市摺疊解謎《城市縫合 Cityseam》。"
     />
-    <meta property="og:image" content="https://tatsujin.moe/games/assets/og-games-hub.jpg" />
+    <meta property="og:image" content="./assets/og-games-hub.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="GAMES ARCHIVE 網頁遊戲倉庫：收錄 Low Poly 3D 類魂動作遊戲餘燼騎士" />
+    <meta property="og:image:alt" content="GAMES ARCHIVE 網頁遊戲倉庫：收錄 3D 類魂動作遊戲《餘燼騎士》與 3D 微縮城市摺疊解謎《城市縫合》" />
     <!-- Twitter / X Large Preview Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="GAMES ARCHIVE — 網頁遊戲倉庫" />
     <meta
       name="twitter:description"
-      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵盤滑鼠與遊戲手把。現已收錄 Low Poly 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》。"
+      content="收錄於瀏覽器即開即玩的原創網頁小遊戲，支援鍵鼠、手把與手機觸控。現已收錄 3D 類魂 Boss 戰《餘燼騎士 Ember Knight》與 3D 微縮城市摺疊解謎《城市縫合 Cityseam》。"
     />
-    <meta name="twitter:image" content="https://tatsujin.moe/games/assets/og-games-hub.jpg" />
+    <meta name="twitter:image" content="./assets/og-games-hub.jpg" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -47,7 +45,7 @@
           <p id="hub-eyebrow" class="eyebrow">WEB ARCADE • BROWSER GAMES COLLECTION</p>
           <h1 id="hub-title" class="site-title">網頁遊戲倉庫</h1>
           <p id="hub-subtitle" class="site-subtitle">
-            收錄於瀏覽器即開即玩的原創小遊戲，支援鍵盤滑鼠與遊戲手把。
+            收錄於瀏覽器即開即玩的原創小遊戲，支援鍵盤滑鼠、遊戲手把與手機觸控。
           </p>
         </div>
 
@@ -72,7 +70,7 @@
       <main id="main-content" class="hub-main">
         <div class="section-bar">
           <h2 id="catalog-heading" class="section-title">收錄作品</h2>
-          <span id="catalog-count" class="section-meta">1 款可遊玩</span>
+          <span id="catalog-count" class="section-meta">2 款可遊玩</span>
         </div>
 
         <section class="games-grid" aria-labelledby="catalog-heading">
@@ -93,7 +91,9 @@
               <div class="card-badges">
                 <span class="badge badge--accent" data-i18n="ekBadgeGenre">3D 類魂動作</span>
                 <span class="badge">Three.js</span>
-                <span class="badge" data-i18n="ekBadgePad">支援手把</span>
+                <span class="badge" data-i18n="badgeKbm">鍵鼠</span>
+                <span class="badge" data-i18n="badgeKbOnly">純鍵</span>
+                <span class="badge" data-i18n="badgePad">手把</span>
               </div>
               <h3 class="card-title">
                 <a class="card-link" href="./ember-knight/" data-i18n="ekTitle">餘燼騎士 — Ember Knight</a>
@@ -116,6 +116,59 @@
               <a
                 class="source-link"
                 href="https://github.com/c910335/games/tree/main/ember-knight"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-i18n="sourceLink"
+              >
+                檢視原始碼
+              </a>
+            </footer>
+            </article>
+          </div>
+
+          <!-- Featured Game #2: Cityseam -->
+          <div class="card-slot">
+            <article class="game-card game-card--featured" data-game="cityseam">
+            <img
+              src="./assets/cityseam-cover.webp"
+              alt="城市縫合實機畫面：3D 建築師微縮城市紙藝模型上以金線摺疊縫合街區"
+              width="1280"
+              height="720"
+              loading="lazy"
+              decoding="async"
+            />
+
+            <header class="card-header">
+              <div class="card-badges">
+                <span class="badge badge--accent" data-i18n="scBadgeGenre">3D 城市解謎</span>
+                <span class="badge">Three.js</span>
+                <span class="badge" data-i18n="badgeKbm">鍵鼠</span>
+                <span class="badge" data-i18n="badgeKbOnly">純鍵</span>
+                <span class="badge" data-i18n="badgeMouseOnly">純鼠</span>
+                <span class="badge" data-i18n="badgePad">手把</span>
+                <span class="badge" data-i18n="badgeMobile">手機</span>
+              </div>
+              <h3 class="card-title">
+                <a class="card-link" href="./cityseam/" data-i18n="scTitle">城市縫合 — Cityseam</a>
+              </h3>
+            </header>
+
+            <div class="card-content">
+              <p class="card-desc" data-i18n="scDesc">
+                零反應門檻的原創 3D 微縮城市摺疊解謎遊戲。把建築師桌上的紙藝立體城市打褶縫合，同時接通斷橋並凍結夾層中的紅綠燈與時間；內含 5 大城區 30 道精雕關卡、紅綠燈定格、地鐵轉乘、智慧提示、3D 所見即所得規劃室與 5 區專屬配樂。
+              </p>
+              <ul class="feature-list" aria-label="遊戲特色" data-i18n-aria="featuresAria">
+                <li data-i18n="scFeat1">原創「街區縫合定格＋紅綠燈綠波＋地鐵封站」3D 機制</li>
+                <li data-i18n="scFeat2">5 大微縮城區・30 道精雕關卡＋3D 所見即所得規劃室</li>
+                <li data-i18n="scFeat3">鍵鼠・手把・手機捏摺操作・智慧提示與中英日三語</li>
+              </ul>
+            </div>
+
+            <footer class="card-footer">
+              <span class="play-cta" aria-hidden="true" data-i18n="playCta">進入遊戲 →</span>
+              <a
+                class="source-link"
+                href="https://github.com/c910335/games/tree/main/cityseam"
                 target="_blank"
                 rel="noopener noreferrer"
                 data-i18n="sourceLink"
