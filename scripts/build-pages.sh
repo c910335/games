@@ -53,6 +53,19 @@ for dir in "${ROOT_DIR}"/*/; do
   fi
 done
 
+# 2b. Verify & publish Cityseam static complexity proof page (SSOT synced from cityseam/docs/*.md)
+if [ -d "${ROOT_DIR}/cityseam/proof" ]; then
+  echo "==> Verifying & publishing Cityseam complexity proof page"
+  if [ -f "${ROOT_DIR}/cityseam/proof/sync-from-docs.mjs" ]; then
+    node "${ROOT_DIR}/cityseam/proof/sync-from-docs.mjs" --check
+  fi
+  mkdir -p "${OUT_DIR}/cityseam/proof"
+  tar \
+    --exclude='sync-from-docs.mjs' \
+    --exclude='.DS_Store' \
+    -C "${ROOT_DIR}/cityseam/proof" -cf - . | tar -C "${OUT_DIR}/cityseam/proof" -xf -
+fi
+
 # 3. Optional absolute OG/canonical URL injection when SITE_ORIGIN is set
 #    (e.g. SITE_ORIGIN="https://tatsujin.moe/games" in GitHub Pages CI, or your own server URL).
 #    When unset, HTML keeps portable relative og:image URLs (./og-cityseam.jpg, ./assets/og-games-hub.jpg).
@@ -90,6 +103,7 @@ if [ -n "${SITE_ORIGIN:-}" ]; then
     };
     rewrite("index.html", "");
     rewrite("cityseam/index.html", "cityseam");
+    rewrite("cityseam/proof/index.html", "cityseam/proof");
   ' "${OUT_DIR}" "${BASE_URL}"
 fi
 
@@ -98,4 +112,7 @@ test -f "${OUT_DIR}/index.html"
 test -f "${OUT_DIR}/ember-knight/index.html"
 test -f "${OUT_DIR}/cityseam/index.html"
 test -f "${OUT_DIR}/cityseam/og-cityseam.jpg"
+test -f "${OUT_DIR}/cityseam/proof/index.html"
+test -f "${OUT_DIR}/cityseam/proof/assets/og-cityseam-proof.png"
+test ! -e "${OUT_DIR}/cityseam/proof/sync-from-docs.mjs"
 echo "==> GitHub Pages artifact ready at ${OUT_DIR}"

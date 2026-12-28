@@ -219,6 +219,7 @@ export const STRINGS = {
     changelogFeedbackLead: '本遊戲開源於 GitHub。若遇到任何 Bug、關卡問題或有建議，歡迎到 GitHub 開 Issue，或私訊 Plurk、Instagram、Threads 回報（帳號皆為 @c910335）：',
     linkGithubRepo: 'GitHub 專案',
     linkGithubIssues: 'GitHub 開 Issue',
+    linkComplexityProof: '計算複雜度證明',
     rulesHtml: `
       <h3>核心法則</h3>
       <ul>
@@ -578,6 +579,7 @@ export const STRINGS = {
     changelogFeedbackLead: 'Open-source on GitHub. Found a bug or have suggestions? Feel free to open a GitHub Issue or DM @c910335 on Plurk, Instagram, or Threads:',
     linkGithubRepo: 'GitHub Repo',
     linkGithubIssues: 'Open GitHub Issue',
+    linkComplexityProof: 'Complexity Proof',
     rulesHtml: `
       <h3>Core Laws</h3>
       <ul>
@@ -937,6 +939,7 @@ export const STRINGS = {
     changelogFeedbackLead: 'GitHub で公開しています。不具合やご意見があれば、GitHub で Issue を立てるか、Plurk・Instagram・Threads（すべて @c910335）までお気軽にご連絡ください：',
     linkGithubRepo: 'GitHub リポジトリ',
     linkGithubIssues: 'GitHub で Issue を報告',
+    linkComplexityProof: '計算量証明',
     rulesHtml: `
       <h3>基本ルール</h3>
       <ul>

@@ -2321,6 +2321,7 @@ function applyLocalization() {
   setTxt('changelog-feedback-lead', dict.changelogFeedbackLead);
   setTxt('link-github-repo', dict.linkGithubRepo);
   setTxt('link-github-issues', dict.linkGithubIssues);
+  setTxt('link-complexity-proof', dict.linkComplexityProof);
 
   setTxt('lbl-set-lang', dict.settingLang);
   setTxt('lbl-set-bgm', dict.settingBgm);
