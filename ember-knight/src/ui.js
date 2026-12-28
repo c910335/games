@@ -295,9 +295,7 @@ export class HudController {
     }
   }
 
-  showResult(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal', justUnlockedNightmare = false } = {}) {
-    this.hud.classList.add('hidden');
-    this.resultScreen.classList.remove('hidden');
+  _renderResultContent(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal', justUnlockedNightmare = false } = {}) {
     this.resultBanner.classList.toggle('victory', victory);
 
     if (rushOpts?.completed) {
@@ -375,6 +373,28 @@ export class HudController {
       <span class="stat-item">${t('statHits')}<strong>${t('statCount', stats.hitsTaken)}</strong></span>
       ${badges.join('')}
     `;
+
+    return { retryBtn, backTitleBtn, finalVictory };
+  }
+
+  refreshResultLocalization() {
+    if (!this._lastResultPayload || this.resultScreen.classList.contains('hidden')) return;
+    const { victory, stats, nextBoss, rushOpts, opts } = this._lastResultPayload;
+    this._renderResultContent(victory, stats, nextBoss, rushOpts, opts);
+  }
+
+  showResult(victory, stats, nextBoss = null, rushOpts = null, { bossMeta = null, difficulty = 'normal', justUnlockedNightmare = false } = {}) {
+    const opts = { bossMeta, difficulty, justUnlockedNightmare };
+    this._lastResultPayload = {
+      victory,
+      stats: { ...stats },
+      nextBoss,
+      rushOpts: rushOpts ? { ...rushOpts } : null,
+      opts,
+    };
+    this.hud.classList.add('hidden');
+    this.resultScreen.classList.remove('hidden');
+    const { retryBtn, backTitleBtn, finalVictory } = this._renderResultContent(victory, stats, nextBoss, rushOpts, opts);
 
     // Auto-focus primary CTA: Next Boss on mid-progression victory, Return to Pantheon after defeating the final boss, Retry otherwise!
     const primaryCta =

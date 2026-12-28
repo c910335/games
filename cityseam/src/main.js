@@ -26,17 +26,25 @@ import { TapestryStudio3D } from './studio.js';
 import { STRINGS, LANG_ORDER } from './i18n.js';
 
 const SETTINGS_KEY = 'cityseam_settings_v1';
+const HUB_LANG_KEY = 'games_hub_lang_v1';
+const SITE_LANG_KEY = 'site-lang';
 const PROGRESS_KEY = 'cityseam_progress_v1';
 
 // ==================== PERSISTENCE ====================
 
-function detectInitialLang() {
+let hasExplicitLang = false;
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function isValidLang(v) {
+  return typeof v === 'string' && LANG_ORDER.includes(v);
+}
+
+function detectBrowserLang() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (saved?.lang && STRINGS[saved.lang]) return saved.lang;
-    const hubLang = localStorage.getItem('games_hub_lang_v1');
-    if (hubLang && STRINGS[hubLang]) return hubLang;
-    const nav = (navigator.language || '').toLowerCase();
+    const nav = (navigator.language || navigator.languages?.[0] || '').toLowerCase();
     if (nav.startsWith('ja')) return 'ja';
     if (nav.startsWith('en')) return 'en';
   } catch {
@@ -45,9 +53,36 @@ function detectInitialLang() {
   return 'zh-Hant';
 }
 
+function resolvePreferredLang() {
+  hasExplicitLang = false;
+  const fallbackLang = detectBrowserLang();
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      try {
+        const saved = JSON.parse(raw);
+        if (isPlainObject(saved) && isValidLang(saved.lang)) {
+          hasExplicitLang = true;
+          return saved.lang;
+        }
+      } catch {
+        // ignore malformed settings JSON and fall through to hub/site fallback
+      }
+    }
+    const hubLang = localStorage.getItem(HUB_LANG_KEY);
+    if (isValidLang(hubLang)) return hubLang;
+    const siteLang = localStorage.getItem(SITE_LANG_KEY);
+    if (isValidLang(siteLang)) return siteLang;
+  } catch {
+    // ignore
+  }
+  return fallbackLang;
+}
+
 function loadSettings() {
+  const lang = resolvePreferredLang();
   const defaults = {
-    lang: detectInitialLang(),
+    lang,
     bgm: true,
     bgmVol: 55,
     sfx: true,
@@ -56,17 +91,23 @@ function loadSettings() {
   };
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (raw) return { ...defaults, ...raw };
+    if (isPlainObject(raw)) return { ...defaults, ...raw, lang };
   } catch {
     // ignore
   }
   return defaults;
 }
 
-function saveSettings(s) {
+function saveSettings(s, { persistLang = false } = {}) {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-    localStorage.setItem('games_hub_lang_v1', s.lang);
+    if (persistLang && isValidLang(s?.lang)) {
+      hasExplicitLang = true;
+    }
+    const toStore = { ...s };
+    if (!hasExplicitLang) {
+      delete toStore.lang;
+    }
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(toStore));
   } catch {
     // ignore
   }
@@ -253,7 +294,7 @@ let keyboardCursorActive = false;
 let lastGpFocusedEl = null;
 
 function t() {
-  return STRINGS[settings.lang] || STRINGS['zh-Hant'];
+  return isValidLang(settings.lang) ? STRINGS[settings.lang] : STRINGS['zh-Hant'];
 }
 
 function getCurrentDef() {
@@ -2354,13 +2395,14 @@ tabChangelog?.addEventListener('click', () => switchDialogTab('changelog'));
 langBtn.addEventListener('click', () => {
   const nextIdx = (LANG_ORDER.indexOf(settings.lang) + 1) % LANG_ORDER.length;
   settings.lang = LANG_ORDER[nextIdx];
-  saveSettings(settings);
+  saveSettings(settings, { persistLang: true });
   applyLocalization();
 });
 
 setLang.addEventListener('change', () => {
+  if (!isValidLang(setLang.value)) return;
   settings.lang = setLang.value;
-  saveSettings(settings);
+  saveSettings(settings, { persistLang: true });
   applyLocalization();
 });
 
@@ -3317,6 +3359,28 @@ window.addEventListener('hashchange', () => {
 
 window.addEventListener('resize', () => stage.resize());
 document.addEventListener('visibilitychange', () => audio.handleVisibilityChange(document.hidden));
+
+const syncPreferredLang = () => {
+  const next = resolvePreferredLang();
+  if (next && next !== settings.lang) {
+    settings.lang = next;
+    applyLocalization();
+  }
+};
+window.addEventListener('storage', (e) => {
+  if (
+    e.key === null ||
+    e.key === SETTINGS_KEY ||
+    e.key === HUB_LANG_KEY ||
+    e.key === SITE_LANG_KEY
+  ) {
+    syncPreferredLang();
+  }
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) syncPreferredLang();
+});
+
 applyLocalization();
 checkUrlHash();
 

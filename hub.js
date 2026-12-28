@@ -1,5 +1,6 @@
 const LANG_ORDER = ['zh-Hant', 'en', 'ja'];
 const STORAGE_KEY = 'games_hub_lang_v1';
+const SITE_LANG_KEY = 'site-lang';
 
 const COPY = {
   'zh-Hant': {
@@ -115,27 +116,37 @@ const COPY = {
   },
 };
 
-function loadLang() {
+function isValidLang(val) {
+  return typeof val === 'string' && LANG_ORDER.includes(val);
+}
+
+function detectBrowserLang() {
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved && COPY[saved]) return saved;
-    const ekRaw = window.localStorage.getItem('ember_knight_settings_v1');
-    if (ekRaw) {
-      const ekLang = JSON.parse(ekRaw)?.lang;
-      if (ekLang && COPY[ekLang]) return ekLang;
-    }
     const nav = (navigator.language || navigator.languages?.[0] || '').toLowerCase();
     if (nav.startsWith('ja')) return 'ja';
     if (nav.startsWith('en')) return 'en';
   } catch {
-    // ignore storage restrictions
+    // ignore
   }
   return 'zh-Hant';
 }
 
+function loadLang() {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (isValidLang(saved)) return saved;
+    const siteLang = window.localStorage.getItem(SITE_LANG_KEY);
+    if (isValidLang(siteLang)) return siteLang;
+  } catch {
+    // ignore storage restrictions
+  }
+  return detectBrowserLang();
+}
+
 function applyLang(lang, persist = false) {
-  const dict = COPY[lang] || COPY['zh-Hant'];
-  document.documentElement.lang = lang;
+  const safeLang = isValidLang(lang) ? lang : 'zh-Hant';
+  const dict = COPY[safeLang];
+  document.documentElement.lang = safeLang;
   document.title = dict.pageTitle;
 
   const setText = (id, text) => {
@@ -164,7 +175,7 @@ function applyLang(lang, persist = false) {
 
   if (persist) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, lang);
+      window.localStorage.setItem(STORAGE_KEY, safeLang);
     } catch {
       // ignore storage restrictions
     }
@@ -179,4 +190,22 @@ langBtn?.addEventListener('click', () => {
   const nextIdx = (LANG_ORDER.indexOf(currentLang) + 1) % LANG_ORDER.length;
   currentLang = LANG_ORDER[nextIdx];
   applyLang(currentLang, true);
+});
+
+const syncLangFromStorage = () => {
+  const next = loadLang();
+  if (next !== currentLang) {
+    currentLang = next;
+    applyLang(currentLang, false);
+  }
+};
+
+window.addEventListener('storage', (event) => {
+  if (event.key === null || event.key === STORAGE_KEY || event.key === SITE_LANG_KEY) {
+    syncLangFromStorage();
+  }
+});
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) syncLangFromStorage();
 });

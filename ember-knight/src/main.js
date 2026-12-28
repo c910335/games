@@ -48,6 +48,8 @@ import {
   getHighestUnlockedBossId,
   loadSettings,
   saveSettings,
+  resolvePreferredLang,
+  LANG_STORAGE_KEYS,
 } from './roster.js';
 import { t, setLang, cycleLang, applyStaticI18n } from './i18n.js';
 
@@ -312,7 +314,7 @@ class EmberKnightGame {
 
   setLanguage(lang) {
     this.settings.lang = setLang(lang);
-    saveSettings(this.settings);
+    saveSettings(this.settings, { persistLang: true });
     this._refreshLocalizedUI();
   }
 
@@ -336,6 +338,9 @@ class EmberKnightGame {
     if (sparringBtn) sparringBtn.textContent = this.sparring.getModeLabel();
     if (this.bossRushActive && this.mode === 'PLAYING' && this.hud.bossRushPill) {
       this.hud.bossRushPill.textContent = t('bossRushPill', this.bossRushIndex + 1, BOSS_ROSTER.length);
+    }
+    if (this.mode === 'RESULT') {
+      this.hud.refreshResultLocalization();
     }
   }
 
@@ -596,7 +601,7 @@ class EmberKnightGame {
         this.sound.unlock();
         this.sound.playUiSelect();
         this.settings.lang = cycleLang();
-        saveSettings(this.settings);
+        saveSettings(this.settings, { persistLang: true });
         this._refreshLocalizedUI();
         if (e.detail > 0) langToggleBtn.blur();
       });
@@ -1006,6 +1011,22 @@ class EmberKnightGame {
           ctx.resume().catch(() => {});
         }
       }
+    });
+
+    const syncPreferredLang = () => {
+      const next = resolvePreferredLang();
+      if (next && next !== this.settings.lang) {
+        this.settings.lang = setLang(next);
+        this._refreshLocalizedUI();
+      }
+    };
+    window.addEventListener('storage', (e) => {
+      if (e.key === null || LANG_STORAGE_KEYS.includes(e.key)) {
+        syncPreferredLang();
+      }
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) syncPreferredLang();
     });
 
     window.addEventListener('gamepadconnected', () => {

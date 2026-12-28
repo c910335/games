@@ -437,7 +437,11 @@ export function isBossRushUnlocked(progress = loadProgress()) {
 }
 
 const HUB_LANG_KEY = 'games_hub_lang_v1';
+const SITE_LANG_KEY = 'site-lang';
 const VALID_LANGS = ['zh-Hant', 'en', 'ja'];
+export const LANG_STORAGE_KEYS = [SETTINGS_KEY, HUB_LANG_KEY, SITE_LANG_KEY];
+
+let hasExplicitLang = false;
 
 function detectBrowserLang() {
   try {
@@ -451,27 +455,57 @@ function detectBrowserLang() {
   return DEFAULT_SETTINGS.lang;
 }
 
-export function loadSettings() {
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val);
+}
+
+export function resolvePreferredLang() {
+  hasExplicitLang = false;
   const fallbackLang = detectBrowserLang();
   try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (isPlainObject(parsed) && VALID_LANGS.includes(parsed.lang)) {
+          hasExplicitLang = true;
+          return parsed.lang;
+        }
+      } catch {
+        // ignore malformed settings JSON and fall through to hub/site fallback
+      }
+    }
     const hubLang = window.localStorage.getItem(HUB_LANG_KEY);
+    if (VALID_LANGS.includes(hubLang)) return hubLang;
+    const siteLang = window.localStorage.getItem(SITE_LANG_KEY);
+    if (VALID_LANGS.includes(siteLang)) return siteLang;
+  } catch {
+    // ignore
+  }
+  return fallbackLang;
+}
+
+export function loadSettings() {
+  const lang = resolvePreferredLang();
+  try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) {
       return {
         ...DEFAULT_SETTINGS,
-        lang: VALID_LANGS.includes(hubLang) ? hubLang : fallbackLang,
+        lang,
       };
     }
     const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed)) {
+      return {
+        ...DEFAULT_SETTINGS,
+        lang,
+      };
+    }
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
-      // Prefer shared Hub language key whenever valid (saveSettings keeps both keys mirrored!)
-      lang: VALID_LANGS.includes(hubLang)
-        ? hubLang
-        : VALID_LANGS.includes(parsed.lang)
-        ? parsed.lang
-        : fallbackLang,
+      lang,
       bgmEnabled: Boolean(parsed.bgmEnabled ?? DEFAULT_SETTINGS.bgmEnabled),
       bgmVolume: Math.max(0, Math.min(100, Number(parsed.bgmVolume ?? DEFAULT_SETTINGS.bgmVolume))),
       sfxEnabled: Boolean(parsed.sfxEnabled ?? DEFAULT_SETTINGS.sfxEnabled),
@@ -484,16 +518,20 @@ export function loadSettings() {
       difficulty: DIFFICULTIES.includes(parsed.difficulty) ? parsed.difficulty : 'normal',
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, lang };
   }
 }
 
-export function saveSettings(settings) {
+export function saveSettings(settings, { persistLang = false } = {}) {
   try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    if (VALID_LANGS.includes(settings?.lang)) {
-      window.localStorage.setItem(HUB_LANG_KEY, settings.lang);
+    if (persistLang && VALID_LANGS.includes(settings?.lang)) {
+      hasExplicitLang = true;
     }
+    const toStore = { ...settings };
+    if (!hasExplicitLang) {
+      delete toStore.lang;
+    }
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(toStore));
   } catch {
     // Ignore storage errors
   }
