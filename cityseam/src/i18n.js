@@ -165,6 +165,17 @@ export const STRINGS = {
     tabChangelog: '版本紀錄',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.3</span>
+        <strong class="changelog-ver-title">五大城區原創配樂全面重製</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
+      </div>
+      <ul>
+        <li><strong>五大城區全新 16 小節原創編曲</strong>：每區皆改寫為包含主題、變奏、副歌與留白間奏的完整樂段，呈現晨光毛氈鋼琴＋木吉他、運河 3/4 圓舞曲、捷運搖擺爵士、暮光 Lo-Fi 電鋼琴與古城室內弦樂。</li>
+        <li><strong>物理建模撥弦與立體聲場升級</strong>：導入 Karplus-Strong 物理建模吉他與豎琴音色、立體聲樂器擺位與溫暖木質空間殘響，提升整體原聲質感。</li>
+        <li><strong>無縫切區淡入淡出與即時音量反應</strong>：切換城區或開關背景音樂時會自動平滑淡入淡出，拖曳音樂音量滑桿亦會即時套用於弦樂與延音尾韻。</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.2</span>
         <strong class="changelog-ver-title">紅綠燈判定直覺化與求解器大幅加速</strong>
         <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
@@ -513,6 +524,17 @@ export const STRINGS = {
     tabChangelog: 'Release Notes',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.3</span>
+        <strong class="changelog-ver-title">All-New 5-District Original Soundtrack</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
+      </div>
+      <ul>
+        <li><strong>16-Bar Compositions for Every District</strong>: Rewrote all 5 district themes with full A–A'–B–Interlude phrasing and distinct genres — Morning Felt Piano &amp; Acoustic Guitar, 3/4 Canal Harp Waltz, Metro Swing Jazz, Twilight Lo-Fi Rhodes, and Heritage Chamber Strings &amp; Celesta.</li>
+        <li><strong>Physical-Modeling Plucks &amp; Stereo Soundstage</strong>: Added Karplus-Strong plucked guitar and harp synthesis, stereo instrument panning, and a warmer wooden room reverb for a richer acoustic diorama sound.</li>
+        <li><strong>Seamless Chapter Crossfades &amp; Live Volume Smoothing</strong>: Switching districts or toggling BGM now crossfades smoothly without cuts or clicks, with immediate volume response on sustaining pads.</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.2</span>
         <strong class="changelog-ver-title">Intuitive Signal Timing &amp; Solver Overhaul</strong>
         <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
@@ -860,6 +882,17 @@ export const STRINGS = {
     tabSettings: '設定',
     tabChangelog: '更新履歴',
     changelogIntroHtml: `
+      <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.3</span>
+        <strong class="changelog-ver-title">全5街区オリジナルBGMを全面刷新</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
+      </div>
+      <ul>
+        <li><strong>全5街区の新規16小節オリジナル楽曲</strong>：主題・変奏・サビ・余白の間奏を備えた構成へ全面刷新（朝のフェルトピアノ＆ギター、運河の3/4ワルツ、地下鉄スイングジャズ、黄昏Lo-Fiエレピ、古都の室内弦楽＆チェレスタ）。</li>
+        <li><strong>物理モデリング撥弦と立体ステレオ音場</strong>：Karplus-Strong 方式のギター／ハープ音色、ステレオ定位、温かみのある木質リバーブを導入し、生楽器らしい響きを実現。</li>
+        <li><strong>シームレスな街区クロスフェードと音量連動</strong>：街区切替や設定変更時のフェードを滑らかに改善し、音量スライダー操作が持続音にも即時反映されるように調整。</li>
+      </ul>
+      <hr class="changelog-divider" />
       <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.2</span>
         <strong class="changelog-ver-title">信号判定の直感化＆ソルバー大幅高速化</strong>
