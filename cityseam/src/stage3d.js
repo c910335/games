@@ -1,13 +1,13 @@
 /**
- * Seamcraft — Three.js 3D Tactile Cloth Diorama Renderer & VFX (Upgraded Edition)
+ * Cityseam — Three.js 3D Tactile Cloth Diorama Renderer & VFX (Upgraded Edition)
  * Features:
- * - Woven linen/indigo/copper/velvet/heirloom fabric tiles with real 3D V-fold cloth creasing
+ * - Architectural paper-and-wood miniature city blocks with real 3D V-fold creasing
  * - Full-board tailor's chalk seam guidelines + bobbing 3D golden sewing needle
  * - Legal partner-pin emerald beacons + BFS Hint beacons + Water-quench preview shimmer
- * - Dotted curved next-step thread arcs, rebound U-turn arcs & crimson Wolf-clash warnings
+ * - Dotted curved next-step thread arcs, rebound U-turn arcs & crimson Van-clash warnings
  * - Diegetic Switch-to-Gate/Goal embroidered circuit threads + smooth gate sink animation
- * - Spinning/frozen brass Guard wind-up keys + Pocket stasis indicator beads
- * - Expressive bounce, defeat (chasm/water/fire/wolf), and victory spin-jump animations
+ * - Spinning/frozen brass Sweeper wind-up keys + Pocket stasis indicator beads
+ * - Expressive bounce, defeat (pit/water/fire/van), and victory spin-jump animations
  * - Outer workshop diorama props (dynamic wooden thread spools, pincushion, brass shears)
  * - Smart mobile interior drag axis-inference & 2D screen-space pin tie-breaking
  * - Full GPU resource disposal with zero Three.js r188 deprecation warnings
@@ -276,7 +276,7 @@ function dirToAngle(dir) {
   }
 }
 
-export class SeamcraftStage3D {
+export class CityseamStage3D {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
     this.callbacks = callbacks || {};
@@ -381,7 +381,7 @@ export class SeamcraftStage3D {
     this._metroSignTex = createMetroSignTexture();
     this.quenchPreviewMeshes = [];
     this.ignitePreviewMeshes = [];
-    this.rivetWarnMeshes = [];
+    this.pileWarnMeshes = [];
     this.ghostPreviewMeshes = [];
     this.tutorialArcMeshes = [];
     this.lastCandidateKey = '';
@@ -753,9 +753,9 @@ export class SeamcraftStage3D {
       this.tileNodes.push(row);
     }
 
-    let travelerIdx = 0;
+    let commuterIdx = 0;
     for (const ent of state.entities) {
-      const enode = this._createEntityNode(ent, ent.type === 'traveler' ? travelerIdx++ : 0);
+      const enode = this._createEntityNode(ent, ent.type === 'commuter' ? commuterIdx++ : 0);
       enode.curPos.set(this.colPos[ent.x], 0.16, this.rowPos[ent.y]);
       enode.curYaw = dirToAngle(ent.dir);
       enode.group.position.copy(enode.curPos);
@@ -853,18 +853,18 @@ export class SeamcraftStage3D {
         this._spawnTileParticles(ev.x, ev.y, '#ffd85e', 44, 2.4);
         this.winZoomT = this.reducedMotion ? 0 : 1.0;
         for (const en of this.entityNodes.values()) {
-          if (en.type === 'traveler') en.winT = 1.0;
+          if (en.type === 'commuter') en.winT = 1.0;
         }
       } else if (ev.type === 'fail') {
         const color = ev.reason === 'water' ? '#7fd6ff' : ev.reason === 'fire' ? '#ff7d2a' : '#ff4d5a';
         this._spawnTileParticles(ev.x, ev.y, color, 26, 1.8);
-        if (ev.reason === 'wolf' || ev.reason === 'fire') {
+        if (ev.reason === 'van' || ev.reason === 'fire') {
           this.shakeT = this.reducedMotion ? 0 : 1.0;
         }
         const tNode =
           (ev.id && this.entityNodes.get(ev.id)) ||
           this.entityNodes.get('t') ||
-          Array.from(this.entityNodes.values()).find((e) => e.type === 'traveler');
+          Array.from(this.entityNodes.values()).find((e) => e.type === 'commuter');
         if (tNode) {
           tNode.failReason = ev.reason;
           tNode.failT = 1.0;
@@ -909,7 +909,7 @@ export class SeamcraftStage3D {
           // while stitching/snipping (same tile coords) locks 1:1 to the ground tile with zero lag!
           en.slideOffsetX += (this.colPos[pe.x] ?? 0) - (this.colPos[e.x] ?? 0);
           en.slideOffsetZ += (this.rowPos[pe.y] ?? 0) - (this.rowPos[e.y] ?? 0);
-          if (newState.steps !== prevState.steps && e.type !== 'bobbin' && isCellActive(newState, e.x, e.y)) {
+          if (newState.steps !== prevState.steps && e.type !== 'crate' && isCellActive(newState, e.x, e.y)) {
             en.hopT = 1.0;
           }
         }
@@ -917,8 +917,8 @@ export class SeamcraftStage3D {
     }
   }
 
-  flashBlockingRivets(rivets) {
-    for (const [rx, ry] of rivets || []) {
+  flashBlockingPiles(piles) {
+    for (const [rx, ry] of piles || []) {
       const node = this.tileNodes[ry]?.[rx];
       if (node) {
         node.shakeT = 1.0;
@@ -966,7 +966,7 @@ export class SeamcraftStage3D {
     for (const arr of [
       this.quenchPreviewMeshes,
       this.ignitePreviewMeshes,
-      this.rivetWarnMeshes,
+      this.pileWarnMeshes,
       this.ghostPreviewMeshes,
       this.tutorialArcMeshes,
     ]) {
@@ -1346,7 +1346,7 @@ export class SeamcraftStage3D {
       type: cell.type,
       propGroup: new THREE.Group(),
       baseMesh: null,
-      rivetMesh: null,
+      pileMesh: null,
       switchCap: null,
       gateBars: null,
       goalLock: null,
@@ -1359,20 +1359,20 @@ export class SeamcraftStage3D {
     group.add(node.propGroup);
     this._rebuildTileVisual(node, cell, x, y, state);
 
-    if (cell.rivet) {
-      const rivet = this._createCopperRivet();
-      group.add(rivet);
-      node.rivetMesh = rivet;
-    } else if (cell.staple) {
-      const staple = this._createSeamStaple(cell.staple);
-      group.add(staple);
-      node.rivetMesh = staple;
+    if (cell.pile) {
+      const pile = this._createSteelPile();
+      group.add(pile);
+      node.pileMesh = pile;
+    } else if (cell.girder) {
+      const girder = this._createRailGirder(cell.girder);
+      group.add(girder);
+      node.pileMesh = girder;
     }
     this._updateTileDynamicState(node, cell, x, y, state);
     return node;
   }
 
-  _createCopperRivet() {
+  _createSteelPile() {
     const g = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({
       color: '#e08046',
@@ -1381,7 +1381,7 @@ export class SeamcraftStage3D {
       emissive: '#451d07',
       emissiveIntensity: 0.28,
     });
-    // Slim hammered-copper corner-bracket grommet rim around tile perimeter (unmistakable even under Briars/Gates!)
+    // Slim hammered-copper corner-bracket grommet rim around tile perimeter (unmistakable even under Timbers/Gates!)
     const barH = new THREE.BoxGeometry(0.96, 0.045, 0.055);
     const barV = new THREE.BoxGeometry(0.055, 0.045, 0.96);
     for (const z of [-0.46, 0.46]) {
@@ -1404,8 +1404,8 @@ export class SeamcraftStage3D {
     return g;
   }
 
-  _createSeamStaple(axis) {
-    // Axis-Locked Seam Staple: twin brass bar-tacks along the locked fold direction
+  _createRailGirder(axis) {
+    // Axis-Locked Seam Girder: twin brass bar-tacks along the locked fold direction
     const g = new THREE.Group();
     const brass = new THREE.MeshStandardMaterial({
       color: '#f0b84c',
@@ -1473,13 +1473,13 @@ export class SeamcraftStage3D {
     node.fireFlames = null;
     node.waterMesh = null;
     node.waterWaves = null;
-    node.silkMesh = null;
-    node.silkChevrons = null;
+    node.glideMesh = null;
+    node.glideChevrons = null;
     node.signalRefs = null;
 
-    const isChasm = cell.type === 'chasm';
+    const isPit = cell.type === 'pit';
 
-    if (!isChasm) {
+    if (!isPit) {
       const tex = (x + y) % 2 === 0 ? this.fabricTexA : this.fabricTexB;
       const topMat = new THREE.MeshStandardMaterial({
         map: tex,
@@ -1684,7 +1684,7 @@ export class SeamcraftStage3D {
       node.propGroup.add(fg);
       node.fireGroup = fg;
       node.fireFlames = flames;
-    } else if (cell.type === 'briar') {
+    } else if (cell.type === 'timber') {
       const timberMat = new THREE.MeshStandardMaterial({ color: '#9c6838', roughness: 0.82 });
       const hazardMat = new THREE.MeshStandardMaterial({ color: '#e0642c', roughness: 0.55 });
       for (let i = 0; i < 4; i++) {
@@ -1857,7 +1857,7 @@ export class SeamcraftStage3D {
       lockGroup.add(lockBody, lockShackle, lockHalo);
       node.propGroup.add(lockGroup);
       node.goalLock = lockGroup;
-    } else if (cell.type === 'silk') {
+    } else if (cell.type === 'glide') {
       // Omni-Directional Glazed Glide Lane: symmetric ice-cyan glass tile + 4-edge silver trim + radial diamond shimmer!
       const trackMat = new THREE.MeshStandardMaterial({
         color: '#8ee4f5',
@@ -1898,8 +1898,8 @@ export class SeamcraftStage3D {
         node.propGroup.add(ring);
         rings.push({ mesh: ring, mat: rMat, slot: ci });
       }
-      node.silkMesh = ribbon;
-      node.silkChevrons = rings;
+      node.glideMesh = ribbon;
+      node.glideChevrons = rings;
     } else if (cell.type === 'signal_green' || cell.type === 'signal_red') {
       const isGreen = cell.type === 'signal_green';
       const corridor = this._detectCorridorAxis(x, y, state);
@@ -2089,15 +2089,15 @@ export class SeamcraftStage3D {
     }
   }
 
-  _createEntityNode(ent, travelerVariant = 0) {
+  _createEntityNode(ent, commuterVariant = 0) {
     const group = new THREE.Group();
     const bodyGroup = new THREE.Group();
     group.add(bodyGroup);
     let windupKey = null;
     let sweeperBrush = null;
 
-    if (ent.type === 'traveler') {
-      const isSecond = travelerVariant > 0;
+    if (ent.type === 'commuter') {
+      const isSecond = commuterVariant > 0;
       const coatMat = new THREE.MeshStandardMaterial({
         color: isSecond ? '#2a7da6' : '#e6a82e',
         roughness: 0.62,
@@ -2149,7 +2149,7 @@ export class SeamcraftStage3D {
       ptr.rotation.z = -Math.PI / 2;
       ptr.position.set(0.36, 0.22, 0);
       bodyGroup.add(ptr);
-    } else if (ent.type === 'bobbin') {
+    } else if (ent.type === 'crate') {
       const woodMat = new THREE.MeshStandardMaterial({ color: '#c48c46', roughness: 0.72 });
       const frameMat = new THREE.MeshStandardMaterial({ color: '#45382e', metalness: 0.55, roughness: 0.4 });
       const crate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.40, 0.48), woodMat);
@@ -2165,7 +2165,7 @@ export class SeamcraftStage3D {
       );
       stripe.position.y = 0.26;
       bodyGroup.add(crate, topTrim, botTrim, stripe);
-    } else if (ent.type === 'guard') {
+    } else if (ent.type === 'sweeper') {
       const botMat = new THREE.MeshStandardMaterial({ color: '#3272ad', roughness: 0.55 });
       const whiteMat = new THREE.MeshStandardMaterial({ color: '#eef4fa', roughness: 0.5 });
       const wheelMat = new THREE.MeshStandardMaterial({ color: '#262b30', roughness: 0.85 });
@@ -2204,7 +2204,7 @@ export class SeamcraftStage3D {
       ptr.rotation.z = -Math.PI / 2;
       ptr.position.set(0.38, 0.20, 0);
       bodyGroup.add(ptr);
-    } else if (ent.type === 'wolf') {
+    } else if (ent.type === 'van') {
       const vanMat = new THREE.MeshStandardMaterial({
         color: '#c42934',
         emissive: '#4d080d',
@@ -2454,10 +2454,10 @@ export class SeamcraftStage3D {
       // Complete pocket stasis indicator beads (entities + Fire/Water/Switch tucked inside!)
       const badges = [];
       let hasPressedSwitch = false;
-      let hasWolf = false;
-      let hasTraveler = false;
-      let hasGuard = false;
-      let hasBobbin = false;
+      let hasVan = false;
+      let hasCommuter = false;
+      let hasSweeper = false;
+      let hasCrate = false;
       let hasFire = false;
       let hasWater = false;
       let hasSignalG = false;
@@ -2469,10 +2469,10 @@ export class SeamcraftStage3D {
             ? e.x >= pleat.start && e.x < pleat.end
             : e.y >= pleat.start && e.y < pleat.end;
         if (!inside) continue;
-        if (e.type === 'wolf') hasWolf = true;
-        if (e.type === 'traveler') hasTraveler = true;
-        if (e.type === 'guard') hasGuard = true;
-        if (e.type === 'bobbin') hasBobbin = true;
+        if (e.type === 'van') hasVan = true;
+        if (e.type === 'commuter') hasCommuter = true;
+        if (e.type === 'sweeper') hasSweeper = true;
+        if (e.type === 'crate') hasCrate = true;
         if (this.state.tiles[e.y][e.x].type === 'switch') hasPressedSwitch = true;
       }
       for (let ty = 0; ty < this.state.height; ty++) {
@@ -2491,10 +2491,10 @@ export class SeamcraftStage3D {
         }
       }
       if (hasPressedSwitch) badges.push('#6ef5a4');
-      if (hasTraveler) badges.push('#ffe066');
-      if (hasWolf) badges.push('#ff5464');
-      if (hasGuard) badges.push('#7cc4ff');
-      if (hasBobbin) badges.push('#f5c16c');
+      if (hasCommuter) badges.push('#ffe066');
+      if (hasVan) badges.push('#ff5464');
+      if (hasSweeper) badges.push('#7cc4ff');
+      if (hasCrate) badges.push('#f5c16c');
       if (hasMetro) badges.push('#5ce8ff');
       if (hasSignalG) badges.push('#47f090');
       if (hasSignalR) badges.push('#ff4d57');
@@ -2533,12 +2533,12 @@ export class SeamcraftStage3D {
     const previews = computeStepPreview(this.state);
     for (const p of previews) {
       if (!p.active) continue;
-      const isTraveler = p.type === 'traveler';
-      const color = p.danger || p.wolfClash
+      const isCommuter = p.type === 'commuter';
+      const color = p.danger || p.vanClash
         ? '#ff4d5a'
-        : isTraveler
+        : isCommuter
           ? '#ffe270'
-          : p.type === 'wolf'
+          : p.type === 'van'
             ? '#ff6b7a'
             : '#7cc4ff';
 
@@ -2550,7 +2550,7 @@ export class SeamcraftStage3D {
             color,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: isTraveler || p.wolfClash ? 0.85 : 0.48,
+            opacity: isCommuter || p.vanClash ? 0.85 : 0.48,
           })
         );
         ring.rotation.x = -Math.PI / 2;
@@ -2565,16 +2565,16 @@ export class SeamcraftStage3D {
             new THREE.MeshBasicMaterial({
               color,
               transparent: true,
-              opacity: isTraveler ? 0.82 : 0.48,
+              opacity: isCommuter ? 0.82 : 0.48,
             })
           );
           this.previewLayer.add(dot);
           dots.push(dot);
         }
 
-        // Danger exclamation marker for terrain hazard or Wolf clash!
+        // Danger exclamation marker for terrain hazard or Van clash!
         let alertMarker = null;
-        if (isTraveler && (p.danger || p.wolfClash)) {
+        if (isCommuter && (p.danger || p.vanClash)) {
           alertMarker = new THREE.Mesh(
             this._sharedGeo.dangerBar,
             new THREE.MeshBasicMaterial({ color: '#ff4d5a' })
@@ -2592,7 +2592,7 @@ export class SeamcraftStage3D {
           toY: p.toY,
           bounced: p.bounced,
           initialDir: p.initialDir,
-          isTraveler,
+          isCommuter,
         });
       }
     }
@@ -3382,7 +3382,7 @@ export class SeamcraftStage3D {
         this.rowScale[y] = THREE.MathUtils.lerp(this.rowScale[y], layout.rowScale[y], lerpSpeed);
       }
 
-      // Candidate band preview + full live stitch-consequence previews (quench, ignite, ghost step arcs & rivet halos!)
+      // Candidate band preview + full live stitch-consequence previews (quench, ignite, ghost step arcs & pile halos!)
       let previewCheck = null;
       let previewAxis = null;
       let previewStart = -1;
@@ -3410,8 +3410,8 @@ export class SeamcraftStage3D {
             const rxn = previewStitchReactions(this.state, previewAxis, previewStart, previewEnd);
             if (rxn.ok) {
               this._updateQuenchPreviews(rxn.extinguishedCoords);
-              // Amber spark rings on Briars that will ignite on next Step!
-              for (const [bx, by] of rxn.ignitedBriarCoords || []) {
+              // Amber spark rings on Timbers that will ignite on next Step!
+              for (const [bx, by] of rxn.ignitedTimberCoords || []) {
                 const m = new THREE.Mesh(
                   this._sharedGeo.quenchRing,
                   new THREE.MeshBasicMaterial({
@@ -3426,11 +3426,11 @@ export class SeamcraftStage3D {
                 this.previewLayer.add(m);
                 this.ignitePreviewMeshes.push(m);
               }
-              // Ghost post-fold Traveler step destination ring + trail dots!
+              // Ghost post-fold Commuter step destination ring + trail dots!
               for (const gp of rxn.previews || []) {
-                if (gp.type !== 'traveler' || !gp.active) continue;
+                if (gp.type !== 'commuter' || !gp.active) continue;
                 if (gp.fromX === gp.toX && gp.fromY === gp.toY && !gp.bounced) continue;
-                const gCol = gp.danger || gp.wolfClash ? '#ff5c6c' : '#7efcff';
+                const gCol = gp.danger || gp.vanClash ? '#ff5c6c' : '#7efcff';
                 const ring = new THREE.Mesh(
                   this._sharedGeo.previewRing,
                   new THREE.MeshBasicMaterial({
@@ -3462,9 +3462,9 @@ export class SeamcraftStage3D {
                 }
               }
             }
-          } else if (previewCheck.blockingRivets?.length) {
-            // Copper-red warning halo directly on blocking rivets/staples during hover!
-            for (const [rx, ry] of previewCheck.blockingRivets) {
+          } else if (previewCheck.blockingPiles?.length) {
+            // Copper-red warning halo directly on blocking piles/girders during hover!
+            for (const [rx, ry] of previewCheck.blockingPiles) {
               const m = new THREE.Mesh(
                 this._sharedGeo.quenchRing,
                 new THREE.MeshBasicMaterial({
@@ -3477,7 +3477,7 @@ export class SeamcraftStage3D {
               m.rotation.x = -Math.PI / 2;
               m.userData = { gx: rx, gy: ry };
               this.previewLayer.add(m);
-              this.rivetWarnMeshes.push(m);
+              this.pileWarnMeshes.push(m);
             }
           }
         }
@@ -3492,7 +3492,7 @@ export class SeamcraftStage3D {
         m.position.set(this.colPos[m.userData.gx] ?? 0, 0.28 + Math.sin(this.elapsed * 9) * 0.04, this.rowPos[m.userData.gy] ?? 0);
         m.scale.setScalar(0.95 + Math.sin(this.elapsed * 7) * 0.12);
       }
-      for (const m of this.rivetWarnMeshes) {
+      for (const m of this.pileWarnMeshes) {
         m.position.set(this.colPos[m.userData.gx] ?? 0, 0.24 + Math.sin(this.elapsed * 10) * 0.03, this.rowPos[m.userData.gy] ?? 0);
         m.scale.setScalar(1.05 + Math.sin(this.elapsed * 9) * 0.14);
       }
@@ -3656,9 +3656,9 @@ export class SeamcraftStage3D {
               }
             }
           }
-          if (node.silkChevrons && !tucked && !this.reducedMotion) {
+          if (node.glideChevrons && !tucked && !this.reducedMotion) {
             const pulse = (this.elapsed * 0.68) % 1;
-            for (const c of node.silkChevrons) {
+            for (const c of node.glideChevrons) {
               const frac = (c.slot * 0.5 + pulse) % 1;
               c.mesh.scale.setScalar(0.28 + frac * 0.88);
               c.mat.opacity = Math.sin(frac * Math.PI) * 0.72;
@@ -3989,7 +3989,7 @@ export class SeamcraftStage3D {
         barMat.emissive.set(isHintSnip ? '#14a3c7' : isSnipTarget ? '#b32424' : palette.emissive);
       }
 
-      // Animate entities (with spinning/frozen Guard key, bounce lunge, defeat & win animations!)
+      // Animate entities (with spinning/frozen Sweeper key, bounce lunge, defeat & win animations!)
       for (const ent of this.state.entities) {
         const en = this.entityNodes.get(ent.id);
         if (!en) continue;
@@ -4055,7 +4055,7 @@ export class SeamcraftStage3D {
         if (en.failT > 0) {
           en.failT = Math.max(0.01, en.failT - dt * 1.8);
           const prog = 1 - en.failT;
-          if (en.failReason === 'chasm') {
+          if (en.failReason === 'pit') {
             extraY = -prog * 0.72;
             extraSpin = prog * Math.PI * 2.5;
             failScale = Math.max(0.25, 1 - prog * 0.75);
@@ -4063,7 +4063,7 @@ export class SeamcraftStage3D {
             extraY = -prog * 0.34;
           } else if (en.failReason === 'fire') {
             extraY = Math.sin(prog * Math.PI * 2) * 0.28;
-          } else if (en.failReason === 'wolf') {
+          } else if (en.failReason === 'van') {
             extraY = Math.sin(prog * Math.PI) * 0.22;
             extraSpin = prog * 0.65;
           }
@@ -4076,8 +4076,8 @@ export class SeamcraftStage3D {
         }
 
         const idleBob =
-          active && en.failT === 0 && ent.type !== 'bobbin'
-            ? ent.type === 'wolf'
+          active && en.failT === 0 && ent.type !== 'crate'
+            ? ent.type === 'van'
               ? Math.sin(this.elapsed * 22 + ent.x) * 0.009
               : Math.sin(this.elapsed * 3.6 + ent.x) * 0.022
             : 0;
@@ -4091,7 +4091,7 @@ export class SeamcraftStage3D {
         en.group.rotation.y = en.curYaw + extraSpin;
 
         // Expressive character motion: commuter step waddle & spinning sweeper brush/beacon!
-        if (ent.type === 'traveler') {
+        if (ent.type === 'commuter') {
           en.bodyGroup.rotation.z = en.hopT > 0 ? Math.sin(en.hopT * Math.PI * 2) * 0.14 : 0;
         }
         if (en.windupKey && active && !this.reducedMotion) {
@@ -4473,13 +4473,13 @@ export class SeamcraftStage3D {
     const wallX = (3 - (targetChapter.id % 3)) % 3;
 
     const specs = [
-      { id: 'tile:.', cell: { type: 'grass' }, cam: [1.38, 1.85, 1.72], look: [0, 0.08, 0] },
+      { id: 'tile:.', cell: { type: 'road' }, cam: [1.38, 1.85, 1.72], look: [0, 0.08, 0] },
       { id: 'tile:#', cell: { type: 'wall' }, tx: wallX, cam: [1.55, 1.78, 1.85], look: [0, 0.34, 0] },
-      { id: 'tile:O', cell: { type: 'chasm' }, cam: [1.35, 1.92, 1.68], look: [0, 0.04, 0] },
+      { id: 'tile:O', cell: { type: 'pit' }, cam: [1.35, 1.92, 1.68], look: [0, 0.04, 0] },
       { id: 'tile:~', cell: { type: 'water' }, cam: [1.38, 1.85, 1.72], look: [0, 0.10, 0] },
       { id: 'tile:F', cell: { type: 'fire' }, cam: [1.45, 1.65, 1.80], look: [0, 0.28, 0] },
-      { id: 'tile:B', cell: { type: 'briar' }, cam: [1.42, 1.62, 1.78], look: [0, 0.22, 0] },
-      { id: 'tile:=', cell: { type: 'silk' }, cam: [1.38, 1.85, 1.72], look: [0, 0.10, 0] },
+      { id: 'tile:B', cell: { type: 'timber' }, cam: [1.42, 1.62, 1.78], look: [0, 0.22, 0] },
+      { id: 'tile:=', cell: { type: 'glide' }, cam: [1.38, 1.85, 1.72], look: [0, 0.10, 0] },
       { id: 'tile:signal', cell: { type: 'signal_green' }, cam: [1.42, 1.62, 1.85], look: [-0.08, 0.30, -0.05] },
       { id: 'tile:M', cell: { type: 'metro' }, cam: [1.45, 1.68, 1.85], look: [0, 0.28, 0] },
       { id: 'tile:S', cell: { type: 'switch' }, cam: [1.38, 1.85, 1.72], look: [0, 0.12, 0] },
@@ -4487,13 +4487,13 @@ export class SeamcraftStage3D {
       { id: 'tile:X', cell: { type: 'goal' }, cam: [1.45, 1.68, 1.86], look: [0, 0.28, 0] },
       { id: 'tile:X_locked', cell: { type: 'goal' }, goalLocked: true, cam: [1.45, 1.68, 1.86], look: [0, 0.28, 0] },
       { id: 'tile:arrow', cell: { type: 'arrow_E' }, cam: [1.20, 2.05, 1.50], look: [0, 0.08, 0] },
-      { id: 'rivet', cell: { type: 'grass', rivet: true }, cam: [1.38, 1.88, 1.72], look: [0, 0.10, 0] },
-      { id: 'staple', cell: { type: 'grass', staple: 'x' }, cam: [1.38, 1.88, 1.72], look: [0, 0.10, 0] },
-      { id: 'ent:traveler', cell: { type: 'grass' }, ent: 'traveler', yaw: -0.48, cam: [1.32, 1.50, 1.82], look: [0, 0.36, 0] },
-      { id: 'ent:bobbin', cell: { type: 'grass' }, ent: 'bobbin', yaw: 0.22, cam: [1.38, 1.56, 1.76], look: [0, 0.28, 0] },
-      { id: 'ent:guard', cell: { type: 'grass' }, ent: 'guard', yaw: -0.45, cam: [1.36, 1.54, 1.78], look: [0, 0.28, 0] },
-      { id: 'ent:wolf', cell: { type: 'grass' }, ent: 'wolf', yaw: -0.45, cam: [1.42, 1.56, 1.86], look: [0, 0.28, 0] },
-      { id: 'ent:clear', cell: { type: 'grass' }, clearOverlay: true, cam: [1.38, 1.85, 1.72], look: [0, 0.08, 0] },
+      { id: 'pile', cell: { type: 'road', pile: true }, cam: [1.38, 1.88, 1.72], look: [0, 0.10, 0] },
+      { id: 'girder', cell: { type: 'road', girder: 'x' }, cam: [1.38, 1.88, 1.72], look: [0, 0.10, 0] },
+      { id: 'ent:commuter', cell: { type: 'road' }, ent: 'commuter', yaw: -0.48, cam: [1.32, 1.50, 1.82], look: [0, 0.36, 0] },
+      { id: 'ent:crate', cell: { type: 'road' }, ent: 'crate', yaw: 0.22, cam: [1.38, 1.56, 1.76], look: [0, 0.28, 0] },
+      { id: 'ent:sweeper', cell: { type: 'road' }, ent: 'sweeper', yaw: -0.45, cam: [1.36, 1.54, 1.78], look: [0, 0.28, 0] },
+      { id: 'ent:van', cell: { type: 'road' }, ent: 'van', yaw: -0.45, cam: [1.42, 1.56, 1.86], look: [0, 0.28, 0] },
+      { id: 'ent:clear', cell: { type: 'road' }, clearOverlay: true, cam: [1.38, 1.85, 1.72], look: [0, 0.08, 0] },
     ];
 
     const prevRT = this.renderer.getRenderTarget();

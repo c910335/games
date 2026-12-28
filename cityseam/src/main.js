@@ -1,8 +1,8 @@
 /**
- * Seamcraft — Main Application Controller (v2.0 Master Craft Edition)
+ * Cityseam — Main Application Controller (v2.0 Master Craft Edition)
  * Orchestrates deterministic engine, Undo/Redo, 2× Victory Replay, Three.js 3D Cloth Stage,
  * Lookahead 5-Chapter Web Audio + Mobile Haptics, 3-Tier De-Spoilered Smart Hints,
- * Daily Tapestry Mode, Dual-Par Mastery, Live 3D Creator Studio (with Pre-Sewn Pleats),
+ * Daily City Studio Mode, Dual-Par Mastery, Live 3D Creator Studio (with Pre-Sewn Pleats),
  * Sequential Level Unlock, ZH-Hant/EN/JA localization, KB+M / Touch / Gamepad.
  */
 import {
@@ -20,9 +20,9 @@ import {
 } from './engine.js';
 import { LEVELS, CHAPTERS } from './levels.js';
 import { generateDailyLevel, getDailyDateInfo, computeDailyStreak } from './daily.js';
-import { SeamcraftStage3D, SPOOL_PALETTE } from './stage3d.js';
-import { SeamcraftAudio } from './audio.js';
-import { TapestryStudio3D } from './studio.js';
+import { CityseamStage3D, SPOOL_PALETTE } from './stage3d.js';
+import { CityseamAudio } from './audio.js';
+import { CityStudio3D } from './studio.js';
 import { STRINGS, LANG_ORDER } from './i18n.js';
 
 const SETTINGS_KEY = 'cityseam_settings_v1';
@@ -225,7 +225,7 @@ const dialogHubLink = document.getElementById('dialog-hub-link');
 
 const settings = loadSettings();
 let progress = loadProgress();
-const audio = new SeamcraftAudio();
+const audio = new CityseamAudio();
 audio.setSettings({
   bgmEnabled: settings.bgm,
   bgmVol: settings.bgmVol / 100,
@@ -239,7 +239,7 @@ let activeChapterTab = 1;
 let currentLevelIdx = 0;
 let selectedTitleLevelIdx = 0;
 let customLevelDef = null; // non-null when playing Studio / #custom= puzzle
-let dailyLevelDef = null; // non-null when playing Daily Tapestry
+let dailyLevelDef = null; // non-null when playing Daily City Studio
 let gameState = null;
 let undoStack = [];
 let redoStack = [];
@@ -430,9 +430,9 @@ window.addEventListener('gamepadconnected', () => {
   setInputModality('gamepad');
 });
 
-// ==================== 3D STAGE & TAPESTRY STUDIO ====================
+// ==================== 3D STAGE & CITY STUDIO STUDIO ====================
 
-const stage = new SeamcraftStage3D(canvas, {
+const stage = new CityseamStage3D(canvas, {
   onSeamSelect(seam) {
     if (isReplaying || (screenMode === 'studio' && studio.isDemoing)) {
       if (seam) stage.selectedSeam = null;
@@ -520,7 +520,7 @@ const stage = new SeamcraftStage3D(canvas, {
 });
 stage.setReducedMotion(settings.reducedMotion);
 
-const studio = new TapestryStudio3D(studioHud, {
+const studio = new CityStudio3D(studioHud, {
   getDict: () => t(),
   onBoardChanged(def, fullReload) {
     audio.ensureContext();
@@ -622,11 +622,11 @@ function describeTileForInspector(state, x, y) {
   if (ent && dict[ent.type]) return dict[ent.type];
   let tileDesc = '';
   if (cell.type.startsWith('arrow_') && dict.arrow) tileDesc = dict.arrow;
-  else if (cell.type !== 'grass' && dict[cell.type]) tileDesc = dict[cell.type];
+  else if (cell.type !== 'road' && dict[cell.type]) tileDesc = dict[cell.type];
   let lockDesc = '';
-  if (cell.rivet && dict.rivet) lockDesc = dict.rivet;
-  else if (cell.staple === 'x' && dict.staple_x) lockDesc = dict.staple_x;
-  else if (cell.staple === 'y' && dict.staple_y) lockDesc = dict.staple_y;
+  if (cell.pile && dict.pile) lockDesc = dict.pile;
+  else if (cell.girder === 'x' && dict.girder_x) lockDesc = dict.girder_x;
+  else if (cell.girder === 'y' && dict.girder_y) lockDesc = dict.girder_y;
   if (tileDesc && lockDesc) return `${tileDesc} · ${lockDesc}`;
   return tileDesc || lockDesc || '';
 }
@@ -656,12 +656,12 @@ function resetHintState() {
 
 function handleRejection(info) {
   audio.ensureContext();
-  audio.playRivetClink();
+  audio.playPileClink();
   const dict = t();
   let msg = '';
-  if (info.reason === 'rivet') {
-    stage.flashBlockingRivets(info.blockingRivets);
-    msg = dict.errRivet;
+  if (info.reason === 'pile') {
+    stage.flashBlockingPiles(info.blockingPiles);
+    msg = dict.errPile;
   } else if (info.reason === 'too_wide') {
     msg = dict.errTooWide;
   } else if (info.reason === 'no_spools') {
@@ -871,7 +871,7 @@ function startLevel(idx) {
   const clamped = Math.max(0, Math.min(LEVELS.length - 1, idx));
   if (!isLevelUnlocked(clamped)) {
     audio.ensureContext();
-    audio.playRivetClink();
+    audio.playPileClink();
     return;
   }
   customLevelDef = null;
@@ -996,7 +996,7 @@ function handleStep({ isAutoHold = false } = {}) {
   stopReplay();
   if (isAutoHold) {
     const previews = computeStepPreview(gameState);
-    if (previews.some((p) => p.type === 'traveler' && p.active && (p.danger || p.wolfClash))) {
+    if (previews.some((p) => p.type === 'commuter' && p.active && (p.danger || p.vanClash))) {
       stopStepHold();
       return;
     }
@@ -1858,7 +1858,7 @@ function updateResultCardCopy() {
     );
   } else {
     resTitle.textContent = dict.failTitle;
-    resSub.textContent = dict.failReasons[lastResultMeta.failReason] || dict.failReasons.chasm;
+    resSub.textContent = dict.failReasons[lastResultMeta.failReason] || dict.failReasons.pit;
     resUnlock.classList.add('hidden');
     resStats.textContent = '';
   }
@@ -1982,7 +1982,7 @@ function showResultCardNow() {
       isGrandFinale: false,
       unlockedChapterId: null,
       dailyStreak: 0,
-      failReason: gameState.failReason || 'chasm',
+      failReason: gameState.failReason || 'pit',
     };
     resultCard.classList.add('fail');
     resBadge.textContent = '✕';
@@ -2122,7 +2122,7 @@ function updateHud() {
   // Lethal next-step safety warning on Step button + 1-1 post-stitch onboarding pulse!
   const stepPreviews = gameState.status === 'playing' ? computeStepPreview(gameState) : [];
   const nextStepLethal = stepPreviews.some(
-    (p) => p.type === 'traveler' && p.active && (p.danger || p.wolfClash)
+    (p) => p.type === 'commuter' && p.active && (p.danger || p.vanClash)
   );
   btnStep.classList.toggle('step-danger', nextStepLethal);
   if (stepIconEl) stepIconEl.textContent = nextStepLethal ? '⚠' : '▶';

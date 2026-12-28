@@ -392,7 +392,7 @@ const CHAPTER_SCORES = {
 
 const SECTION_ORDER = ['A', 'A2', 'B', 'C'];
 
-export class SeamcraftAudio {
+export class CityseamAudio {
   constructor() {
     this.ctx = null;
     this.masterOut = null;
@@ -1521,7 +1521,7 @@ export class SeamcraftAudio {
     osc.stop(now + 0.11);
   }
 
-  playRivetClink() {
+  playPileClink() {
     this.vibrate([22, 24, 18]);
     if (!this.sfxEnabled || this.sfxVol <= 0.01) return;
     const ctx = this.ensureContext();
@@ -1713,7 +1713,7 @@ export class SeamcraftAudio {
     });
   }
 
-  playFail(reason = 'chasm') {
+  playFail(reason = 'pit') {
     this.vibrate([32, 30, 40]);
     if (!this.sfxEnabled || this.sfxVol <= 0.01) return;
     const ctx = this.ensureContext();
@@ -1725,15 +1725,15 @@ export class SeamcraftAudio {
       this._noiseBurst(0.24, 900, 1.4, 0.20 * this.sfxVol, now);
     }
     const freqs =
-      reason === 'chasm'
+      reason === 'pit'
         ? [420, 260, 150]
-        : reason === 'wolf'
+        : reason === 'van'
           ? [240, 180]
           : [311.13, 246.94];
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = reason === 'wolf' ? 'sawtooth' : 'triangle';
+      osc.type = reason === 'van' ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(f, now + idx * 0.11);
       g.gain.setValueAtTime(0.075 * this.sfxVol, now + idx * 0.11);
       g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.22);

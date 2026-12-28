@@ -8,8 +8,8 @@
  * - A Seam Fold { axis: 'x' | 'y', start, end } tucks all indices i in [start, end) beneath the surface.
  * - Anything inside a folded seam is frozen in time (commuters/vehicles pause, fires don't spread,
  *   traffic lights pause their cycle, pressed sensor pads stay active, and streets bridge across).
- * - Foundation Steel Piles (rivets) lock BOTH axes; Elevated Rail Girders (staples) lock one axis.
- * - Pushable Cargo Crates (bobbin) can be pushed 1 active tile by a Commuter, hold pads, and block vans.
+ * - Foundation Steel Piles (piles) lock BOTH axes; Elevated Rail Girders (girders) lock one axis.
+ * - Pushable Cargo Crates (crate) can be pushed 1 active tile by a Commuter, hold pads, and block vans.
  * - Moving Walkways ('=') glide an active Commuter smoothly across consecutive active walkway tiles.
  * - Timed Traffic Signals ('T' Green / 't' Red) flip Green <-> Red after every step unless frozen in a fold!
  * - Paired Metro Stations ('M') express-warp a Commuter to the active partner station (fold the partner to bypass!).
@@ -31,16 +31,16 @@ export const OPPOSITE_DIR = {
 };
 
 export const TILE_CHARS = {
-  '.': 'grass',
+  '.': 'road',
   '#': 'wall',
-  'O': 'chasm',
+  'O': 'pit',
   '~': 'water',
   'F': 'fire',
-  'B': 'briar',
+  'B': 'timber',
   'S': 'switch',
   'G': 'gate',
   'X': 'goal',
-  '=': 'silk',
+  '=': 'glide',
   'T': 'signal_green',
   't': 'signal_red',
   'M': 'metro',
@@ -53,6 +53,15 @@ export const TILE_CHARS = {
 export const CHAR_BY_TILE = Object.fromEntries(
   Object.entries(TILE_CHARS).map(([ch, type]) => [type, ch])
 );
+
+// Wire-format single-character codes preserved for 100% #custom= URL backwards compatibility
+const ENTITY_WIRE_CODES = { commuter: 't', sweeper: 'g', van: 'w', crate: 'b' };
+const WIRE_CODE_TO_ENTITY = { t: 'commuter', g: 'sweeper', w: 'van', b: 'crate' };
+const LEGACY_ENTITY_ALIASES = { traveler: 'commuter', guard: 'sweeper', wolf: 'van', bobbin: 'crate' };
+
+export function normalizeEntityType(type) {
+  return LEGACY_ENTITY_ALIASES[type] || type;
+}
 
 export const ARROW_DIRS = {
   arrow_N: 'N',
@@ -72,7 +81,7 @@ export function createLevelState(levelDef) {
   const tiles = [];
   let hasSwitch = false;
   let hasGate = false;
-  let hasFireOrBriar = false;
+  let hasFireOrTimber = false;
   let hasWater = false;
   let hasSignal = false;
   let hasMetro = false;
@@ -83,32 +92,32 @@ export function createLevelState(levelDef) {
     const line = levelDef.grid[y];
     for (let x = 0; x < width; x++) {
       const ch = line[x] || '.';
-      const type = TILE_CHARS[ch] || 'grass';
+      const type = TILE_CHARS[ch] || 'road';
       if (type === 'switch') {
         hasSwitch = true;
         switches.push([x, y]);
       } else if (type === 'gate') hasGate = true;
-      else if (type === 'fire' || type === 'briar') hasFireOrBriar = true;
+      else if (type === 'fire' || type === 'timber') hasFireOrTimber = true;
       else if (type === 'water') hasWater = true;
       else if (type === 'signal_green' || type === 'signal_red') hasSignal = true;
       else if (type === 'metro') hasMetro = true;
-      row.push({ type, rivet: false, staple: null });
+      row.push({ type, pile: false, girder: null });
     }
     tiles.push(row);
   }
 
-  for (const [rx, ry] of levelDef.rivets || []) {
+  for (const [rx, ry] of levelDef.piles || levelDef.rivets || []) {
     if (ry >= 0 && ry < height && rx >= 0 && rx < width) {
-      tiles[ry][rx].rivet = true;
+      tiles[ry][rx].pile = true;
     }
   }
 
-  for (const st of levelDef.staples || []) {
+  for (const st of levelDef.girders || levelDef.staples || []) {
     const axis = Array.isArray(st) ? st[0] : st.axis;
     const sx = Array.isArray(st) ? st[1] : st.x;
     const sy = Array.isArray(st) ? st[2] : st.y;
     if ((axis === 'x' || axis === 'y') && sy >= 0 && sy < height && sx >= 0 && sx < width) {
-      if (!tiles[sy][sx].rivet) tiles[sy][sx].staple = axis;
+      if (!tiles[sy][sx].pile) tiles[sy][sx].girder = axis;
     }
   }
 
@@ -117,13 +126,16 @@ export function createLevelState(levelDef) {
       ? levelDef.goalLocked
       : hasSwitch && !hasGate;
 
-  const entities = (levelDef.entities || []).map((e, idx) => ({
-    id: e.id || `${e.type}_${idx}`,
-    type: e.type,
-    x: e.x,
-    y: e.y,
-    dir: e.dir || 'E',
-  }));
+  const entities = (levelDef.entities || []).map((e, idx) => {
+    const type = normalizeEntityType(e.type);
+    return {
+      id: e.id || `${type}_${idx}`,
+      type,
+      x: e.x,
+      y: e.y,
+      dir: e.dir || 'E',
+    };
+  });
 
   const state = {
     levelId: levelDef.id,
@@ -133,7 +145,7 @@ export function createLevelState(levelDef) {
     goalLocked,
     tiles,
     _tilesShared: false,
-    _caps: { hasSwitch, hasFireOrBriar, hasWater, hasSignal, hasMetro, switches },
+    _caps: { hasSwitch, hasFireOrTimber, hasWater, hasSignal, hasMetro, switches },
     entities,
     pleats: [],
     nextPleatId: 1,
@@ -141,7 +153,7 @@ export function createLevelState(levelDef) {
     stitches: 0,
     snips: 0,
     status: 'playing', // 'playing' | 'won' | 'lost'
-    failReason: null, // 'chasm' | 'water' | 'fire' | 'wolf' | null
+    failReason: null, // 'pit' | 'water' | 'fire' | 'van' | null
     doorsOpen: false,
     lastEvents: [],
   };
@@ -175,7 +187,7 @@ export function cloneState(state) {
     spools: state.spools,
     goalLocked: state.goalLocked,
     tiles: state.tiles.map((row) =>
-      row.map((cell) => ({ type: cell.type, rivet: cell.rivet, staple: cell.staple }))
+      row.map((cell) => ({ type: cell.type, pile: cell.pile, girder: cell.girder }))
     ),
     _tilesShared: false,
     _caps: state._caps,
@@ -218,7 +230,7 @@ function cloneStateFast(state, copyEntities = true) {
 function ensureOwnedTiles(state) {
   if (!state._tilesShared) return;
   state.tiles = state.tiles.map((row) =>
-    row.map((cell) => ({ type: cell.type, rivet: cell.rivet, staple: cell.staple }))
+    row.map((cell) => ({ type: cell.type, pile: cell.pile, girder: cell.girder }))
   );
   state._tilesShared = false;
 }
@@ -243,7 +255,7 @@ export function isCellActive(state, x, y) {
 }
 
 /**
- * Returns { ok: boolean, reason?: string, blockingRivets?: [x,y][] }
+ * Returns { ok: boolean, reason?: string, blockingPiles?: [x,y][] }
  */
 export function validatePleat(state, axis, rawStart, rawEnd) {
   const start = Math.min(rawStart, rawEnd);
@@ -274,24 +286,24 @@ export function validatePleat(state, axis, rawStart, rawEnd) {
     return { ok: false, reason: 'empty_board' };
   }
 
-  const blockingRivets = [];
+  const blockingPiles = [];
   if (axis === 'x') {
     for (let x = start; x < end; x++) {
       for (let y = 0; y < state.height; y++) {
         const c = state.tiles[y][x];
-        if (c.rivet || c.staple === 'x') blockingRivets.push([x, y]);
+        if (c.pile || c.girder === 'x') blockingPiles.push([x, y]);
       }
     }
   } else {
     for (let y = start; y < end; y++) {
       for (let x = 0; x < state.width; x++) {
         const c = state.tiles[y][x];
-        if (c.rivet || c.staple === 'y') blockingRivets.push([x, y]);
+        if (c.pile || c.girder === 'y') blockingPiles.push([x, y]);
       }
     }
   }
-  if (blockingRivets.length > 0) {
-    return { ok: false, reason: 'rivet', blockingRivets };
+  if (blockingPiles.length > 0) {
+    return { ok: false, reason: 'pile', blockingPiles };
   }
 
   return { ok: true, start, end };
@@ -334,7 +346,7 @@ export function computeDoorsOpen(state) {
   return pressedCount === switchCount;
 }
 
-function findIgnitableBriars(state) {
+function findIgnitableTimbers(state) {
   const activeCols = getActiveIndices(state.width, state.pleats, 'x');
   const activeRows = getActiveIndices(state.height, state.pleats, 'y');
   const coords = [];
@@ -342,7 +354,7 @@ function findIgnitableBriars(state) {
     const y = activeRows[iy];
     for (let ix = 0; ix < activeCols.length; ix++) {
       const x = activeCols[ix];
-      if (state.tiles[y][x].type !== 'briar') continue;
+      if (state.tiles[y][x].type !== 'timber') continue;
       const neighbors = [
         ix > 0 ? [activeCols[ix - 1], y] : null,
         ix + 1 < activeCols.length ? [activeCols[ix + 1], y] : null,
@@ -361,7 +373,7 @@ function findIgnitableBriars(state) {
 }
 
 function resolveWaterExtinguish(state, events) {
-  if (state._caps && (!state._caps.hasWater || !state._caps.hasFireOrBriar)) return;
+  if (state._caps && (!state._caps.hasWater || !state._caps.hasFireOrTimber)) return;
   const activeCols = getActiveIndices(state.width, state.pleats, 'x');
   const activeRows = getActiveIndices(state.height, state.pleats, 'y');
   const toExtinguish = [];
@@ -389,16 +401,16 @@ function resolveWaterExtinguish(state, events) {
   if (toExtinguish.length > 0) {
     ensureOwnedTiles(state);
     for (const [x, y] of toExtinguish) {
-      state.tiles[y][x].type = 'grass';
+      state.tiles[y][x].type = 'road';
       events.push({ type: 'extinguish', x, y });
     }
   }
 }
 
-function checkAllTravelersWon(state) {
-  const travelers = state.entities.filter((e) => e.type === 'traveler');
-  if (travelers.length === 0) return false;
-  return travelers.every(
+function checkAllCommutersWon(state) {
+  const commuters = state.entities.filter((e) => e.type === 'commuter');
+  if (commuters.length === 0) return false;
+  return commuters.every(
     (tr) =>
       isCellActive(state, tr.x, tr.y) &&
       state.tiles[tr.y][tr.x].type === 'goal' &&
@@ -436,15 +448,15 @@ export function applyStitch(state, axis, rawStart, rawEnd) {
 
 export function previewStitchReactions(state, axis, rawStart, rawEnd) {
   const res = applyStitch(state, axis, rawStart, rawEnd);
-  if (!res.ok) return { ok: false, reason: res.reason, blockingRivets: res.blockingRivets };
+  if (!res.ok) return { ok: false, reason: res.reason, blockingPiles: res.blockingPiles };
   const extinguishedCoords = (res.state.lastEvents || [])
     .filter((ev) => ev.type === 'extinguish')
     .map((ev) => [ev.x, ev.y]);
-  const ignitedBriarCoords = findIgnitableBriars(res.state);
+  const ignitedTimberCoords = findIgnitableTimbers(res.state);
   return {
     ok: true,
     extinguishedCoords,
-    ignitedBriarCoords,
+    ignitedTimberCoords,
     doorsOpen: res.state.doorsOpen,
     doorsChanged: res.state.doorsOpen !== state.doorsOpen,
     previews: computeStepPreview(res.state),
@@ -469,9 +481,9 @@ export function applySnip(state, pleatId) {
     events.push({ type: next.doorsOpen ? 'doors_open' : 'doors_close' });
   }
 
-  if (checkAllTravelersWon(next)) {
+  if (checkAllCommutersWon(next)) {
     next.status = 'won';
-    const tr = next.entities.find((e) => e.type === 'traveler');
+    const tr = next.entities.find((e) => e.type === 'commuter');
     events.push({ type: 'win', x: tr?.x ?? 0, y: tr?.y ?? 0 });
   }
 
@@ -493,13 +505,13 @@ function getNextActiveCoord(activeCols, activeRows, x, y, dir) {
 function isTileBlockingFor(state, entityType, tileType, doorsOpenOverride = state.doorsOpen) {
   // Active traffic signals flip Green <-> Red for THIS step's movement (matching post-step gate timing):
   // currently Green -> flips Red (blocked this step); currently Red -> flips Green (passable this step).
-  if (tileType === 'wall' || tileType === 'briar' || tileType === 'signal_green') return true;
+  if (tileType === 'wall' || tileType === 'timber' || tileType === 'signal_green') return true;
   if (tileType === 'gate' && !doorsOpenOverride) return true;
-  if (entityType === 'traveler') {
+  if (entityType === 'commuter') {
     if (tileType === 'goal' && state.goalLocked && !doorsOpenOverride) return true;
     return false;
   }
-  if (tileType === 'chasm' || tileType === 'water' || tileType === 'fire') return true;
+  if (tileType === 'pit' || tileType === 'water' || tileType === 'fire') return true;
   return false;
 }
 
@@ -532,10 +544,10 @@ function computeDoorsOpenFromCoords(state, previews) {
 }
 
 function isSolidCollisionPair(typeA, typeB) {
-  // Commuter vs Express Van is an intentional lethal collision (wolfClash), not a polite bounce.
+  // Commuter vs Express Van is an intentional lethal collision (vanClash), not a polite bounce.
   if (
-    (typeA === 'traveler' && typeB === 'wolf') ||
-    (typeA === 'wolf' && typeB === 'traveler')
+    (typeA === 'commuter' && typeB === 'van') ||
+    (typeA === 'van' && typeB === 'commuter')
   ) {
     return false;
   }
@@ -562,11 +574,11 @@ function computeStepPreviewPass(state, doorsOpen) {
   };
 
   const ents = state.entities;
-  const activeBobbins = new Map();
+  const activeCrates = new Map();
   const activePosMap = new Map(); // intKey -> entity index (for O(1) activeEntityAt)
   const ordered = [];
   const movers = [];
-  const bobbins = [];
+  const crates = [];
   for (let i = 0; i < ents.length; i++) {
     const e = ents[i];
     const act = colPos[e.x] !== -1 && rowPos[e.y] !== -1;
@@ -574,17 +586,17 @@ function computeStepPreviewPass(state, doorsOpen) {
     if (act) {
       const k = (e.y << 5) | e.x;
       activePosMap.set(k, i);
-      if (e.type === 'bobbin') activeBobbins.set(k, e);
+      if (e.type === 'crate') activeCrates.set(k, e);
     }
-    if (e.type === 'traveler') ordered.push(entry);
-    else if (e.type === 'bobbin') bobbins.push(entry);
+    if (e.type === 'commuter') ordered.push(entry);
+    else if (e.type === 'crate') crates.push(entry);
     else movers.push(entry);
   }
   for (let i = 0; i < movers.length; i++) ordered.push(movers[i]);
-  for (let i = 0; i < bobbins.length; i++) ordered.push(bobbins[i]);
+  for (let i = 0; i < crates.length; i++) ordered.push(crates[i]);
 
-  // Iterative fixed-point conflict resolution so NO two solid movers (traveler/guard/wolf/bobbin,
-  // except lethal traveler+wolf clash) can ever end up on the same tile or pass through each other!
+  // Iterative fixed-point conflict resolution so NO two solid movers (commuter/sweeper/van/crate,
+  // except lethal commuter+van clash) can ever end up on the same tile or pass through each other!
   const blockedCoordsById = new Map();
   const isBlockedFor = (id, key) => {
     const s = blockedCoordsById.get(id);
@@ -606,23 +618,23 @@ function computeStepPreviewPass(state, doorsOpen) {
 
   for (let iter = 0; iter < maxIters; iter++) {
     previews = [];
-    const pushedBobbins = new Map(); // bobbinId -> { toX, toY }
-    const claimedBobbinDest = new Set();
-    const solidStationary = new Map(); // intKey -> type (only for non-bobbin movers already resolved stationary)
+    const pushedCrates = new Map(); // crateId -> { toX, toY }
+    const claimedCrateDest = new Set();
+    const solidStationary = new Map(); // intKey -> type (only for non-crate movers already resolved stationary)
 
-    const tryPushBobbin = (bobbin, dir) => {
-      if (pushedBobbins.has(bobbin.id)) return false;
-      const dest = nextActive(bobbin.x, bobbin.y, dir);
+    const tryPushCrate = (crate, dir) => {
+      if (pushedCrates.has(crate.id)) return false;
+      const dest = nextActive(crate.x, crate.y, dir);
       if (!dest) return false;
       const destKey = (dest.y << 5) | dest.x;
-      if (isBlockedFor(bobbin.id, destKey)) return false;
+      if (isBlockedFor(crate.id, destKey)) return false;
       const destTile = state.tiles[dest.y][dest.x].type;
-      if (isTileBlockingFor(state, 'bobbin', destTile, doorsOpen)) return false;
+      if (isTileBlockingFor(state, 'crate', destTile, doorsOpen)) return false;
       const occIdx = activePosMap.get(destKey);
-      if (occIdx !== undefined && ents[occIdx].id !== bobbin.id) return false;
-      if (claimedBobbinDest.has(destKey)) return false;
-      claimedBobbinDest.add(destKey);
-      pushedBobbins.set(bobbin.id, { toX: dest.x, toY: dest.y });
+      if (occIdx !== undefined && ents[occIdx].id !== crate.id) return false;
+      if (claimedCrateDest.has(destKey)) return false;
+      claimedCrateDest.add(destKey);
+      pushedCrates.set(crate.id, { toX: dest.x, toY: dest.y });
       return true;
     };
 
@@ -647,17 +659,17 @@ function computeStepPreviewPass(state, doorsOpen) {
           metroFrom: null,
           pushed: false,
           danger: false,
-          wolfClash: false,
+          vanClash: false,
         });
         continue;
       }
 
-      if (e.type === 'bobbin') {
-        const pDest = pushedBobbins.get(e.id);
+      if (e.type === 'crate') {
+        const pDest = pushedCrates.get(e.id);
         previews.push({
           id: e.id,
           entIdx,
-          type: 'bobbin',
+          type: 'crate',
           active: true,
           fromX: e.x,
           fromY: e.y,
@@ -672,7 +684,7 @@ function computeStepPreviewPass(state, doorsOpen) {
           metroFrom: null,
           pushed: Boolean(pDest),
           danger: false,
-          wolfClash: false,
+          vanClash: false,
         });
         continue;
       }
@@ -683,11 +695,11 @@ function computeStepPreviewPass(state, doorsOpen) {
         if (isBlockedFor(e.id, coordKey)) return false;
         const tileType = state.tiles[coord.y][coord.x].type;
         if (isTileBlockingFor(state, e.type, tileType, doorsOpen)) return false;
-        if (claimedBobbinDest.has(coordKey)) return false;
-        const bob = activeBobbins.get(coordKey);
-        if (bob) {
-          if (e.type === 'traveler' && allowPush) {
-            return tryPushBobbin(bob, dir);
+        if (claimedCrateDest.has(coordKey)) return false;
+        const crate = activeCrates.get(coordKey);
+        if (crate) {
+          if (e.type === 'commuter' && allowPush) {
+            return tryPushCrate(crate, dir);
           }
           return false;
         }
@@ -711,9 +723,9 @@ function computeStepPreviewPass(state, doorsOpen) {
       let glided = false;
       const glidePath = [];
       if (
-        e.type === 'traveler' &&
+        e.type === 'commuter' &&
         (nextCoord.x !== e.x || nextCoord.y !== e.y) &&
-        state.tiles[nextCoord.y][nextCoord.x].type === 'silk'
+        state.tiles[nextCoord.y][nextCoord.x].type === 'glide'
       ) {
         let cur = nextCoord;
         const maxGlide = Math.max(state.width, state.height) + 2;
@@ -724,13 +736,13 @@ function computeStepPreviewPass(state, doorsOpen) {
           const aheadKey = (ahead.y << 5) | ahead.x;
           if (isBlockedFor(e.id, aheadKey)) break;
           const aheadTile = state.tiles[ahead.y][ahead.x].type;
-          if (isTileBlockingFor(state, 'traveler', aheadTile, doorsOpen)) break;
-          if (activeBobbins.has(aheadKey) || claimedBobbinDest.has(aheadKey)) break;
+          if (isTileBlockingFor(state, 'commuter', aheadTile, doorsOpen)) break;
+          if (activeCrates.has(aheadKey) || claimedCrateDest.has(aheadKey)) break;
           const statType = solidStationary.get(aheadKey);
-          if (statType && isSolidCollisionPair('traveler', statType)) break;
+          if (statType && isSolidCollisionPair('commuter', statType)) break;
           cur = ahead;
           glided = true;
-          if (aheadTile !== 'silk') break;
+          if (aheadTile !== 'glide') break;
         }
         nextCoord = cur;
       }
@@ -738,7 +750,7 @@ function computeStepPreviewPass(state, doorsOpen) {
       // Paired Metro Station express warp for active Commuter (only if moved onto M and partner M is active & free!)
       let metroFrom = null;
       if (
-        e.type === 'traveler' &&
+        e.type === 'commuter' &&
         (nextCoord.x !== e.x || nextCoord.y !== e.y) &&
         state.tiles[nextCoord.y][nextCoord.x].type === 'metro'
       ) {
@@ -748,9 +760,9 @@ function computeStepPreviewPass(state, doorsOpen) {
           const statType = solidStationary.get(pKey);
           if (
             !isBlockedFor(e.id, pKey) &&
-            !activeBobbins.has(pKey) &&
-            !claimedBobbinDest.has(pKey) &&
-            !(statType && isSolidCollisionPair('traveler', statType))
+            !activeCrates.has(pKey) &&
+            !claimedCrateDest.has(pKey) &&
+            !(statType && isSolidCollisionPair('commuter', statType))
           ) {
             metroFrom = { x: nextCoord.x, y: nextCoord.y };
             nextCoord = { x: partner.x, y: partner.y };
@@ -776,8 +788,8 @@ function computeStepPreviewPass(state, doorsOpen) {
 
       const destTile = state.tiles[nextCoord.y][nextCoord.x].type;
       const danger =
-        e.type === 'traveler' &&
-        (destTile === 'chasm' || destTile === 'water' || destTile === 'fire');
+        e.type === 'commuter' &&
+        (destTile === 'pit' || destTile === 'water' || destTile === 'fire');
 
       previews.push({
         id: e.id,
@@ -797,7 +809,7 @@ function computeStepPreviewPass(state, doorsOpen) {
         metroFrom,
         pushed: false,
         danger,
-        wolfClash: false,
+        vanClash: false,
       });
     }
 
@@ -824,9 +836,9 @@ function computeStepPreviewPass(state, doorsOpen) {
           } else if (aMoved && !bMoved) {
             if (addBlockFor(a.id, k)) changed = true;
           } else if (aMoved && bMoved) {
-            if (a.type === 'bobbin' && b.type !== 'bobbin') {
+            if (a.type === 'crate' && b.type !== 'crate') {
               if (addBlockFor(b.id, k)) changed = true;
-            } else if (b.type === 'bobbin' && a.type !== 'bobbin') {
+            } else if (b.type === 'crate' && a.type !== 'crate') {
               if (addBlockFor(a.id, k)) changed = true;
             } else {
               // Symmetric bounce when two movers compete for the exact same tile!
@@ -888,12 +900,12 @@ function computeStepPreviewPass(state, doorsOpen) {
     if (!changed) break;
   }
 
-  // Flag imminent Wolf collision or head-on swap across entire traversed path (including Silk glides!)
-  const activeTravelers = previews.filter((p) => p.type === 'traveler' && p.active);
-  for (const tPrev of activeTravelers) {
+  // Flag imminent Van collision or head-on swap across entire traversed path (including Glide glides!)
+  const activeCommuters = previews.filter((p) => p.type === 'commuter' && p.active);
+  for (const tPrev of activeCommuters) {
     const path = tPrev.traversedPath || [[tPrev.fromX, tPrev.fromY], [tPrev.toX, tPrev.toY]];
     for (const wPrev of previews) {
-      if (wPrev.type !== 'wolf' || !wPrev.active) continue;
+      if (wPrev.type !== 'van' || !wPrev.active) continue;
       let hit = wPrev.toX === tPrev.toX && wPrev.toY === tPrev.toY;
       if (!hit) {
         for (let k = 1; k < path.length; k++) {
@@ -901,17 +913,17 @@ function computeStepPreviewPass(state, doorsOpen) {
           const [cx, cy] = path[k];
           const hitTile = wPrev.toX === cx && wPrev.toY === cy;
           const headOn = wPrev.toX === px && wPrev.toY === py && cx === wPrev.fromX && cy === wPrev.fromY;
-          const wolfOnMid = wPrev.fromX === cx && wPrev.fromY === cy && k < path.length - 1;
-          if (hitTile || headOn || wolfOnMid) {
+          const vanOnMid = wPrev.fromX === cx && wPrev.fromY === cy && k < path.length - 1;
+          if (hitTile || headOn || vanOnMid) {
             hit = true;
             break;
           }
         }
       }
       if (hit) {
-        tPrev.wolfClash = true;
+        tPrev.vanClash = true;
         tPrev.danger = true;
-        wPrev.wolfClash = true;
+        wPrev.vanClash = true;
       }
     }
   }
@@ -920,7 +932,7 @@ function computeStepPreviewPass(state, doorsOpen) {
 }
 
 /**
- * Predict the exact destination, facing, bounce, bobbin push, silk glide, terrain danger & wolf clash.
+ * Predict the exact destination, facing, bounce, crate push, glide glide, terrain danger & van clash.
  * Uses 2-pass post-step gate resolution so an entity can NEVER walk onto a Gate that is rising/closing
  * on the same step (and can cleanly step through a Gate that opens on this step!).
  */
@@ -954,7 +966,7 @@ export function applyStep(state) {
     ent.x = p.toX;
     ent.y = p.toY;
     ent.dir = p.dir;
-    if (ent.type !== 'bobbin') {
+    if (ent.type !== 'crate') {
       const landedType = next.tiles[ent.y][ent.x].type;
       if (ARROW_DIRS[landedType]) {
         ent.dir = ARROW_DIRS[landedType];
@@ -985,32 +997,32 @@ export function applyStep(state) {
 
   for (let i = 0; i < previews.length; i++) {
     const p = previews[i];
-    if (p.type !== 'traveler' || !p.active) continue;
-    const traveler = next.entities[p.entIdx];
-    if (p.wolfClash) {
+    if (p.type !== 'commuter' || !p.active) continue;
+    const commuter = next.entities[p.entIdx];
+    if (p.vanClash) {
       next.status = 'lost';
-      next.failReason = 'wolf';
-      events.push({ type: 'fail', reason: 'wolf', id: traveler.id, x: traveler.x, y: traveler.y });
+      next.failReason = 'van';
+      events.push({ type: 'fail', reason: 'van', id: commuter.id, x: commuter.x, y: commuter.y });
       next.lastEvents = events;
       return next;
     }
 
-    const tile = next.tiles[traveler.y][traveler.x].type;
-    if (tile === 'chasm' || tile === 'water' || tile === 'fire') {
+    const tile = next.tiles[commuter.y][commuter.x].type;
+    if (tile === 'pit' || tile === 'water' || tile === 'fire') {
       next.status = 'lost';
       next.failReason = tile;
-      events.push({ type: 'fail', reason: tile, id: traveler.id, x: traveler.x, y: traveler.y });
+      events.push({ type: 'fail', reason: tile, id: commuter.id, x: commuter.x, y: commuter.y });
       next.lastEvents = events;
       return next;
     }
   }
 
-  // Elemental spread: active fire ignites orthogonally adjacent active briar
-  if (!next._caps || next._caps.hasFireOrBriar) {
-    const briarsToIgnite = findIgnitableBriars(next);
-    if (briarsToIgnite.length > 0) {
+  // Elemental spread: active fire ignites orthogonally adjacent active timber
+  if (!next._caps || next._caps.hasFireOrTimber) {
+    const timbersToIgnite = findIgnitableTimbers(next);
+    if (timbersToIgnite.length > 0) {
       ensureOwnedTiles(next);
-      for (const [x, y] of briarsToIgnite) {
+      for (const [x, y] of timbersToIgnite) {
         next.tiles[y][x].type = 'fire';
         events.push({ type: 'ignite', x, y });
       }
@@ -1046,9 +1058,9 @@ export function applyStep(state) {
     events.push({ type: next.doorsOpen ? 'doors_open' : 'doors_close' });
   }
 
-  if (checkAllTravelersWon(next)) {
+  if (checkAllCommutersWon(next)) {
     next.status = 'won';
-    const tr = next.entities.find((e) => e.type === 'traveler');
+    const tr = next.entities.find((e) => e.type === 'commuter');
     events.push({ type: 'win', x: tr?.x ?? 0, y: tr?.y ?? 0 });
   }
 
@@ -1069,58 +1081,58 @@ export function hashState(state, dynTiles = null) {
       .sort()
       .join(',');
   }
-  // Canonicalize interchangeable bobbins (coords only), guards (coords+dir), and wolves (coords+dir)
-  // while preserving array order for travelers (100% physics-lossless!).
+  // Canonicalize interchangeable crates (coords only), sweepers (coords+dir), and vans (coords+dir)
+  // while preserving array order for commuters (100% physics-lossless!).
   let entsKey = '';
-  let bobs = null;
-  let guards = null;
-  let wolves = null;
+  let crates = null;
+  let sweepers = null;
+  let vans = null;
   const ents = state.entities;
   for (let i = 0; i < ents.length; i++) {
     const e = ents[i];
-    if (e.type === 'traveler') {
+    if (e.type === 'commuter') {
       entsKey += `${e.x},${e.y},${e.dir};`;
-    } else if (e.type === 'bobbin') {
-      if (!bobs) bobs = [];
-      bobs.push((e.y << 5) | e.x);
-    } else if (e.type === 'guard') {
-      if (!guards) guards = [];
-      guards.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
-    } else if (e.type === 'wolf') {
-      if (!wolves) wolves = [];
-      wolves.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
+    } else if (e.type === 'crate') {
+      if (!crates) crates = [];
+      crates.push((e.y << 5) | e.x);
+    } else if (e.type === 'sweeper') {
+      if (!sweepers) sweepers = [];
+      sweepers.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
+    } else if (e.type === 'van') {
+      if (!vans) vans = [];
+      vans.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
     } else {
       entsKey += `${e.type}:${e.x},${e.y},${e.dir};`;
     }
   }
-  if (guards) {
-    if (guards.length > 1) guards.sort((a, b) => a - b);
+  if (sweepers) {
+    if (sweepers.length > 1) sweepers.sort((a, b) => a - b);
     entsKey += 'G:';
-    for (let i = 0; i < guards.length; i++) entsKey += `${guards[i]},`;
+    for (let i = 0; i < sweepers.length; i++) entsKey += `${sweepers[i]},`;
   }
-  if (wolves) {
-    if (wolves.length > 1) wolves.sort((a, b) => a - b);
+  if (vans) {
+    if (vans.length > 1) vans.sort((a, b) => a - b);
     entsKey += 'W:';
-    for (let i = 0; i < wolves.length; i++) entsKey += `${wolves[i]},`;
+    for (let i = 0; i < vans.length; i++) entsKey += `${vans[i]},`;
   }
-  if (bobs) {
-    if (bobs.length > 1) bobs.sort((a, b) => a - b);
+  if (crates) {
+    if (crates.length > 1) crates.sort((a, b) => a - b);
     entsKey += 'B:';
-    for (let i = 0; i < bobs.length; i++) entsKey += `${bobs[i]},`;
+    for (let i = 0; i < crates.length; i++) entsKey += `${crates[i]},`;
   }
   let tilesKey = '';
   if (dynTiles) {
     for (let i = 0; i < dynTiles.length; i++) {
       const [x, y] = dynTiles[i];
       const t = state.tiles[y][x].type;
-      tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t[0];
+      tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t === 'timber' ? 'b' : t[0];
     }
   } else {
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
         const t = state.tiles[y][x].type;
-        if (t === 'fire' || t === 'briar' || t === 'grass' || t === 'signal_green' || t === 'signal_red') {
-          tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t[0];
+        if (t === 'fire' || t === 'timber' || t === 'road' || t === 'signal_green' || t === 'signal_red') {
+          tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t === 'timber' ? 'b' : t[0];
         }
       }
     }
@@ -1152,8 +1164,8 @@ function analyzeSearchSpace(startState) {
   const hasHorizTurnOrMetro = new Array(width).fill(false);
   const rowHasSwitch = new Array(height).fill(false);
   const colHasSwitch = new Array(width).fill(false);
-  const rowHasSilk = new Array(height).fill(false);
-  const colHasSilk = new Array(width).fill(false);
+  const rowHasGlide = new Array(height).fill(false);
+  const colHasGlide = new Array(width).fill(false);
   const colLocked = new Uint8Array(width);
   const rowLocked = new Uint8Array(height);
   const metros = [];
@@ -1165,13 +1177,13 @@ function analyzeSearchSpace(startState) {
   let anyFire = false;
   let anyWater = false;
   let anySignal = false;
-  let anySilk = false;
+  let anyGlide = false;
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const cell = tiles[y][x];
-      if (cell.rivet || cell.staple === 'x') colLocked[x] = 1;
-      if (cell.rivet || cell.staple === 'y') rowLocked[y] = 1;
+      if (cell.pile || cell.girder === 'x') colLocked[x] = 1;
+      if (cell.pile || cell.girder === 'y') rowLocked[y] = 1;
       const t = cell.type;
       if (t === 'switch') {
         rowHasSwitch[y] = true;
@@ -1196,7 +1208,7 @@ function analyzeSearchSpace(startState) {
         anyFire = true;
         dynTiles.push([x, y]);
       }
-      if (t === 'briar') {
+      if (t === 'timber') {
         dynTiles.push([x, y]);
       }
       if (t === 'water') anyWater = true;
@@ -1204,36 +1216,36 @@ function analyzeSearchSpace(startState) {
         anySignal = true;
         dynTiles.push([x, y]);
       }
-      if (t === 'silk') {
-        anySilk = true;
-        rowHasSilk[y] = true;
-        colHasSilk[x] = true;
+      if (t === 'glide') {
+        anyGlide = true;
+        rowHasGlide[y] = true;
+        colHasGlide[x] = true;
       }
     }
   }
 
-  const travelersAndBobbins = entities.filter((e) => e.type === 'traveler' || e.type === 'bobbin');
-  const allTBHorizConfined =
+  const commutersAndCrates = entities.filter((e) => e.type === 'commuter' || e.type === 'crate');
+  const allCCHorizConfined =
     !anyVertArrow &&
     !anyMetro &&
-    travelersAndBobbins.every((e) => e.type === 'bobbin' || e.dir === 'E' || e.dir === 'W');
-  const allTBVertConfined =
+    commutersAndCrates.every((e) => e.type === 'crate' || e.dir === 'E' || e.dir === 'W');
+  const allCCVertConfined =
     !anyHorizArrow &&
     !anyMetro &&
-    travelersAndBobbins.every((e) => e.type === 'bobbin' || e.dir === 'N' || e.dir === 'S');
-  const tbRows = new Set(travelersAndBobbins.map((e) => e.y));
-  const tbCols = new Set(travelersAndBobbins.map((e) => e.x));
+    commutersAndCrates.every((e) => e.type === 'crate' || e.dir === 'N' || e.dir === 'S');
+  const ccRows = new Set(commutersAndCrates.map((e) => e.y));
+  const ccCols = new Set(commutersAndCrates.map((e) => e.x));
 
   // 100% mathematically exact causal decoupling:
-  // A guard/wolf confined to a row/col with no switches and unreachable by any traveler/bobbin
+  // A sweeper/van confined to a row/col with no switches and unreachable by any commuter/crate
   // can NEVER affect win/loss under any sequence of stitches, snips, or steps.
   const kept = entities.filter((e) => {
-    if (e.type !== 'guard' && e.type !== 'wolf') return true;
+    if (e.type !== 'sweeper' && e.type !== 'van') return true;
     const isH = e.dir === 'E' || e.dir === 'W';
-    if (isH && !hasVertTurnOrMetro[e.y] && !rowHasSwitch[e.y] && allTBHorizConfined && !tbRows.has(e.y)) {
+    if (isH && !hasVertTurnOrMetro[e.y] && !rowHasSwitch[e.y] && allCCHorizConfined && !ccRows.has(e.y)) {
       return false;
     }
-    if (!isH && !hasHorizTurnOrMetro[e.x] && !colHasSwitch[e.x] && allTBVertConfined && !tbCols.has(e.x)) {
+    if (!isH && !hasHorizTurnOrMetro[e.x] && !colHasSwitch[e.x] && allCCVertConfined && !ccCols.has(e.x)) {
       return false;
     }
     return true;
@@ -1242,21 +1254,21 @@ function analyzeSearchSpace(startState) {
   const keptRows = new Set(kept.map((e) => e.y));
   const keptCols = new Set(kept.map((e) => e.x));
   const skipY =
-    allTBHorizConfined &&
+    allCCHorizConfined &&
     !anyFire &&
     !anyWater &&
     !anyMetro &&
     !anySignal &&
     keptRows.size <= 1 &&
-    kept.every((e) => e.type === 'bobbin' || e.dir === 'E' || e.dir === 'W');
+    kept.every((e) => e.type === 'crate' || e.dir === 'E' || e.dir === 'W');
   const skipX =
-    allTBVertConfined &&
+    allCCVertConfined &&
     !anyFire &&
     !anyWater &&
     !anyMetro &&
     !anySignal &&
     keptCols.size <= 1 &&
-    kept.every((e) => e.type === 'bobbin' || e.dir === 'N' || e.dir === 'S');
+    kept.every((e) => e.type === 'crate' || e.dir === 'N' || e.dir === 'S');
 
   const relevantRow = new Array(height).fill(false);
   const relevantCol = new Array(width).fill(false);
@@ -1307,11 +1319,11 @@ function analyzeSearchSpace(startState) {
     skipX,
     skipY,
     anyMetro,
-    anySilk,
-    allTBHorizConfined,
-    allTBVertConfined,
-    rowHasSilk,
-    colHasSilk,
+    anyGlide,
+    allCCHorizConfined,
+    allCCVertConfined,
+    rowHasGlide,
+    colHasGlide,
     colLocked,
     rowLocked,
     metros,
@@ -1342,11 +1354,11 @@ function buildGuidedDistMap(st) {
 
   const colFoldable = Array.from(
     { length: width },
-    (_, x) => !tiles.some((row) => row[x].rivet || row[x].staple === 'x')
+    (_, x) => !tiles.some((row) => row[x].pile || row[x].girder === 'x')
   );
   const rowFoldable = Array.from(
     { length: height },
-    (_, y) => !tiles[y].some((cell) => cell.rivet || cell.staple === 'y')
+    (_, y) => !tiles[y].some((cell) => cell.pile || cell.girder === 'y')
   );
   const metros = [];
   for (let y = 0; y < height; y++) {
@@ -1378,15 +1390,15 @@ function buildGuidedDistMap(st) {
           if (!canSkip) continue;
           let tx = nx;
           let ty = ny;
-          // Follow silk glide line so walkways shorten guided distance accurately
-          if (tiles[ty][tx].type === 'silk') {
+          // Follow glide glide line so walkways shorten guided distance accurately
+          if (tiles[ty][tx].type === 'glide') {
             for (let g = 0; g < Math.max(width, height); g++) {
               const gx = tx + dx;
               const gy = ty + dy;
               if (gx < 0 || gx >= width || gy < 0 || gy >= height || tiles[gy][gx].type === 'wall') break;
               tx = gx;
               ty = gy;
-              if (tiles[ty][tx].type !== 'silk') break;
+              if (tiles[ty][tx].type !== 'glide') break;
             }
           }
           const nd = ARR[tiles[ty][tx].type] || d;
@@ -1527,22 +1539,22 @@ function makeCachedPleatDist(baseState) {
           if (nx !== -1 && ny !== -1 && tiles[ny][nx].type !== 'wall') {
             let tx = nx;
             let ty = ny;
-            if (tiles[ty][tx].type === 'silk') {
+            if (tiles[ty][tx].type === 'glide') {
               for (let g = 0; g < Math.max(width, height); g++) {
                 const gx = dx === 1 ? nextX[tx * 2] : dx === -1 ? nextX[tx * 2 + 1] : tx;
                 const gy = dy === 1 ? nextY[ty * 2] : dy === -1 ? nextY[ty * 2 + 1] : ty;
                 if (gx === -1 || gy === -1 || tiles[gy][gx].type === 'wall') break;
                 tx = gx;
                 ty = gy;
-                if (tiles[ty][tx].type !== 'silk') break;
+                if (tiles[ty][tx].type !== 'glide') break;
               }
             }
             const ttype = tiles[ty][tx].type;
             const nd = ARR[ttype] || d;
             const stepCost =
-              ttype === 'chasm' || ttype === 'water' || ttype === 'fire'
+              ttype === 'pit' || ttype === 'water' || ttype === 'fire'
                 ? 3
-                : ttype === 'briar' || ttype === 'gate'
+                : ttype === 'timber' || ttype === 'gate'
                   ? 2
                   : 1;
             addRev(keyOf(tx, ty, nd), pk, stepCost);
@@ -1633,7 +1645,7 @@ function runStratifiedBeam(
     const dist = getDist(st.pleats);
     let sum = 0;
     for (const e of st.entities) {
-      if (e.type !== 'traveler') continue;
+      if (e.type !== 'commuter') continue;
       const idx = (e.y * st.width + e.x) * 4 + dIdx[e.dir];
       let d = dist[idx];
       if (d >= 999) {
@@ -1654,7 +1666,7 @@ function runStratifiedBeam(
     let frozen = 0;
     if (st.pleats.length > 0) {
       for (const e of st.entities) {
-        if ((e.type === 'wolf' || e.type === 'guard') && !isCellActive(st, e.x, e.y)) frozen++;
+        if ((e.type === 'van' || e.type === 'sweeper') && !isCellActive(st, e.x, e.y)) frozen++;
       }
     }
     // Strictly bounded (< 0.85) tie-breaker so freezing hazards NEVER overrides real progress!
@@ -1865,7 +1877,7 @@ function runStratifiedBeam(
       if (picked.has(c)) return false;
       let trKey = '';
       for (const e of c.state.entities) {
-        if (e.type === 'traveler') trKey += `${e.x},${e.y},${e.dir};`;
+        if (e.type === 'commuter') trKey += `${e.x},${e.y},${e.dir};`;
       }
       const k = `${c._pk}|${trKey}`;
       const cnt = posCounts.get(k) || 0;
@@ -2288,12 +2300,12 @@ export function findProgressiveHint(
       }
     }
 
-    // Strictly admissible lower bound (w = 1) supporting Metro (M), Walkway (=), Rivets/Struts,
-    // Spool-capacity reuse cost, 2-traveler distinct-goal matching, hidden travelers/goals, and
+    // Strictly admissible lower bound (w = 1) supporting Metro (M), Walkway (=), Piles/Struts,
+    // Spool-capacity reuse cost, 2-commuter distinct-goal matching, hidden commuters/goals, and
     // locked-goal unpressed switches in O(W + H) per state with zero overestimation:
-    // - Assigning 0 cost to any column/row containing a Walkway (=) for travelers guarantees multi-cell
+    // - Assigning 0 cost to any column/row containing a Walkway (=) for commuters guarantees multi-cell
     //   walkway glides/U-turns reduce projected weight by <= 1 per STEP.
-    // - Locked cols/rows (rivet or axis staple) can NEVER be stitched, so S >= L strictly holds.
+    // - Locked cols/rows (pile or axis girder) can NEVER be stitched, so S >= L strictly holds.
     // - Spool capacity theorem: reusing a spool requires SNIP (+1) + STITCH (+1) = 2 actions for <= 2
     //   skipped cells, so direct paths strictly satisfy A >= s0 + max(ceil(rem/2), rem - freeSpools).
     let guidedDistMap = null;
@@ -2334,7 +2346,7 @@ export function findProgressiveHint(
         if (!guidedDistMap) guidedDistMap = buildGuidedDistMap(searchStart);
         let sumDist = 0;
         for (const e of st.entities) {
-          if (e.type !== 'traveler') continue;
+          if (e.type !== 'commuter') continue;
           const d = guidedDistMap[e.y]?.[e.x]?.[e.dir];
           if (d != null && d < 999) {
             sumDist += d;
@@ -2362,9 +2374,9 @@ export function findProgressiveHint(
         const cx = activeCols[i];
         colIdxBuf[cx] = i;
         const locked = info.colLocked[cx];
-        const silk = info.colHasSilk[cx];
-        colLockPref[i + 1] = colLockPref[i] + (!silk && locked ? 1 : 0);
-        colFoldPref[i + 1] = colFoldPref[i] + (!silk && !locked ? 1 : 0);
+        const glide = info.colHasGlide[cx];
+        colLockPref[i + 1] = colLockPref[i] + (!glide && locked ? 1 : 0);
+        colFoldPref[i + 1] = colFoldPref[i] + (!glide && !locked ? 1 : 0);
         colRawLockPref[i + 1] = colRawLockPref[i] + (locked ? 1 : 0);
         colRawFoldPref[i + 1] = colRawFoldPref[i] + (locked ? 0 : 1);
       }
@@ -2376,9 +2388,9 @@ export function findProgressiveHint(
         const ry = activeRows[i];
         rowIdxBuf[ry] = i;
         const locked = info.rowLocked[ry];
-        const silk = info.rowHasSilk[ry];
-        rowLockPref[i + 1] = rowLockPref[i] + (!silk && locked ? 1 : 0);
-        rowFoldPref[i + 1] = rowFoldPref[i] + (!silk && !locked ? 1 : 0);
+        const glide = info.rowHasGlide[ry];
+        rowLockPref[i + 1] = rowLockPref[i] + (!glide && locked ? 1 : 0);
+        rowFoldPref[i + 1] = rowFoldPref[i] + (!glide && !locked ? 1 : 0);
         rowRawLockPref[i + 1] = rowRawLockPref[i] + (locked ? 1 : 0);
         rowRawFoldPref[i + 1] = rowRawFoldPref[i] + (locked ? 0 : 1);
       }
@@ -2437,7 +2449,7 @@ export function findProgressiveHint(
           rowIdxBuf[m1y] !== -1;
       }
 
-      const travelerActionsTo = (ex, ey, tx, ty) => {
+      const commuterActionsTo = (ex, ey, tx, ty) => {
         if (ex === tx && ey === ty) return 0;
         let best = directActions(projL(ex, ey, tx, ty), projF(ex, ey, tx, ty), freeSpools, 1);
         if (mCount === 2) {
@@ -2489,16 +2501,16 @@ export function findProgressiveHint(
         return best;
       };
 
-      const travelerGoalH = (e, gx, gy) => {
-        if (info.allTBHorizConfined && gy !== e.y) return Infinity;
-        if (info.allTBVertConfined && gx !== e.x) return Infinity;
+      const commuterGoalH = (e, gx, gy) => {
+        if (info.allCCHorizConfined && gy !== e.y) return Infinity;
+        if (info.allCCVertConfined && gx !== e.x) return Infinity;
         if (colIdxBuf[gx] === -1 || rowIdxBuf[gy] === -1) {
           return e.x === gx && e.y === gy ? 1 : 2;
         }
-        return travelerActionsTo(e.x, e.y, gx, gy);
+        return commuterActionsTo(e.x, e.y, gx, gy);
       };
 
-      let maxTravelerH = 0;
+      let maxCommuterH = 0;
       let anyOffGoal = false;
       let hiddenPleatMask = 0;
       let hiddenPleatCount = 0;
@@ -2509,7 +2521,7 @@ export function findProgressiveHint(
 
       for (let ei = 0; ei < st.entities.length; ei++) {
         const e = st.entities[ei];
-        if (e.type !== 'traveler') continue;
+        if (e.type !== 'commuter') continue;
         if (st.tiles[e.y][e.x].type !== 'goal') anyOffGoal = true;
         const ex = colIdxBuf[e.x];
         const ey = rowIdxBuf[e.y];
@@ -2535,22 +2547,22 @@ export function findProgressiveHint(
 
         let bestGoalH = Infinity;
         for (let gi = 0; gi < goals.length; gi++) {
-          const hg = travelerGoalH(e, goals[gi][0], goals[gi][1]);
+          const hg = commuterGoalH(e, goals[gi][0], goals[gi][1]);
           if (hg < bestGoalH) bestGoalH = hg;
         }
-        if (bestGoalH < Infinity && bestGoalH > maxTravelerH) maxTravelerH = bestGoalH;
+        if (bestGoalH < Infinity && bestGoalH > maxCommuterH) maxCommuterH = bestGoalH;
       }
 
-      // Exact 2-traveler distinct-goal matching: two travelers cannot end on the same goal tile
+      // Exact 2-commuter distinct-goal matching: two commuters cannot end on the same goal tile
       if (actTrCount === 2 && goals.length === 2) {
-        const h00 = travelerGoalH(actTr0, goals[0][0], goals[0][1]);
-        const h11 = travelerGoalH(actTr1, goals[1][0], goals[1][1]);
-        const h01 = travelerGoalH(actTr0, goals[1][0], goals[1][1]);
-        const h10 = travelerGoalH(actTr1, goals[0][0], goals[0][1]);
+        const h00 = commuterGoalH(actTr0, goals[0][0], goals[0][1]);
+        const h11 = commuterGoalH(actTr1, goals[1][0], goals[1][1]);
+        const h01 = commuterGoalH(actTr0, goals[1][0], goals[1][1]);
+        const h10 = commuterGoalH(actTr1, goals[0][0], goals[0][1]);
         const assignA = h00 > h11 ? h00 : h11;
         const assignB = h01 > h10 ? h01 : h10;
         const bestPair = assignA < assignB ? assignA : assignB;
-        if (bestPair < Infinity && bestPair > maxTravelerH) maxTravelerH = bestPair;
+        if (bestPair < Infinity && bestPair > maxCommuterH) maxCommuterH = bestPair;
       }
 
       const hHidden = hiddenPleatCount + (anyOffGoal ? 1 : 0);
@@ -2584,8 +2596,8 @@ export function findProgressiveHint(
               continue;
             }
             const he =
-              e.type === 'traveler'
-                ? travelerActionsTo(e.x, e.y, sx, sy)
+              e.type === 'commuter'
+                ? commuterActionsTo(e.x, e.y, sx, sy)
                 : directActions(rawL(e.x, e.y, sx, sy), rawF(e.x, e.y, sx, sy), freeSpools, 1);
             if (he < bestEntH) bestEntH = he;
           }
@@ -2593,7 +2605,7 @@ export function findProgressiveHint(
         }
       }
 
-      return Math.max(1, hHidden, maxTravelerH, maxSwitchH);
+      return Math.max(1, hHidden, maxCommuterH, maxSwitchH);
     };
 
     const axes = [];
@@ -2601,7 +2613,7 @@ export function findProgressiveHint(
     if (!info.skipY) axes.push('y');
     if (axes.length === 0) axes.push('x');
 
-    // Precompute statically valid pleat candidates once (rivet/strut/border checks never change during search!)
+    // Precompute statically valid pleat candidates once (pile/strut/border checks never change during search!)
     const staticPleats = [];
     for (const axis of axes) {
       const size = axis === 'x' ? searchStart.width : searchStart.height;
@@ -2626,7 +2638,7 @@ export function findProgressiveHint(
       }
     }
 
-    const runAStarPass = ({ weight, relaxSilk, visitCap, deadlineCap, approx, maxActionsCap = effMaxActions }) => {
+    const runAStarPass = ({ weight, relaxGlide, visitCap, deadlineCap, approx, maxActionsCap = effMaxActions }) => {
       timedOut = false;
       const buckets = new Map();
       let minF = 0;
@@ -2643,7 +2655,7 @@ export function findProgressiveHint(
       const visited = new Map();
       const scoreOf = (g, extraStitches) => g * 64 + extraStitches;
       const startHash = hashState(searchStart, info.dynTiles);
-      const f0 = baseHeuristic(searchStart, relaxSilk) * weight;
+      const f0 = baseHeuristic(searchStart, relaxGlide) * weight;
       minF = f0;
       pushBucket(f0, {
         state: searchStart,
@@ -2740,7 +2752,7 @@ export function findProgressiveHint(
               const h = hashState(res.state, info.dynTiles);
               const ns = scoreOf(nextG, cur.extraStitches + 1);
               if (ns < (visited.get(h) ?? Infinity)) {
-                const f = nextG + baseHeuristic(res.state, relaxSilk) * weight;
+                const f = nextG + baseHeuristic(res.state, relaxGlide) * weight;
                 if (!approx && f > maxActionsCap) {
                   hitDepthCap = true;
                   continue;
@@ -2775,7 +2787,7 @@ export function findProgressiveHint(
           const h = hashState(res.state, info.dynTiles);
           const ns = scoreOf(nextG, cur.extraStitches);
           if (ns < (visited.get(h) ?? Infinity)) {
-            const f = nextG + baseHeuristic(res.state, relaxSilk) * weight;
+            const f = nextG + baseHeuristic(res.state, relaxGlide) * weight;
             if (!approx && f > maxActionsCap) {
               hitDepthCap = true;
               continue;
@@ -2811,7 +2823,7 @@ export function findProgressiveHint(
             const h = hashState(stepped, info.dynTiles);
             const ns = scoreOf(nextG, cur.extraStitches);
             if (ns < (visited.get(h) ?? Infinity)) {
-              const f = nextG + baseHeuristic(stepped, relaxSilk) * weight;
+              const f = nextG + baseHeuristic(stepped, relaxGlide) * weight;
               if (!approx && f > maxActionsCap) {
                 hitDepthCap = true;
                 continue;
@@ -2856,7 +2868,7 @@ export function findProgressiveHint(
         : totalDeadline;
     const exactRes = runAStarPass({
       weight: 1,
-      relaxSilk: false,
+      relaxGlide: false,
       visitCap: maxVisited,
       deadlineCap: phase1Deadline,
       approx: false,
@@ -2922,7 +2934,7 @@ export function findProgressiveHint(
     if (astarMaxActions >= 1 && (astarDeadline === Infinity || !hasPerf || performance.now() < astarDeadline - 40)) {
       const approxRes = runAStarPass({
         weight: 4,
-        relaxSilk: true,
+        relaxGlide: true,
         visitCap: Math.min(90000, maxVisited),
         deadlineCap: astarDeadline,
         approx: true,
@@ -3153,8 +3165,8 @@ export function findProgressiveHint(
 }
 
 /**
- * Compact URL-safe Base64 codec for shareable Tapestry Studio custom levels.
- * Backwards-compatible with v1 links while supporting Bobbins, Silk, Seam Staples, Twin Travelers & Custom Names.
+ * Compact URL-safe Base64 codec for shareable City Studio Studio custom levels.
+ * Backwards-compatible with v1 links while supporting Crates, Glide, Seam Girders, Twin Commuters & Custom Names.
  */
 export function encodeActionTrace(trace) {
   if (!Array.isArray(trace) || trace.length === 0) return '';
@@ -3260,9 +3272,14 @@ export function encodeCustomLevel(def) {
     l: Boolean(def.goalLocked),
     c: def.chapter || 1,
     g: def.grid,
-    r: def.rivets || [],
-    st: (def.staples || []).map((st) => (Array.isArray(st) ? st : [st.axis, st.x, st.y])),
-    e: (def.entities || []).map((ent) => [ent.type[0], ent.x, ent.y, ent.dir || 'E']),
+    r: def.piles || def.rivets || [],
+    st: (def.girders || def.staples || []).map((st) => (Array.isArray(st) ? st : [st.axis, st.x, st.y])),
+    e: (def.entities || []).map((ent) => [
+      ENTITY_WIRE_CODES[normalizeEntityType(ent.type)] || 't',
+      ent.x,
+      ent.y,
+      ent.dir || 'E',
+    ]),
     ip: (def.initialPleats || []).map((ip) => [ip.axis, ip.start, ip.end]),
   };
   if (def.customName && typeof def.customName === 'string') {
@@ -3299,20 +3316,19 @@ export function decodeCustomLevel(code) {
         if (!TILE_CHARS[ch]) return null;
       }
     }
-    const typeMap = { t: 'traveler', g: 'guard', w: 'wolf', b: 'bobbin' };
     const entities = [];
-    let travelerCount = 0;
+    let commuterCount = 0;
     for (let i = 0; i < (obj.e || []).length; i++) {
       const [tc, x, y, dir] = obj.e[i];
-      const type = typeMap[tc];
+      const type = WIRE_CODE_TO_ENTITY[tc];
       if (!type || !DIRS[dir]) return null;
       if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= w || y < 0 || y >= h) return null;
-      if (type === 'traveler') travelerCount++;
+      if (type === 'commuter') commuterCount++;
       entities.push({ id: `${type}_${i}`, type, x, y, dir });
     }
-    if (travelerCount < 1 || travelerCount > 2) return null;
+    if (commuterCount < 1 || commuterCount > 2) return null;
 
-    const rivets = (obj.r || []).filter(
+    const piles = (obj.r || []).filter(
       (pt) =>
         Array.isArray(pt) &&
         pt.length === 2 &&
@@ -3323,7 +3339,7 @@ export function decodeCustomLevel(code) {
         pt[1] >= 0 &&
         pt[1] < h
     );
-    const staples = (obj.st || [])
+    const girders = (obj.st || [])
       .filter(
         (st) =>
           Array.isArray(st) &&
@@ -3374,8 +3390,8 @@ export function decodeCustomLevel(code) {
       parOptimal: typeof obj.po === 'number' ? obj.po === 1 : !hasProof,
       goalLocked: Boolean(obj.l),
       grid: obj.g,
-      rivets,
-      staples,
+      piles,
+      girders,
       entities,
       initialPleats,
     };

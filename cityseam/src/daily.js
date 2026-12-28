@@ -57,8 +57,8 @@ function transformDef(def, symIdx) {
   const flip = (symIdx & 1) === 1;
   const rots = (symIdx >> 1) & 3;
   let grid = def.grid.map((r) => r.split(''));
-  let rivets = (def.rivets || []).map(([x, y]) => [x, y]);
-  let staples = (def.staples || []).map((s) => ({ ...s }));
+  let piles = (def.piles || []).map(([x, y]) => [x, y]);
+  let girders = (def.girders || []).map((s) => ({ ...s }));
   let entities = (def.entities || []).map((e) => ({ ...e }));
 
   if (flip) {
@@ -69,8 +69,8 @@ function transformDef(def, symIdx) {
         .reverse()
         .map((ch) => FLIP_X_ARR[ch] || ch)
     );
-    rivets = rivets.map(([x, y]) => [w - 1 - x, y]);
-    staples = staples.map((s) => ({ ...s, x: w - 1 - s.x }));
+    piles = piles.map(([x, y]) => [w - 1 - x, y]);
+    girders = girders.map((s) => ({ ...s, x: w - 1 - s.x }));
     entities = entities.map((e) => ({ ...e, x: w - 1 - e.x, dir: FLIP_X_DIR[e.dir] || e.dir }));
   }
 
@@ -87,8 +87,8 @@ function transformDef(def, symIdx) {
       }
     }
     grid = next;
-    rivets = rivets.map(([x, y]) => [h - 1 - y, x]);
-    staples = staples.map((s) => ({
+    piles = piles.map(([x, y]) => [h - 1 - y, x]);
+    girders = girders.map((s) => ({
       axis: s.axis === 'x' ? 'y' : 'x',
       x: h - 1 - s.y,
       y: s.x,
@@ -104,8 +104,8 @@ function transformDef(def, symIdx) {
   return {
     ...def,
     grid: grid.map((r) => r.join('')),
-    rivets,
-    staples,
+    piles,
+    girders,
     entities,
   };
 }
@@ -114,8 +114,8 @@ function buildCandidate(rng, variant, chapter) {
   const w = 7;
   const h = 5;
   const g = Array.from({ length: h }, () => Array.from({ length: w }, () => '.'));
-  const rivets = [];
-  const staples = [];
+  const piles = [];
+  const girders = [];
   const entities = [];
   let spools = 1;
   let goalLocked = false;
@@ -123,7 +123,7 @@ function buildCandidate(rng, variant, chapter) {
   const pickInt = (min, max) => min + Math.floor(rng() * (max - min + 1));
 
   if (variant === 0) {
-    // Winding Chasm + Moving Walkway + Express Van or Steel Pile
+    // Winding Pit + Moving Walkway + Express Van or Steel Pile
     const turnCol = pickInt(4, 5);
     const gap1 = pickInt(1, 2);
     const gapRow = pickInt(2, 3);
@@ -138,13 +138,13 @@ function buildCandidate(rng, variant, chapter) {
     const goalX = pickInt(0, 1);
     g[4][goalX] = 'X';
     if (rng() > 0.4) g[4][goalX + 1] = '=';
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' });
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' });
     if (rng() > 0.45) {
-      entities.push({ id: 'w1', type: 'wolf', x: goalX + 1, y: 4, dir: 'E' });
-      staples.push({ axis: 'x', x: turnCol, y: 1 });
+      entities.push({ id: 'w1', type: 'van', x: goalX + 1, y: 4, dir: 'E' });
+      girders.push({ axis: 'x', x: turnCol, y: 1 });
     } else {
       g[4][pickInt(2, 3)] = 'O';
-      rivets.push([turnCol, 1]);
+      piles.push([turnCol, 1]);
     }
   } else if (variant === 1) {
     // Fire + Timber + Canal L-Relay + Pit
@@ -159,26 +159,26 @@ function buildCandidate(rng, variant, chapter) {
     g[2][bCol + 1] = 'B';
     g[2][5] = 'O';
     g[2][6] = 'X';
-    rivets.push([bCol, 2]);
-    if (rng() > 0.5) staples.push({ axis: 'y', x: 5, y: 2 });
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' });
+    piles.push([bCol, 2]);
+    if (rng() > 0.5) girders.push({ axis: 'y', x: 5, y: 2 });
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' });
   } else if (variant === 2) {
     // Pushable Cargo Crate onto Sensor Pad + Pit
-    const chasmCol = pickInt(2, 3);
+    const pitCol = pickInt(2, 3);
     g[0] = ['#', '#', '#', '#', '#', '#', '#'];
     g[4] = ['#', '#', '#', '#', '#', '#', '#'];
-    for (let y = 1; y <= 3; y++) g[y][chasmCol] = 'O';
-    const swCol = chasmCol + 2;
+    for (let y = 1; y <= 3; y++) g[y][pitCol] = 'O';
+    const swCol = pitCol + 2;
     g[2][swCol] = 'S';
     g[2][w - 1] = '#';
     g[1][w - 1] = 'X';
     g[2][swCol - 1] = '^';
     goalLocked = true;
-    rivets.push([swCol, 2]);
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' });
-    entities.push({ id: 'b1', type: 'bobbin', x: 1, y: 2, dir: 'E' });
+    piles.push([swCol, 2]);
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' });
+    entities.push({ id: 'b1', type: 'crate', x: 1, y: 2, dir: 'E' });
   } else if (variant === 3) {
-    // Metro Express + Riveted Divide + Traffic Signal + Pit
+    // Metro Express + Piled Divide + Traffic Signal + Pit
     g[0] = ['#', '#', '#', '#', '#', '#', '#'];
     g[4] = ['#', '#', '#', '#', '#', '#', '#'];
     const wallX = pickInt(3, 4);
@@ -189,8 +189,8 @@ function buildCandidate(rng, variant, chapter) {
     g[exitRow][wallX + 1] = 'M';
     if (wallX + 2 < w - 1) g[exitRow][wallX + 2] = rng() > 0.5 ? 'O' : 't';
     g[exitRow][w - 1] = 'X';
-    rivets.push([wallX, 1], [wallX - 1, 1]);
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' });
+    piles.push([wallX, 1], [wallX - 1, 1]);
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' });
   } else if (variant === 4) {
     // Randomized Twin-Thread Cross-Viaduct + Sensor Sweeper
     spools = 2;
@@ -207,9 +207,9 @@ function buildCandidate(rng, variant, chapter) {
     g[3][turnX] = rng() > 0.4 ? 'O' : 't';
     g[4] = ['#', '#', '#', '#', '#', '#', '#'];
     g[4][turnX] = 'X';
-    rivets.push([turnX, 1]);
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' });
-    entities.push({ id: 'g1', type: 'guard', x: swX === 0 ? 1 : 0, y: 0, dir: swX === 0 ? 'W' : 'E' });
+    piles.push([turnX, 1]);
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' });
+    entities.push({ id: 'g1', type: 'sweeper', x: swX === 0 ? 1 : 0, y: 0, dir: swX === 0 ? 'W' : 'E' });
   } else if (variant === 5) {
     // Timed Traffic Signal + Metro Bypass / Express
     g[0] = ['#', '#', '#', '#', '#', '#', '#'];
@@ -220,9 +220,9 @@ function buildCandidate(rng, variant, chapter) {
     g[2] = ['#', '#', '#', '#', '#', '#', '#'];
     g[3] = ['#', '#', '#', 'M', '#', '#', '#'];
     g[1][1] = 'M';
-    rivets.push([1, 1]);
-    staples.push({ axis: 'x', x: 3, y: 3 });
-    entities.push({ id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' });
+    piles.push([1, 1]);
+    girders.push({ axis: 'x', x: 3, y: 3 });
+    entities.push({ id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' });
   } else {
     // Twin Commuters Sync + Walkway (2 Spools)
     spools = 2;
@@ -232,9 +232,9 @@ function buildCandidate(rng, variant, chapter) {
     g[1] = ['.', 'O', 'O', 'O', '.', 'X', '#'];
     g[3] = ['.', '=', 'O', '.', '.', 'X', '#'];
     if (rng() > 0.5) g[3][3] = 'O';
-    rivets.push([4, 1], [5, 3]);
-    entities.push({ id: 't1', type: 'traveler', x: 0, y: 1, dir: 'E' });
-    entities.push({ id: 't2', type: 'traveler', x: 0, y: 3, dir: 'E' });
+    piles.push([4, 1], [5, 3]);
+    entities.push({ id: 't1', type: 'commuter', x: 0, y: 1, dir: 'E' });
+    entities.push({ id: 't2', type: 'commuter', x: 0, y: 3, dir: 'E' });
   }
 
   return {
@@ -245,8 +245,8 @@ function buildCandidate(rng, variant, chapter) {
     parSteps: 6,
     parStitches: 2,
     grid: g.map((r) => r.join('')),
-    rivets,
-    staples,
+    piles,
+    girders,
     entities,
     initialPleats: [],
   };
@@ -301,9 +301,9 @@ export function generateDailyLevel(date = new Date()) {
       '####.O#',
       '####.X#',
     ],
-    rivets: [[5, 1]],
-    staples: [],
-    entities: [{ id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' }],
+    piles: [[5, 1]],
+    girders: [],
+    entities: [{ id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' }],
     initialPleats: [],
   };
 }

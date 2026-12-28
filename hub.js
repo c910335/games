@@ -26,14 +26,14 @@ const COPY = {
     ekFeat1: '10 隻獨立造型、場地與配樂 Boss',
     ekFeat2: '翻滾無敵幀・彈反處決・蓄力重擊',
     ekFeat3: '演武場練習・四段難度・十王連戰',
-    scCoverAlt: '城市縫合實機畫面：3D 建築師微縮城市紙藝模型上以金線摺疊縫合街區',
-    scBadgeGenre: '3D 城市解謎',
-    scTitle: '城市縫合 — Cityseam',
-    scDesc:
+    csCoverAlt: '城市縫合實機畫面：3D 建築師微縮城市紙藝模型上以金線摺疊縫合街區',
+    csBadgeGenre: '3D 城市解謎',
+    csTitle: '城市縫合 — Cityseam',
+    csDesc:
       '零反應門檻的原創 3D 微縮城市摺疊解謎遊戲。把建築師桌上的紙藝立體城市打摺縫合，同時接通斷橋並凍結夾層中的紅綠燈與時間；內含 5 大城區 30 道精雕關卡、紅綠燈定格、捷運轉乘、智慧提示、3D 所見即所得規劃室與 5 區專屬配樂。',
-    scFeat1: '原創「街區縫合定格＋紅綠燈綠波＋捷運封站」3D 機制',
-    scFeat2: '5 大微縮城區・30 道精雕關卡＋3D 所見即所得規劃室',
-    scFeat3: '鍵鼠・手把・手機捏摺操作・智慧提示與中英日三語',
+    csFeat1: '原創「街區縫合定格＋紅綠燈綠波＋捷運封站」3D 機制',
+    csFeat2: '5 大微縮城區・30 道精雕關卡＋3D 所見即所得規劃室',
+    csFeat3: '鍵鼠・手把・手機捏摺操作・智慧提示與中英日三語',
     playCta: '進入遊戲 →',
     sourceLink: '檢視原始碼',
     soonBadge: '籌備中',
@@ -63,14 +63,14 @@ const COPY = {
     ekFeat1: '10 unique bosses with custom rigs, arenas & MIDI scores',
     ekFeat2: 'Roll i-frames, shield parry, ripostes & charged heavies',
     ekFeat3: 'Training Grounds, 4 Difficulty Tiers & Boss Rush',
-    scCoverAlt: 'Cityseam gameplay screenshot: 3D miniature paper-and-wood architectural city folded with glowing seams',
-    scBadgeGenre: '3D City Puzzle',
-    scTitle: 'Cityseam',
-    scDesc:
+    csCoverAlt: 'Cityseam gameplay screenshot: 3D miniature paper-and-wood architectural city folded with glowing seams',
+    csBadgeGenre: '3D City Puzzle',
+    csTitle: 'Cityseam',
+    csDesc:
       'Zero-reflex original 3D miniature city-folding puzzle game. Fold paper-and-wood city blocks into seams to bridge broken roads while freezing traffic lights and time inside — featuring 5 city districts (30 handcrafted levels), timed traffic signals, paired metro stations, smart hints, a live 3D City Studio, and 5 district soundscapes.',
-    scFeat1: 'Original 3D fold-to-freeze, Traffic Signal sync & Metro bypass',
-    scFeat2: '5 miniature districts · 30 handcrafted levels + 3D City Studio',
-    scFeat3: 'Desktop, Gamepad & Mobile pinch-drag + Smart Hints + ZH/EN/JA',
+    csFeat1: 'Original 3D fold-to-freeze, Traffic Signal sync & Metro bypass',
+    csFeat2: '5 miniature districts · 30 handcrafted levels + 3D City Studio',
+    csFeat3: 'Desktop, Gamepad & Mobile pinch-drag + Smart Hints + ZH/EN/JA',
     playCta: 'Play Now →',
     sourceLink: 'Source Code',
     soonBadge: 'Coming Soon',
@@ -100,14 +100,14 @@ const COPY = {
     ekFeat1: '固有モデル・闘技場・楽曲を持つ 10 体のボス',
     ekFeat2: 'ローリング回避・パリィ致命・タメ強攻撃',
     ekFeat3: '演武場練習・4段階難易度・十王連戦',
-    scCoverAlt: '街縫いプレイ画面：建築家のミニチュア紙木都市モデルを金の縫い目で折り合わせる様子',
-    scBadgeGenre: '3D 都市パズル',
-    scTitle: '街縫い — Cityseam',
-    scDesc:
+    csCoverAlt: '街縫いプレイ画面：建築家のミニチュア紙木都市モデルを金の縫い目で折り合わせる様子',
+    csBadgeGenre: '3D 都市パズル',
+    csTitle: '街縫い — Cityseam',
+    csDesc:
       '反射神経いらずのオリジナル 3D ミニチュア都市折りパズル。建築家の机上の紙木都市モデルを折り縫合して断橋を繋ぎつつ、信号機や時間を停止！全 5 街区 30 ステージ、信号同期、地下鉄ワープ＆封鎖通過、スマートヒント、3D 都市工房、5 街区専用 BGM を収録。',
-    scFeat1: '「街区折り時間停止・信号機同期・地下鉄封鎖」の独自 3D 機構',
-    scFeat2: '全 5 つのミニチュア街区・30 ステージ＋3D 都市工房エディタ',
-    scFeat3: 'KB/マウス・パッド・スマホ対応・スマートヒント＆中英日 3 言語',
+    csFeat1: '「街区折り時間停止・信号機同期・地下鉄封鎖」の独自 3D 機構',
+    csFeat2: '全 5 つのミニチュア街区・30 ステージ＋3D 都市工房エディタ',
+    csFeat3: 'KB/マウス・パッド・スマホ対応・スマートヒント＆中英日 3 言語',
     playCta: 'プレイする →',
     sourceLink: 'ソースコード',
     soonBadge: '開発中',
@@ -170,8 +170,8 @@ function applyLang(lang, persist = false) {
   }
   const coverImg = document.querySelector('[data-game="ember-knight"] > img');
   if (coverImg && dict.ekCoverAlt) coverImg.alt = dict.ekCoverAlt;
-  const scCoverImg = document.querySelector('[data-game="cityseam"] > img');
-  if (scCoverImg && dict.scCoverAlt) scCoverImg.alt = dict.scCoverAlt;
+  const csCoverImg = document.querySelector('[data-game="cityseam"] > img');
+  if (csCoverImg && dict.csCoverAlt) csCoverImg.alt = dict.csCoverAlt;
 
   if (persist) {
     try {

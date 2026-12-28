@@ -1,15 +1,16 @@
 /**
- * Seamcraft — Live 3D WYSIWYG Tapestry Studio Controller (v2.0 Creator Suite)
+ * Cityseam — Live 3D WYSIWYG City Studio Controller (v2.0 Creator Suite)
  * Features:
- * - Direct 3D cloth painting (5x3 up to 10x8, 1–3 spools, 5 chapters)
+ * - Direct 3D city-block painting (5x3 up to 10x8, 1–3 spools, 5 chapters)
  * - Non-destructive board resizing + 30-step Studio Undo/Redo
- * - Rotatable Arrow brush, Silk Ribbon, Weighted Bobbin, Axis-Locked Seam Staples, Twin Travelers
- * - Live Pre-Sewn Pleat Fold Mode (`initialPleats`) & explicit `goalLocked` toggle
+ * - Rotatable Arrow brush, Glide Lane, Pushable Crate, Axis-Locked Rail Girders, Twin Commuters
+ * - Live Pre-Fold Mode (`initialPleats`) & explicit Locked Station brush
  * - Async Web Worker live solvability + 0-stitch anti-cheese badge & "View Solution" trace
  * - Local saved draft shelf + "Remix Official Campaign Level" selector + URL sharing
  */
 import {
   createLevelState,
+  normalizeEntityType,
   applyStitch,
   applySnip,
   applyStep,
@@ -43,16 +44,16 @@ export const STUDIO_TOOLS = [
   { id: 'tile:X', kind: 'goal', locked: false, cat: 'mech' },
   { id: 'tile:X_locked', kind: 'goal', locked: true, cat: 'mech' },
   { id: 'tile:arrow', kind: 'arrow', cat: 'mech' },
-  { id: 'rivet', kind: 'rivet', cat: 'mech' },
-  { id: 'staple', kind: 'staple', cat: 'mech' },
-  { id: 'ent:traveler', kind: 'ent', val: 'traveler', cat: 'entities' },
-  { id: 'ent:bobbin', kind: 'ent', val: 'bobbin', cat: 'entities' },
-  { id: 'ent:guard', kind: 'ent', val: 'guard', cat: 'entities' },
-  { id: 'ent:wolf', kind: 'ent', val: 'wolf', cat: 'entities' },
+  { id: 'pile', kind: 'pile', cat: 'mech' },
+  { id: 'girder', kind: 'girder', cat: 'mech' },
+  { id: 'ent:commuter', kind: 'ent', val: 'commuter', cat: 'entities' },
+  { id: 'ent:crate', kind: 'ent', val: 'crate', cat: 'entities' },
+  { id: 'ent:sweeper', kind: 'ent', val: 'sweeper', cat: 'entities' },
+  { id: 'ent:van', kind: 'ent', val: 'van', cat: 'entities' },
   { id: 'ent:clear', kind: 'ent_clear', cat: 'entities' },
 ];
 
-export class TapestryStudio3D {
+export class CityStudio3D {
   constructor(hudEl, callbacks) {
     this.hud = hudEl;
     this.callbacks = callbacks;
@@ -63,11 +64,11 @@ export class TapestryStudio3D {
     this.customName = '';
     this.goalLocked = false;
     this.grid = [];
-    this.rivets = new Set();
-    this.staples = new Map(); // 'x,y' -> 'x' | 'y'
+    this.piles = new Set();
+    this.girders = new Map(); // 'x,y' -> 'x' | 'y'
     this.entities = [];
     this.initialPleats = []; // { axis, start, end }
-    this.activeToolIdx = 2; // default 'O' chasm
+    this.activeToolIdx = 2; // default 'O' pit
     this.activeCategory = 'all';
     this.thumbnails = {};
     this.foldMode = false;
@@ -182,8 +183,8 @@ export class TapestryStudio3D {
       customName: this.customName,
       goalLocked: this.goalLocked,
       grid: this.grid.map((r) => [...r]),
-      rivets: Array.from(this.rivets),
-      staples: Array.from(this.staples.entries()),
+      piles: Array.from(this.piles),
+      girders: Array.from(this.girders.entries()),
       entities: this.entities.map((e) => ({ ...e })),
       initialPleats: this.initialPleats.map((p) => ({ ...p })),
     };
@@ -197,8 +198,8 @@ export class TapestryStudio3D {
     this.customName = snap.customName || '';
     this.goalLocked = snap.goalLocked;
     this.grid = snap.grid.map((r) => [...r]);
-    this.rivets = new Set(snap.rivets);
-    this.staples = new Map(snap.staples);
+    this.piles = new Set(snap.piles);
+    this.girders = new Map(snap.girders);
     this.entities = snap.entities.map((e) => ({ ...e }));
     this.initialPleats = snap.initialPleats.map((p) => ({ ...p }));
     this._syncControlsFromState();
@@ -267,19 +268,19 @@ export class TapestryStudio3D {
     this.height = h;
     this.goalLocked = false;
     this.grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '.'));
-    this.rivets = new Set();
-    this.staples = new Map();
+    this.piles = new Set();
+    this.girders = new Map();
     this.initialPleats = [];
     const midY = Math.floor(h / 2);
     const midX = Math.floor(w / 2);
     for (let y = 0; y < h; y++) this.grid[y][midX] = 'O';
     this.grid[midY][w - 1] = 'X';
-    this.entities = [{ type: 'traveler', x: 0, y: midY, dir: 'E' }];
+    this.entities = [{ type: 'commuter', x: 0, y: midY, dir: 'E' }];
     this._syncControlsFromState();
   }
 
   /**
-   * Non-destructive resize: crops/pads existing tiles, rivets, staples, entities & valid initialPleats!
+   * Non-destructive resize: crops/pads existing tiles, piles, girders, entities & valid initialPleats!
    */
   resizePreserve(newW, newH) {
     if (newW === this.width && newH === this.height) return;
@@ -287,15 +288,15 @@ export class TapestryStudio3D {
     const nextGrid = Array.from({ length: newH }, (_, y) =>
       Array.from({ length: newW }, (_, x) => (y < this.height && x < this.width ? this.grid[y][x] : '.'))
     );
-    const nextRivets = new Set();
-    for (const k of this.rivets) {
+    const nextPiles = new Set();
+    for (const k of this.piles) {
       const [rx, ry] = k.split(',').map(Number);
-      if (rx < newW && ry < newH) nextRivets.add(k);
+      if (rx < newW && ry < newH) nextPiles.add(k);
     }
-    const nextStaples = new Map();
-    for (const [k, ax] of this.staples.entries()) {
+    const nextGirders = new Map();
+    for (const [k, ax] of this.girders.entries()) {
       const [sx, sy] = k.split(',').map(Number);
-      if (sx < newW && sy < newH) nextStaples.set(k, ax);
+      if (sx < newW && sy < newH) nextGirders.set(k, ax);
     }
     const nextEntities = this.entities
       .filter((e) => e.x < newW && e.y < newH)
@@ -307,8 +308,8 @@ export class TapestryStudio3D {
     this.width = newW;
     this.height = newH;
     this.grid = nextGrid;
-    this.rivets = nextRivets;
-    this.staples = nextStaples;
+    this.piles = nextPiles;
+    this.girders = nextGirders;
     this.entities = nextEntities;
     this.initialPleats = nextPleats;
     this._syncControlsFromState();
@@ -326,20 +327,22 @@ export class TapestryStudio3D {
     this.customName = def.customName || '';
     this.goalLocked = Boolean(def.goalLocked);
     this.grid = def.grid.map((row) => row.split(''));
-    this.rivets = new Set((def.rivets || []).map(([x, y]) => `${x},${y}`));
-    this.staples = new Map();
-    for (const st of def.staples || []) {
+    this.piles = new Set((def.piles || def.rivets || []).map(([x, y]) => `${x},${y}`));
+    this.girders = new Map();
+    for (const st of def.girders || def.staples || []) {
       const axis = Array.isArray(st) ? st[0] : st.axis;
       const sx = Array.isArray(st) ? st[1] : st.x;
       const sy = Array.isArray(st) ? st[2] : st.y;
-      if (axis === 'x' || axis === 'y') this.staples.set(`${sx},${sy}`, axis);
+      if (axis === 'x' || axis === 'y') this.girders.set(`${sx},${sy}`, axis);
     }
-    this.entities = (def.entities || []).map((e) => ({
-      type: e.type,
-      x: e.x,
-      y: e.y,
-      dir: e.dir || 'E',
-    }));
+    this.entities = (def.entities || [])
+      .filter((e) => e && typeof e === 'object')
+      .map((e) => ({
+        type: normalizeEntityType(e.type),
+        x: e.x,
+        y: e.y,
+        dir: e.dir || 'E',
+      }));
     this.initialPleats = (def.initialPleats || []).map((p) => ({
       axis: p.axis,
       start: p.start,
@@ -405,14 +408,14 @@ export class TapestryStudio3D {
     if (x < 0 || x >= this.width || y < 0 || y >= this.height) return;
     const key = `${x},${y}`;
     const hadTile = this.grid[y][x] !== '.';
-    const hadRivet = this.rivets.has(key);
-    const hadStaple = this.staples.has(key);
+    const hadPile = this.piles.has(key);
+    const hadGirder = this.girders.has(key);
     const hadEnt = this.entities.some((e) => e.x === x && e.y === y);
-    if (!hadTile && !hadRivet && !hadStaple && !hadEnt) return;
+    if (!hadTile && !hadPile && !hadGirder && !hadEnt) return;
     this._pushUndo();
     this.grid[y][x] = '.';
-    this.rivets.delete(key);
-    this.staples.delete(key);
+    this.piles.delete(key);
+    this.girders.delete(key);
     this.entities = this.entities.filter((e) => !(e.x === x && e.y === y));
     this._setStatus('');
     this._notifyChanged(false, x, y);
@@ -434,23 +437,23 @@ export class TapestryStudio3D {
         }
       }
     }
-    const nextRivets = new Set();
-    for (const k of this.rivets) {
+    const nextPiles = new Set();
+    for (const k of this.piles) {
       const [rx, ry] = k.split(',').map(Number);
       const nx = rx + dx;
       const ny = ry + dy;
-      if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) nextRivets.add(`${nx},${ny}`);
+      if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) nextPiles.add(`${nx},${ny}`);
     }
-    const nextStaples = new Map();
-    for (const [k, ax] of this.staples.entries()) {
+    const nextGirders = new Map();
+    for (const [k, ax] of this.girders.entries()) {
       const [sx, sy] = k.split(',').map(Number);
       const nx = sx + dx;
       const ny = sy + dy;
-      if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) nextStaples.set(`${nx},${ny}`, ax);
+      if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) nextGirders.set(`${nx},${ny}`, ax);
     }
     this.grid = nextGrid;
-    this.rivets = nextRivets;
-    this.staples = nextStaples;
+    this.piles = nextPiles;
+    this.girders = nextGirders;
     this.entities = this.entities
       .map((e) => ({ ...e, x: e.x + dx, y: e.y + dy }))
       .filter((e) => e.x >= 0 && e.x < this.width && e.y >= 0 && e.y < this.height);
@@ -562,10 +565,90 @@ export class TapestryStudio3D {
     this.renderPalette();
   }
 
+  _migrateDraftDef(def) {
+    if (!def || typeof def !== 'object') return { def, changed: false };
+    let changed = false;
+    const next = { ...def };
+
+    if ('rivets' in next) {
+      if (!Array.isArray(next.piles)) {
+        next.piles = Array.isArray(next.rivets) ? next.rivets : [];
+      }
+      delete next.rivets;
+      changed = true;
+    }
+
+    if ('staples' in next) {
+      if (!Array.isArray(next.girders)) {
+        next.girders = Array.isArray(next.staples) ? next.staples : [];
+      }
+      delete next.staples;
+      changed = true;
+    }
+
+    if (Array.isArray(next.entities)) {
+      let entsChanged = false;
+      const migratedEnts = [];
+      for (const e of next.entities) {
+        if (!e || typeof e !== 'object') {
+          entsChanged = true;
+          continue;
+        }
+        const normType = normalizeEntityType(e.type);
+        let nextId = e.id;
+        if (typeof e.id === 'string') {
+          const m = /^(traveler|bobbin|guard|wolf)(_.*)$/.exec(e.id);
+          if (m) nextId = `${normalizeEntityType(m[1])}${m[2]}`;
+        }
+        if (normType !== e.type || nextId !== e.id) {
+          entsChanged = true;
+          const out = { ...e, type: normType };
+          if (nextId !== undefined) out.id = nextId;
+          migratedEnts.push(out);
+        } else {
+          migratedEnts.push(e);
+        }
+      }
+      if (entsChanged) {
+        next.entities = migratedEnts;
+        changed = true;
+      }
+    }
+
+    return { def: changed ? next : def, changed };
+  }
+
   _loadDrafts() {
     try {
       const raw = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '[]');
-      return Array.isArray(raw) ? raw : [];
+      if (!Array.isArray(raw)) return [];
+      let anyMigrated = false;
+      const migrated = [];
+      for (const dr of raw) {
+        if (!dr || typeof dr !== 'object') {
+          anyMigrated = true;
+          continue;
+        }
+        if (!dr.def) {
+          migrated.push(dr);
+          continue;
+        }
+        const { def, changed } = this._migrateDraftDef(dr.def);
+        if (changed) {
+          anyMigrated = true;
+          migrated.push({ ...dr, def });
+        } else {
+          migrated.push(dr);
+        }
+      }
+      if (anyMigrated) {
+        try {
+          localStorage.setItem(DRAFTS_KEY, JSON.stringify(migrated));
+        } catch {
+          // ignore storage write failures (e.g. private browsing quota)
+        }
+      }
+      return migrated;
     } catch {
       return [];
     }
@@ -641,7 +724,7 @@ export class TapestryStudio3D {
       info.className = 'draft-info';
       const title = document.createElement('div');
       title.className = 'draft-title';
-      title.textContent = dr.label || `#${idx + 1}`;
+      title.textContent = dr?.label || `#${idx + 1}`;
       info.appendChild(title);
 
       const actions = document.createElement('div');
@@ -651,8 +734,9 @@ export class TapestryStudio3D {
       loadBtn.type = 'button';
       loadBtn.className = 'craft-btn small-btn';
       loadBtn.textContent = dict.studioDraftLoad || '載入';
+      loadBtn.disabled = !dr?.def?.grid?.length;
       loadBtn.addEventListener('click', () => {
-        if (dr.def) {
+        if (dr?.def?.grid?.length) {
           this._pushUndo();
           this.loadFromDef(dr.def, { preserveHistory: true });
           this.callbacks.onBoardChanged?.(this.buildLevelDef(), true, 0, 0);
@@ -848,20 +932,20 @@ export class TapestryStudio3D {
       const cur = this.grid[y][x];
       const idx = ARROW_CYCLE.indexOf(cur);
       this.grid[y][x] = idx >= 0 ? ARROW_CYCLE[(idx + 1) % ARROW_CYCLE.length] : ARROW_CYCLE[0];
-    } else if (tool.kind === 'rivet') {
+    } else if (tool.kind === 'pile') {
       if (isDrag) return;
       ensureStrokeUndo();
-      this.staples.delete(key);
-      if (this.rivets.has(key)) this.rivets.delete(key);
-      else this.rivets.add(key);
-    } else if (tool.kind === 'staple') {
+      this.girders.delete(key);
+      if (this.piles.has(key)) this.piles.delete(key);
+      else this.piles.add(key);
+    } else if (tool.kind === 'girder') {
       if (isDrag) return;
       ensureStrokeUndo();
-      this.rivets.delete(key);
-      const cur = this.staples.get(key);
-      if (!cur) this.staples.set(key, 'x');
-      else if (cur === 'x') this.staples.set(key, 'y');
-      else this.staples.delete(key);
+      this.piles.delete(key);
+      const cur = this.girders.get(key);
+      if (!cur) this.girders.set(key, 'x');
+      else if (cur === 'x') this.girders.set(key, 'y');
+      else this.girders.delete(key);
     } else if (tool.kind === 'ent_clear') {
       const before = this.entities.length;
       if (before === this.entities.filter((e) => !(e.x === x && e.y === y)).length) return;
@@ -881,15 +965,15 @@ export class TapestryStudio3D {
       ensureStrokeUndo();
       const existing = this.entities.find((e) => e.x === x && e.y === y && e.type === tool.val);
       if (existing) {
-        if (tool.val !== 'bobbin') {
+        if (tool.val !== 'crate') {
           existing.dir = DIR_CYCLE[(DIR_CYCLE.indexOf(existing.dir) + 1) % DIR_CYCLE.length];
         }
       } else {
-        if (tool.val === 'traveler') {
-          // Support up to 2 Twin Travelers!
-          const curTravelers = this.entities.filter((e) => e.type === 'traveler');
-          if (curTravelers.length >= 2) {
-            const oldest = curTravelers[0];
+        if (tool.val === 'commuter') {
+          // Support up to 2 Twin Commuters!
+          const curCommuters = this.entities.filter((e) => e.type === 'commuter');
+          if (curCommuters.length >= 2) {
+            const oldest = curCommuters[0];
             this.entities = this.entities.filter((e) => e !== oldest);
           }
         }
@@ -904,8 +988,8 @@ export class TapestryStudio3D {
 
   buildLevelDef() {
     const gridRows = this.grid.map((row) => row.join(''));
-    const rivets = Array.from(this.rivets).map((k) => k.split(',').map(Number));
-    const staples = Array.from(this.staples.entries()).map(([k, axis]) => {
+    const piles = Array.from(this.piles).map((k) => k.split(',').map(Number));
+    const girders = Array.from(this.girders.entries()).map(([k, axis]) => {
       const [x, y] = k.split(',').map(Number);
       return { axis, x, y };
     });
@@ -925,8 +1009,8 @@ export class TapestryStudio3D {
       proofVerified: Boolean(freshVerify?.trace?.length),
       goalLocked: this.goalLocked,
       grid: gridRows,
-      rivets,
-      staples,
+      piles,
+      girders,
       entities: this.entities.map((e, i) => ({ id: `${e.type}_${i}`, ...e })),
       initialPleats: this.initialPleats.map((p) => ({ ...p })),
     };
@@ -964,8 +1048,8 @@ export class TapestryStudio3D {
     const dict = this.callbacks.getDict();
     const def = this.buildLevelDef();
     const rev = this.boardRev;
-    if (!def.entities.some((e) => e.type === 'traveler')) {
-      this.lastVerify = { solvable: false, missing: 'traveler' };
+    if (!def.entities.some((e) => e.type === 'commuter')) {
+      this.lastVerify = { solvable: false, missing: 'commuter' };
       this.lastVerifyRev = rev;
       this._renderVerifyBadge();
       return;
@@ -1039,7 +1123,7 @@ export class TapestryStudio3D {
       if (this.btnSol) this.btnSol.disabled = true;
       return;
     }
-    if (v.missing === 'traveler') {
+    if (v.missing === 'commuter') {
       this.verifyBadgeEl.textContent = dict.studioBadgeNoHero || '✕ 缺行人';
       this.verifyBadgeEl.className = 'studio-verify-badge bad';
       this.verifyBadgeEl.title = '';
@@ -1246,8 +1330,8 @@ export class TapestryStudio3D {
     this.stopDemo(mode !== 'play', { clearStatus: true });
     const dict = this.callbacks.getDict();
     const def = this.buildLevelDef();
-    if (!def.entities.some((e) => e.type === 'traveler')) {
-      this._setStatus(dict.studioErrNoTraveler, true);
+    if (!def.entities.some((e) => e.type === 'commuter')) {
+      this._setStatus(dict.studioErrNoCommuter, true);
       return;
     }
     if (!def.grid.some((r) => r.includes('X'))) {

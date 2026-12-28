@@ -2,8 +2,8 @@
  * Cityseam (城市縫合) — 30 Handcrafted Urban Diorama Levels across 5 City Districts (v3.0)
  * Features Timed Traffic Signals ('T' Green / 't' Red — freeze in a fold to sync green waves!),
  * Paired Metro Stations ('M' — express warp across districts, or fold partner station to bypass!),
- * Moving Walkways ('='), Pushable Cargo Crates ('bobbin'), Elevated Rail Girders ('staples'),
- * Foundation Steel Piles ('rivets'), Twin Commuters, Street Sweeper Bots, Runaway Delivery Vans,
+ * Moving Walkways ('='), Pushable Cargo Crates ('crate'), Elevated Rail Girders ('girders'),
+ * Foundation Steel Piles ('piles'), Twin Commuters, Street Sweeper Bots, Runaway Delivery Vans,
  * strict 2-Thread Ch.4/5 cross-folds, and Ch.5 pre-folded legacy seams.
  * Every level has calibrated Dual-Par (parStitches + parSteps) verified by scripts/verify-levels.mjs.
  */
@@ -71,7 +71,7 @@ export const LEVELS = [
       '.OO..',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -88,7 +88,7 @@ export const LEVELS = [
       '.>...X',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 1, y: 0, dir: 'S' },
+      { id: 't', type: 'commuter', x: 1, y: 0, dir: 'S' },
     ],
   },
   {
@@ -105,10 +105,10 @@ export const LEVELS = [
       '.#####',
       '>.X###',
     ],
-    rivets: [[0, 2], [1, 2], [2, 2]],
+    piles: [[0, 2], [1, 2], [2, 2]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'S' },
-      { id: 'g1', type: 'guard', x: 3, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'S' },
+      { id: 'g1', type: 'sweeper', x: 3, y: 0, dir: 'W' },
     ],
   },
   {
@@ -125,10 +125,10 @@ export const LEVELS = [
       '####..#',
       'X....<#',
     ],
-    rivets: [[0, 3], [5, 3]],
+    piles: [[0, 3], [5, 3]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'w1', type: 'wolf', x: 1, y: 3, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'w1', type: 'van', x: 1, y: 3, dir: 'W' },
     ],
   },
   {
@@ -147,7 +147,7 @@ export const LEVELS = [
       '#####X#',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -167,9 +167,9 @@ export const LEVELS = [
       '.X=..<#',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 2, y: 0, dir: 'W' },
-      { id: 'w1', type: 'wolf', x: 0, y: 4, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 2, y: 0, dir: 'W' },
+      { id: 'w1', type: 'van', x: 0, y: 4, dir: 'E' },
     ],
   },
 
@@ -188,15 +188,15 @@ export const LEVELS = [
       '##XT<.#',
       '#######',
     ],
-    rivets: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 0], [4, 1]],
-    staples: [
+    piles: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 0], [4, 1]],
+    girders: [
       { axis: 'x', x: 2, y: 2 },
       { axis: 'x', x: 3, y: 2 },
       { axis: 'x', x: 4, y: 2 },
       { axis: 'x', x: 5, y: 2 },
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -215,7 +215,7 @@ export const LEVELS = [
       '####.X#',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
     ],
   },
   {
@@ -234,7 +234,7 @@ export const LEVELS = [
       '.~~~...#',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
     ],
   },
   {
@@ -252,13 +252,13 @@ export const LEVELS = [
       '#####T#',
       '#####X#',
     ],
-    staples: [
+    girders: [
       { axis: 'x', x: 1, y: 1 },
       { axis: 'x', x: 3, y: 1 },
       { axis: 'y', x: 5, y: 3 },
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -278,8 +278,8 @@ export const LEVELS = [
       '########',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
-      { id: 'b1', type: 'bobbin', x: 1, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
+      { id: 'b1', type: 'crate', x: 1, y: 2, dir: 'E' },
     ],
   },
   {
@@ -299,16 +299,16 @@ export const LEVELS = [
       '...>.GOX',
       '...~...#',
     ],
-    rivets: [[3, 3]],
+    piles: [[3, 3]],
     entities: [
-      { id: 't', type: 'traveler', x: 3, y: 1, dir: 'S' },
-      { id: 'g1', type: 'guard', x: 2, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 3, y: 1, dir: 'S' },
+      { id: 'g1', type: 'sweeper', x: 2, y: 0, dir: 'W' },
     ],
   },
 
   // ================= CHAPTER 3: METRO WORKS (Paired Metro Stations + Piles + Rail Girders, 7x5 -> 8x6) =================
   {
-    // 3-1: Underground Metro Express — Fold the Pit to board Metro M and warp under the riveted steel wall!
+    // 3-1: Underground Metro Express — Fold the Pit to board Metro M and warp under the piled steel wall!
     id: '3-1',
     chapter: 3,
     spools: 1,
@@ -322,9 +322,9 @@ export const LEVELS = [
       '####MOX',
       '#######',
     ],
-    rivets: [[3, 1], [2, 1]],
+    piles: [[3, 1], [2, 1]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -342,10 +342,10 @@ export const LEVELS = [
       '###M###',
       '#######',
     ],
-    rivets: [[2, 1]],
-    staples: [{ axis: 'x', x: 3, y: 3 }],
+    piles: [[2, 1]],
+    girders: [{ axis: 'x', x: 3, y: 3 }],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -364,14 +364,14 @@ export const LEVELS = [
       '##G.#.#',
       '##>OOX#',
     ],
-    staples: [
+    girders: [
       { axis: 'x', x: 1, y: 0 },
       { axis: 'y', x: 2, y: 3 },
       { axis: 'y', x: 4, y: 4 },
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 2, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 2, y: 0, dir: 'W' },
     ],
   },
   {
@@ -390,11 +390,11 @@ export const LEVELS = [
       '########',
       '########',
     ],
-    rivets: [[5, 2]],
-    staples: [{ axis: 'y', x: 4, y: 1 }],
+    piles: [[5, 2]],
+    girders: [{ axis: 'y', x: 4, y: 1 }],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
-      { id: 'b1', type: 'bobbin', x: 1, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
+      { id: 'b1', type: 'crate', x: 1, y: 2, dir: 'E' },
     ],
   },
   {
@@ -412,10 +412,10 @@ export const LEVELS = [
       '####M.OX',
       '########',
     ],
-    rivets: [[4, 1], [4, 3]],
+    piles: [[4, 1], [4, 3]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'w1', type: 'wolf', x: 5, y: 3, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'w1', type: 'van', x: 5, y: 3, dir: 'E' },
     ],
   },
   {
@@ -435,11 +435,11 @@ export const LEVELS = [
       '.......#',
       '..~....#',
     ],
-    rivets: [[1, 0], [2, 3], [4, 3]],
-    staples: [{ axis: 'y', x: 5, y: 3 }],
+    piles: [[1, 0], [2, 3], [4, 3]],
+    girders: [{ axis: 'y', x: 5, y: 3 }],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 3, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 2, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 3, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 2, y: 0, dir: 'W' },
     ],
   },
 
@@ -459,9 +459,9 @@ export const LEVELS = [
       'OOOOOO.#',
       '####.X.#',
     ],
-    rivets: [[5, 1]],
+    piles: [[5, 1]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -479,15 +479,15 @@ export const LEVELS = [
       '>.GOOX##',
       '########',
     ],
-    rivets: [[0, 2], [1, 2], [2, 2], [5, 2]],
-    staples: [
+    piles: [[0, 2], [1, 2], [2, 2], [5, 2]],
+    girders: [
       { axis: 'x', x: 5, y: 0 },
       { axis: 'x', x: 6, y: 0 },
       { axis: 'x', x: 7, y: 0 },
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'S' },
-      { id: 'g1', type: 'guard', x: 7, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'S' },
+      { id: 'g1', type: 'sweeper', x: 7, y: 0, dir: 'W' },
     ],
   },
   {
@@ -505,14 +505,14 @@ export const LEVELS = [
       '.=.O..X#',
       '########',
     ],
-    rivets: [[5, 1], [6, 3]],
+    piles: [[5, 1], [6, 3]],
     entities: [
-      { id: 't1', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 't2', type: 'traveler', x: 0, y: 3, dir: 'E' },
+      { id: 't1', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 't2', type: 'commuter', x: 0, y: 3, dir: 'E' },
     ],
   },
   {
-    // 4-4: NEW! Twilight Signal Express (8x5) — 2-SPOOL REQ: 3-Wide Pit + Riveted Red Traffic Signal + Metro!
+    // 4-4: NEW! Twilight Signal Express (8x5) — 2-SPOOL REQ: 3-Wide Pit + Piled Red Traffic Signal + Metro!
     id: '4-4',
     chapter: 4,
     spools: 2,
@@ -526,9 +526,9 @@ export const LEVELS = [
       '####M.OX',
       '########',
     ],
-    rivets: [[4, 1], [5, 1], [4, 3]],
+    piles: [[4, 1], [5, 1], [4, 3]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -547,11 +547,11 @@ export const LEVELS = [
       'OOOOOO.#',
       '#..S.>OX',
     ],
-    rivets: [[4, 1], [5, 1], [7, 4]],
+    piles: [[4, 1], [5, 1], [7, 4]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 2, y: 0, dir: 'W' },
-      { id: 'g2', type: 'guard', x: 1, y: 4, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 2, y: 0, dir: 'W' },
+      { id: 'g2', type: 'sweeper', x: 1, y: 4, dir: 'E' },
     ],
   },
   {
@@ -571,11 +571,11 @@ export const LEVELS = [
       '........#',
       '.~~~....#',
     ],
-    rivets: [[2, 3], [8, 3]],
-    staples: [{ axis: 'y', x: 4, y: 3 }],
+    piles: [[2, 3], [8, 3]],
+    girders: [{ axis: 'y', x: 4, y: 3 }],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 3, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 1, y: 0, dir: 'W' },
+      { id: 't', type: 'commuter', x: 0, y: 3, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 1, y: 0, dir: 'W' },
     ],
   },
 
@@ -596,7 +596,7 @@ export const LEVELS = [
       '.......#',
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
     ],
   },
   {
@@ -615,9 +615,9 @@ export const LEVELS = [
       '####M.OX',
       '########',
     ],
-    rivets: [[3, 1], [4, 1]],
+    piles: [[3, 1], [4, 1]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
     ],
   },
   {
@@ -635,10 +635,10 @@ export const LEVELS = [
       '.G..OO.X',
       '########',
     ],
-    rivets: [[1, 1], [2, 1], [3, 1]],
+    piles: [[1, 1], [2, 1], [3, 1]],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 1, y: 0, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 1, y: 0, dir: 'E' },
     ],
   },
   {
@@ -658,11 +658,11 @@ export const LEVELS = [
       '########',
       '########',
     ],
-    rivets: [[7, 1]],
-    staples: [{ axis: 'y', x: 6, y: 2 }],
+    piles: [[7, 1]],
+    girders: [{ axis: 'y', x: 6, y: 2 }],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 2, dir: 'E' },
-      { id: 'b1', type: 'bobbin', x: 1, y: 2, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 2, dir: 'E' },
+      { id: 'b1', type: 'crate', x: 1, y: 2, dir: 'E' },
     ],
   },
   {
@@ -682,11 +682,11 @@ export const LEVELS = [
       '.=OO..X#',
       '########',
     ],
-    rivets: [[5, 1]],
-    staples: [{ axis: 'x', x: 5, y: 3 }],
+    piles: [[5, 1]],
+    girders: [{ axis: 'x', x: 5, y: 3 }],
     entities: [
-      { id: 't1', type: 'traveler', x: 0, y: 1, dir: 'E' },
-      { id: 't2', type: 'traveler', x: 0, y: 3, dir: 'E' },
+      { id: 't1', type: 'commuter', x: 0, y: 1, dir: 'E' },
+      { id: 't2', type: 'commuter', x: 0, y: 3, dir: 'E' },
     ],
   },
   {
@@ -708,15 +708,15 @@ export const LEVELS = [
       '........#',
       '.~~~....#',
     ],
-    rivets: [[0, 3], [2, 3], [3, 3], [4, 3], [7, 3]],
-    staples: [
+    piles: [[0, 3], [2, 3], [3, 3], [4, 3], [7, 3]],
+    girders: [
       { axis: 'x', x: 0, y: 0 },
       { axis: 'x', x: 1, y: 0 },
       { axis: 'x', x: 2, y: 0 },
     ],
     entities: [
-      { id: 't', type: 'traveler', x: 0, y: 3, dir: 'E' },
-      { id: 'g1', type: 'guard', x: 0, y: 0, dir: 'E' },
+      { id: 't', type: 'commuter', x: 0, y: 3, dir: 'E' },
+      { id: 'g1', type: 'sweeper', x: 0, y: 0, dir: 'E' },
     ],
   },
 ];
