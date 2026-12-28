@@ -10,8 +10,8 @@ self.onmessage = (e) => {
     if (kind === 'exact_par') {
       const levelState = createLevelState(def);
       const res = findProgressiveHint(levelState, {
-        maxVisited: 140000,
-        maxTimeMs: 2500,
+        maxVisited: 360000,
+        maxTimeMs: 4500,
         allowApproxFallback: false,
         mode: 'min_actions',
         recordTrace: true,

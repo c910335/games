@@ -19,26 +19,26 @@ export const STRINGS = {
     studioBtn: '規劃出題',
     menuBtn: '說明 / 設定',
     backHub: '返回遊戲倉庫',
-    progressFmt: (done, total, stars) => `已通關 ${done}/${total}・★ 完美 ${stars}/${total}（依序解鎖）`,
-    lockedLabel: '通關上一關解鎖',
+    progressFmt: (done, total, stars) => `已過關 ${done}/${total}・★ 完美 ${stars}/${total}（依序解鎖）`,
+    lockedLabel: '通過上一關解鎖',
     spoolsFmt: (free, total) => `縫線 ${free}/${total}`,
     actionsFmt: (cur, par) => (par ? `操作 ${cur}/${par}` : `操作 ${cur}`),
     stepsFmt: (cur, parSteps, stitches, parStitches) =>
-      parStitches ? `折 ${stitches}/${parStitches} · 步 ${cur}/${parSteps}` : `步數 ${cur} (目標 ${parSteps})`,
-    btnUndo: '撤銷',
+      parStitches ? `摺 ${stitches}/${parStitches} · 步 ${cur}/${parSteps}` : `步數 ${cur} (目標 ${parSteps})`,
+    btnUndo: '復原',
     btnRedo: '重做',
     btnSnip: '剪線',
     btnPeek: '掀摺',
     btnHint: '提示',
     btnStep: '推進一步',
-    btnReset: '重置',
+    btnReset: '重設',
     btnLevels: '城區',
     btnPrevLevel: '上一關',
     btnNextLevelShort: '下一關',
     btnMenu: '選單',
     btnBackStudio: '編輯',
     btnDialogLevels: '返回城區選擇',
-    btnDialogRestart: '重置本關',
+    btnDialogRestart: '重設本關',
     ariaCanvas: '城市縫合 3D 微縮城市舞台',
     ariaPleats: '已縫合的街區摺痕',
     ariaDock: '操作列',
@@ -47,14 +47,14 @@ export const STRINGS = {
     ariaDialogTabs: '選單分頁',
     titleHint: '點選或拖曳兩枚定位針（1～2 格）縫合街區・點縫線或右鍵拆開・支援鍵鼠／手把／手機雙指縮放',
     titleHintPad: '[十字/左搖桿] 選關 · [LB/RB] 換城區 · [A] 開始 · [Y] 語言 · [Start] 規則與設定',
-    hintBarKbm: '[WASD/方向鍵] 移針 · [Enter] 下針 · [Space] 推進 · [X/1·2/右鍵] 剪線 · [Z/Shift+Z] 撤銷/重做 · [H] 提示 · [[/]] 換關',
-    hintBarPad: '[十字/搖桿] 移針 · [A] 下針 · [X/RT] 推進 · [B] 剪線 · [LT] 換剪目標 · [Y] 撤銷 · [LB/RB] 上/下一關 · [L3] 掀摺 · [R3] 提示 · [Start] 選單',
-    hintBarStudioKbm: '[WASD/方向鍵] 移格 · [Enter/Space] 繪製 · [右鍵] 清除 · [Q/E] 換畫筆 · [F] 預設褶 · [Alt+方向] 平移 · [Ctrl+Z/Y] 撤銷/重做 · [Esc] 返回',
-    hintBarStudioPad: '[十字/搖桿] 移格 · [A] 繪製 · [LB/RB] 換畫筆 · [L3] 預設褶 · [X] 試玩 · [Y] 分享 · [B/Start] 返回',
+    hintBarKbm: '[WASD/方向鍵] 移針 · [Enter] 下針 · [Space] 推進 · [X/1·2/右鍵] 剪線 · [Z/Shift+Z] 復原/重做 · [H] 提示 · [[/]] 換關',
+    hintBarPad: '[十字/搖桿] 移針 · [A] 下針 · [X/RT] 推進 · [B] 剪線 · [LT] 換剪目標 · [Y] 復原 · [LB/RB] 上/下一關 · [L3] 掀摺 · [R3] 提示 · [Start] 選單',
+    hintBarStudioKbm: '[WASD/方向鍵] 移格 · [Enter/Space] 繪製 · [右鍵] 清除 · [Q/E] 換畫筆 · [F] 預設摺 · [Alt+方向] 平移 · [Ctrl+Z/Y] 復原/重做 · [Esc] 返回',
+    hintBarStudioPad: '[十字/搖桿] 移格 · [A] 繪製 · [LB/RB] 換畫筆 · [L3] 預設摺 · [X] 試玩 · [Y] 分享 · [B/Start] 返回',
     hintPinStart: '已定位：再點亮起綠光的同軸定位針（1～2 格）完成街區縫合',
     hintThinking: '⋯ 推算提示中…',
-    hintDeadEnd: '目前街區佈局已無解，試試撤銷一步 (Z) 或重置本關！',
-    hintTooComplex: '目前佈局變化過多，暫無法自動推算，請嘗試縫合或撤銷一步。',
+    hintDeadEnd: '目前街區佈局已無解，試試復原一步 (Z) 或重設本關！',
+    hintTooComplex: '目前佈局變化過多，暫無法自動推算，請嘗試縫合或復原一步。',
     hintTier1Step: '思路提示：目前街區摺合已到位，試著按「推進一步」！',
     hintTier1Snip: '思路提示：試著剪開一條已縫好的縫線展開街區！',
     hintTier1StitchX: '思路提示：試著在「直向（上下）」定位針之間摺合街區！',
@@ -62,15 +62,15 @@ export const STRINGS = {
     hintTier2Stitch: '已標出建議下針的青色定位針，點選兩針即可縫合！',
     hintTier2Snip: '已標出建議剪開的青色縫線！',
     hintTier2Step: '下一步直接按「推進一步」！',
-    errNoSpools: '縫線用完了！先點擊現有縫線剪開再重新摺合',
+    errNoSpools: '縫線用完了！先點選現有縫線剪開再重新摺合',
     errTooWide: '單條縫線最多只能摺合 1～2 排街區喔',
     errOverlap: '無法與現有縫合摺重疊',
     errRivet: '該處有深層地基鋼樁或高架鋼樑固定，無法沿此方向摺合！',
     errEmpty: '不能把整座微縮城市全部摺空',
     winTitle: '街區貫通！',
     winMasterTitle: '首席都市建築師全破！',
-    winDailyTitle: (day) => `每日街區 #${day} 通關！`,
-    dailyStreakFmt: (n) => `🔥 已連續通關 ${n} 天每日街區！`,
+    winDailyTitle: (day) => `每日街區 #${day} 過關！`,
+    dailyStreakFmt: (n) => `🔥 已連續過關 ${n} 天每日街區！`,
     winChapterUnlockFmt: (chName) => `已解鎖新城區：${chName}！`,
     winSubGold: '★ 完美最少操作數達標！',
     winSubStitchPar: '✦ 完美精簡摺數達標！',
@@ -84,10 +84,10 @@ export const STRINGS = {
     btnReturnStudio: '返回編輯',
     btnShareDaily: '分享今日戰績',
     btnShareCustom: '分享關卡',
-    customShareProofCopiedFmt: (ops) => `✓ 已附帶通關驗證路徑（${ops} 操作），分享連結已複製！`,
-    customShareProofUrlFmt: (ops) => `✓ 已附帶通關驗證路徑（${ops} 操作），可直接複製網址列分享！`,
-    customProofVerifiedTip: '已重播連結內附的通關路徑完成驗解（保證有解！）',
-    customProofInvalidToast: '⚠ 連結內的通關路徑驗證未通過，改以自由試玩模式開啟',
+    customShareProofCopiedFmt: (ops) => `✓ 已附帶過關驗證路徑（${ops} 操作），分享連結已複製！`,
+    customShareProofUrlFmt: (ops) => `✓ 已附帶過關驗證路徑（${ops} 操作），可直接複製網址列分享！`,
+    customProofVerifiedTip: '已重播連結內附的過關路徑完成驗解（保證有解！）',
+    customProofInvalidToast: '⚠ 連結內的過關路徑驗證未通過，改以自由試玩模式開啟',
     dailyCopied: '✓ 已複製戰績文字與連結，可搭配下方截圖卡分享！',
     dailyImgCopied: '✓ 已複製戰績截圖到剪貼簿！',
     dailyImgCopyFail: '⚠ 此瀏覽器不支援直接複製圖片（請確認為 HTTPS，或直接長按圖片／點「下載圖片」）',
@@ -106,14 +106,14 @@ export const STRINGS = {
     btnLevelSelect: '選擇城區',
     failTitle: '通行受阻',
     failReasons: {
-      chasm: '行人掉進斷橋施工坑了！撤銷一步並先把斷橋縫合。',
-      water: '行人掉進運河水池裡了！撤銷一步調整縫線吧。',
+      chasm: '行人掉進斷橋施工坑了！復原一步並先把斷橋縫合。',
+      water: '行人掉進運河水池裡了！復原一步調整縫線吧。',
       fire: '行人誤入街區火場了！把運河水縫過來消防滅火或繞開。',
-      wolf: '行人撞上失控快遞車了！把快遞車或行人折進時間夾層躲過去。',
+      wolf: '行人撞上失控宅配車了！把宅配車或行人摺進時間夾層躲過去。',
     },
-    btnUndoLast: '撤銷一步 (Z)',
-    btnUndoLastPad: '撤銷一步 (Y)',
-    btnUndoLastTouch: '撤銷一步',
+    btnUndoLast: '復原一步 (Z)',
+    btnUndoLastPad: '復原一步 (Y)',
+    btnUndoLastTouch: '復原一步',
     customLevelName: '規劃室自訂街區',
     customLevelTip: '玩家分享的自訂城市謎題（已自動驗證有解）',
     studioPlaytestTip: '規劃室試玩模式（點「編輯」可隨時返回修改）',
@@ -123,7 +123,7 @@ export const STRINGS = {
     chapters: {
       1: 'Ch.1 晨光老街',
       2: 'Ch.2 藍岸運河',
-      3: 'Ch.3 地鐵工地',
+      3: 'Ch.3 捷運工地',
       4: 'Ch.4 暮光高架',
       5: 'Ch.5 古城修復',
     },
@@ -131,7 +131,7 @@ export const STRINGS = {
       '1-1': { name: '斷橋縫合', tip: '點選或拖曳施工斷橋兩側的定位針縫合街區，再按「推進一步」。', intro: true },
       '1-2': { name: '橫街捷徑', tip: '左右兩側定位針可「橫向摺合」，單次最多收起 2 排街區。', intro: true },
       '1-3': { name: '時間停車格', tip: '摺入夾層的街區，時間會完全靜止不動。', concept: '等自動掃街車壓住路面感應墊後，把那一排摺進夾層即可永久解鎖鐘樓車站！' },
-      '1-4': { name: '巷口避車', tip: '紅色失控快遞車正沿著下方車道直衝而來。', concept: '除了縫合斷橋，也能把快遞車或行人摺進夾層錯開通行拍點！' },
+      '1-4': { name: '巷口避車', tip: '紅色失控宅配車正沿著下方車道直衝而來。', concept: '除了縫合斷橋，也能把宅配車或行人摺進夾層錯開通行拍點！' },
       '1-5': { name: '快滑通道', tip: '踏上冰藍「滑行道」會順著前進方向一路滑到底，遇轉彎標誌或大樓才停下。', concept: '先縫合中間斷口讓行人順著滑行道滑向轉彎處，再橫摺跨過下方施工坑！' },
       '1-6': { name: '老街交響', tip: '晨光老街的綜合試煉。', concept: '善用單道直摺跨越斷橋與滑行道，並抓準掃街車降下紅白平交道柵欄的拍點。' },
       '2-1': { name: '綠波定格', tip: '紅綠燈每走一步就會紅綠切換；摺進夾層會暫停它的計時！', intro: true },
@@ -140,21 +140,21 @@ export const STRINGS = {
       '2-4': { name: '雙燈同步', tip: '街口與巷尾的紅綠燈節拍彼此錯開。', concept: '透過摺合中間街區縮短 1 步拍差，讓行人連過兩座綠燈再跨坑抵站！' },
       '2-5': { name: '推車壓墊', tip: '行人能推著木質「貨箱」跨過縫合摺，穩穩壓住感應墊。', concept: '先縫合斷橋，把貨箱一路推上感應墊降下上方平交道柵欄！' },
       '2-6': { name: '運河匯流', tip: '藍岸運河區的水火交錯總驗收。', concept: '直向縫合把左側火場拉近清掉木障，再橫向拉起下排運河滅火過柵欄！' },
-      '3-1': { name: '地下直達', tip: '踩進發亮青色「地鐵站 M」會瞬間搭車直達另一端出口！', intro: true },
-      '3-2': { name: '封站直行', tip: '中間的地鐵站似乎會把人帶進死胡同…', concept: '把另一端的配對地鐵站摺進夾層暫時關閉，就能直接從站口走過去而不傳送！' },
+      '3-1': { name: '捷運直達', tip: '踩進發亮青色「捷運站 M」會瞬間搭車直達另一端出口！', intro: true },
+      '3-2': { name: '封站直行', tip: '中間的捷運站似乎會把人帶進死巷…', concept: '把另一端的配對捷運站摺進夾層暫時關閉，就能直接從站口走過去而不傳送！' },
       '3-3': { name: '高架鋼樑', tip: '「高架鋼樑」只鎖定單一方向，另一軸依然能自由摺合！', concept: '觀察鋼樑方向，改沿未被鎖住的軸線摺合並對齊掃街車壓墊節拍。' },
       '3-4': { name: '鋼軌推車', tip: '斷坑、高架鋼樑與滑行道交錯的工地轉運站。', concept: '摺過斷橋把貨箱推上感應墊解鎖車站，再沿滑行道滑向最後斷口！' },
-      '3-5': { name: '月台避車', tip: '失控快遞車就在地鐵出口不遠處來回巡邏。', concept: '善用地下直達跨過鋼樁高牆，再看準快遞車動向縫合斷口直奔車站！' },
+      '3-5': { name: '月台避車', tip: '失控宅配車就在捷運出口不遠處來回巡邏。', concept: '善用捷運直達跨過鋼樁高牆，再看準宅配車動向縫合斷口直奔車站！' },
       '3-6': { name: '工地總控', tip: '三座深層地基鋼樁與高架鋼樑守衛著工地大道。', concept: '先用火與運河清除鋼樁木障，同時配合掃街車壓墊時機過平交道！' },
       '4-1': { name: '雙線高架', tip: '解鎖第 2 條縫線（暖金＋紫絲）！可同時維持兩道縫合跨越寬谷。', intro: true },
       '4-2': { name: '雙軸交會', tip: '兩條縫線並行，橫向凍結與直向架橋同時發揮！', concept: '等掃街車壓住感應墊時以橫摺凍結，再用第 2 條紫線直摺跨過雙格斷橋！' },
-      '4-3': { name: '雙市民同行', tip: '黃雨衣與藍大衣兩位市民必須同時抵達各自的鐘樓車站！', concept: '用雙縫線折起三格寬坑，配合下排滑行道讓兩位市民剛好同拍進站！' },
-      '4-4': { name: '暮光轉乘', tip: '寬廣斷坑後方緊連著紅綠燈與地下鐵入口。', concept: '雙線併摺跨過三格斷坑並抓準綠燈節拍搭上地鐵，再縫合東區斷口！' },
+      '4-3': { name: '雙市民同行', tip: '黃雨衣與藍大衣兩位市民必須同時抵達各自的鐘樓車站！', concept: '用雙縫線摺起三格寬坑，配合下排滑行道讓兩位市民剛好同拍進站！' },
+      '4-4': { name: '暮光轉乘', tip: '寬廣斷坑後方緊連著紅綠燈與捷運站入口。', concept: '雙線併摺跨過三格斷坑並抓準綠燈節拍搭上捷運，再縫合東區斷口！' },
       '4-5': { name: '雙墊調度', tip: '上下兩台掃街車各有節奏，善用切換剪線目標。', concept: '雙線分別調度行人前進與兩座感應墊，鍵盤按 1/2 或手把按 LT 指定剪線！' },
       '4-6': { name: '暮光樞紐', tip: '暮光高架區終章：雙縫線、火水木障與三格深谷。', concept: '先以橫摺借火清障再滅火，穿過平交道後用雙線一次跨過三格大坑！' },
       '5-1': { name: '拆封古渠', tip: '古城圖紙一開始就留有舊縫線！先剪開看看裡面封存了什麼。', intro: true },
-      '5-2': { name: '解封地鐵線', tip: '一條古老的地下鐵出口正被封在既有舊摺之中。', concept: '先剪開下排舊摺讓配對地鐵站重見天日，再搭地鐵跨過鋼樁高牆直奔車站！' },
-      '5-3': { name: '借線過關', tip: '前人早已把掃街車封存在感應墊上。', concept: '先趁柵欄敞開穿過或抓準拍點，再拆開舊摺回收縫線跨坑閃避快遞車！' },
+      '5-2': { name: '解封捷運線', tip: '一條古老的捷運出口正被封在既有舊摺之中。', concept: '先剪開下排舊摺讓配對捷運站重見天日，再搭捷運跨過鋼樁高牆直奔車站！' },
+      '5-3': { name: '借線過關', tip: '前人早已把掃街車封存在感應墊上。', concept: '先趁柵欄敞開穿過或抓準拍點，再拆開舊摺回收縫線跨坑閃避宅配車！' },
       '5-4': { name: '古城貨箱', tip: '工程貨箱沉睡在預設舊摺裡。', concept: '先剪開舊摺喚醒貨箱，再以雙線橋接三格深谷把貨箱推上感應墊！' },
       '5-5': { name: '雙市民重逢', tip: '藍大衣市民正靜靜待在預設舊摺之中。', concept: '先剪開下排舊摺喚醒另一位市民，再以雙線帶領兩人同步抵達雙車站！' },
       '5-6': { name: '大建築師', tip: '第 30 關終極城市修復試煉。', concept: '保留封鎖感應墊的舊摺！用剩下的第 2 條線處理火水木障、綠燈與斷橋！' },
@@ -165,26 +165,43 @@ export const STRINGS = {
     tabChangelog: '版本紀錄',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
-        <span class="changelog-ver-badge">v1.0.1</span>
-        <strong class="changelog-ver-title">提示閱讀與結算介面優化</strong>
+        <span class="changelog-ver-badge">v1.0.2</span>
+        <strong class="changelog-ver-title">紅綠燈判定直覺化與求解器大幅加速</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
       </div>
       <ul>
-        <li><strong>結算畫面關卡標示</strong>：通關與失敗結算卡片上方新增關卡編號與名稱徽章（涵蓋主線關卡、每日街區天數與日期、自訂街區名稱），方便辨識與截圖留念。</li>
-        <li><strong>提示停留時間與排版</strong>：延長智慧提示顯示時間至 10～12 秒（一般提示延長至 4 秒），支援點擊提示橫幅立即收起，並優化手機多行長提示排版。</li>
+        <li><strong>紅綠燈判定時序調整</strong>：改為與平交道一致看「推進這一步切換後的燈號」——紅燈按下推進即轉綠通行、綠燈按下推進則轉紅攔停，同步更新主線紅綠燈關卡初始燈號與說明。</li>
+        <li><strong>自訂關卡求解器與引擎加速</strong>：強化精確最佳解估算（完整支援配對捷運、滑行道、鋼樁／鋼樑鎖定、雙市民分站與線軸容量）並最佳化步進與參考解精簡效能，大幅縮短複雜關卡驗解時間。</li>
+        <li><strong>分享連結驗解提示改善</strong>：開啟附帶驗證路徑的自訂連結時，會先於背景靜默嘗試計算精確最佳解，確認無法算得最佳解後才顯示內附路徑驗解橫幅，且重開關卡不重複排隊計算。</li>
+        <li><strong>地塊提示整合呈現</strong>：帶有地基鋼樁或高架鋼樑的特殊地塊（如紅綠燈、車站）現在會同時顯示機關功能與鎖定說明，不再互相遮蓋。</li>
+        <li><strong>跨分頁語言偏好同步</strong>：與遊戲倉庫共用語系偏好，切換語言時可於瀏覽器各分頁間即時同步。</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.1</span>
+        <strong class="changelog-ver-title">提示閱讀與結算介面改善</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
+      </div>
+      <ul>
+        <li><strong>結算畫面關卡標示</strong>：過關與失敗結算卡片上方新增關卡編號與名稱徽章（涵蓋主線關卡、每日街區天數與日期、自訂街區名稱），方便辨識與截圖留念。</li>
+        <li><strong>提示停留時間與點選收起</strong>：延長智慧提示顯示時間至 10～12 秒（一般提示延長至 4 秒），並支援點選提示橫幅立即收起。</li>
+        <li><strong>手機多行提示排版調整</strong>：調整行動裝置上長提示文字的換行與間距，避免小螢幕截斷或擁擠。</li>
       </ul>
       <hr class="changelog-divider" />
       <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">《城市縫合 — Cityseam》首發正式版</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
       </div>
       <p class="changelog-summary">
         一款無需反應速度的 3D 微縮城市摺疊解謎遊戲。在建築師的紙木城市模型桌上，透過縫合街區、定格夾層內的時間，讓馬路重新接軌，平安引導市民抵達鐘樓車站。
       </p>
       <ul>
-        <li><strong>5 大主題城區・30 道原創關卡</strong>：從老城斷橋、運河火場、配對地鐵與紅綠燈，到雙線交錯縫合、雙市民重逢與舊摺古都修復。</li>
+        <li><strong>5 大主題城區・30 道原創關卡</strong>：從老城斷橋、運河火場、配對捷運與紅綠燈，到雙線交錯縫合、雙市民重逢與舊摺古都修復。</li>
         <li><strong>每日街區挑戰</strong>：每日依日期生成全新種子謎題，支援連勝紀錄與無雷戰績截圖分享。</li>
-        <li><strong>3D 城市規劃室</strong>：所見即所得自由打造最高 10×8、1～3 條縫線的自訂關卡，支援背景求解驗證、本地草稿匣與網址一鍵分享。</li>
-        <li><strong>三端操作與原創配樂</strong>：完整支援鍵鼠、手把與手機觸控，搭配 5 區原創風格配樂與動態定格音效。</li>
+        <li><strong>3D 城市規劃室</strong>：所見即所得自由打造最高 10×8、1～3 條縫線的自訂關卡，支援背景求解驗證、本機草稿匣與網址一鍵分享。</li>
+        <li><strong>跨平台完整操作</strong>：支援鍵鼠、手把與手機觸控，並會依使用裝置自動切換操作說明。</li>
+        <li><strong>原創配樂與音效</strong>：收錄 5 大城區原創風格配樂、動態定格音效與最佳解專屬慶祝鈴聲。</li>
       </ul>
     `,
     changelogLinksTitle: '專案與問題回報',
@@ -196,20 +213,20 @@ export const STRINGS = {
       <ul>
         <li><strong>街區縫合</strong>：選取同軸 2 枚定位針（1～2 格）摺合，夾層內<strong>時間定格</strong>、兩側馬路直接接軌；多條縫線以<strong>暖金／紫絲／玫絲</strong>區分。</li>
         <li><strong>感應墊與平交道</strong>：所有橘色感應墊被壓住時，平交道柵欄會降下或解鎖鐘樓車站；把壓墊的角色或貨箱摺進夾層即可永久維持開啟。</li>
-        <li><strong>紅綠燈路口</strong>：每推進一步就會<strong>綠燈 ⇄ 紅燈</strong>切換（紅燈禁行）；把紅綠燈摺進夾層即可<strong>凍結計時</strong>，調出一路綠燈。</li>
-        <li><strong>配對地鐵站 M</strong>：踩進地鐵站會直達另一端出口；若把<strong>配對站摺進夾層</strong>暫時封站，就能直接走過站口而不傳送。</li>
+        <li><strong>紅綠燈路口</strong>：每推進一步會<strong>先切換綠燈 ⇄ 紅燈再通行</strong>（轉綠可過、轉紅禁行）；把紅綠燈摺進夾層即可<strong>凍結計時</strong>，調出一路綠燈。</li>
+        <li><strong>配對捷運站 M</strong>：踩進捷運站會直達另一端出口；若把<strong>配對站摺進夾層</strong>暫時封站，就能直接走過站口而不傳送。</li>
         <li><strong>運河・火場・木障</strong>：火場相鄰木質路障時推進可將其燒除；把運河水池縫到火場旁即可立刻消防滅火。</li>
         <li><strong>地基鋼樁</strong>：四角銅樁會鎖死該格的直向與橫向，無法沿任何方向摺合。</li>
         <li><strong>高架鋼樑</strong>：長條鋼樑只鎖定單一方向，另一軸仍可自由摺合。</li>
         <li><strong>滑行道</strong>：踏上冰藍光面滑行道會順著來向一路滑行到底，遇轉彎路標或障礙物才停下。</li>
-        <li><strong>貨箱</strong>：行人可將木質貨箱向前推 1 格，用來壓住感應墊或擋下失控快遞車。</li>
-        <li><strong>雙市民同行</strong>：同時有 2 位市民時，必須在<strong>同一回合</strong>一起抵達鐘樓車站才能通關。</li>
+        <li><strong>貨箱</strong>：行人可將木質貨箱向前推 1 格，用來壓住感應墊或擋下失控宅配車。</li>
+        <li><strong>雙市民同行</strong>：同時有 2 位市民時，必須在<strong>同一回合</strong>一起抵達鐘樓車站才能過關。</li>
       </ul>
-      <h3>三端操作</h3>
+      <h3>操作方式</h3>
       <ul>
-        <li><strong>滑鼠／手機</strong>：拖曳或點擊兩枚定位針（或直接滑過模型）縫合；雙指縮放與平移（桌機可用滾輪＋中鍵/Shift 拖曳）；長按「推進一步」安全連走。</li>
-        <li><strong>鍵盤</strong>：<kbd>WASD/方向鍵</kbd> 移針・<kbd>Tab</kbd> 換軸・<kbd>Enter</kbd> 下針・<kbd>Space</kbd> 推進・<kbd>X</kbd>/<kbd>1</kbd><kbd>2</kbd> 剪線・<kbd>Z</kbd>/<kbd>Shift+Z</kbd> 撤銷/重做・<kbd>H</kbd> 提示・<kbd>P</kbd> 掀摺・<kbd>[</kbd><kbd>]</kbd> 換關・<kbd>R</kbd> 重置。</li>
-        <li><strong>手把</strong>：<kbd>十字/左搖桿</kbd> 移動・<kbd>A</kbd> 確認/下針・<kbd>B</kbd> 剪線/返回・<kbd>LT</kbd> 換剪目標・<kbd>X/RT</kbd> 推進・<kbd>Y</kbd> 撤銷・<kbd>LB/RB</kbd> 上/下一關・<kbd>L3</kbd> 掀摺・<kbd>R3</kbd> 提示・<kbd>Start</kbd> 選單。</li>
+        <li><strong>滑鼠／手機</strong>：拖曳或點選兩枚定位針（或直接滑過模型）縫合；雙指縮放與平移（桌機可用滾輪＋中鍵/Shift 拖曳）；長按「推進一步」安全連走。</li>
+        <li><strong>鍵盤</strong>：<kbd>WASD/方向鍵</kbd> 移針・<kbd>Tab</kbd> 換軸・<kbd>Enter</kbd> 下針・<kbd>Space</kbd> 推進・<kbd>X</kbd>/<kbd>1</kbd><kbd>2</kbd> 剪線・<kbd>Z</kbd>/<kbd>Shift+Z</kbd> 復原/重做・<kbd>H</kbd> 提示・<kbd>P</kbd> 掀摺・<kbd>[</kbd><kbd>]</kbd> 換關・<kbd>R</kbd> 重設。</li>
+        <li><strong>手把</strong>：<kbd>十字/左搖桿</kbd> 移動・<kbd>A</kbd> 確認/下針・<kbd>B</kbd> 剪線/返回・<kbd>LT</kbd> 換剪目標・<kbd>X/RT</kbd> 推進・<kbd>Y</kbd> 復原・<kbd>LB/RB</kbd> 上/下一關・<kbd>L3</kbd> 掀摺・<kbd>R3</kbd> 提示・<kbd>Start</kbd> 選單。</li>
       </ul>
     `,
     settingLang: '顯示語言',
@@ -224,8 +241,8 @@ export const STRINGS = {
     studioTitle: '✂ 城市規劃室',
     studioNamePh: '關卡名稱…',
     studioFreePlayToast: '自由試玩模式：可自由測試這個佈局（點「編輯」可隨時返回微調）',
-    studioLead: '點擊或拖曳 3D 街區繪製（右鍵可快速清除・重複點紅綠燈/箭頭/鋼樑/角色可切換狀態與方向・點「預設摺」預先縫入舊摺）',
-    studioFoldLead: '【預設摺模式】點選或拖曳兩枚定位針加入初始摺，點擊縫線即可剪除！',
+    studioLead: '點選或拖曳 3D 街區繪製（右鍵可快速清除・重複點紅綠燈/箭頭/鋼樑/角色可切換狀態與方向・點「預設摺」預先縫入舊摺）',
+    studioFoldLead: '【預設摺模式】點選或拖曳兩枚定位針加入初始摺，點選縫線即可剪除！',
     studioSize: '尺寸',
     studioSpools: '縫線',
     studioTheme: '城區',
@@ -237,7 +254,7 @@ export const STRINGS = {
     studioDraftsBtn: '草稿匣',
     studioManageDraftsOpt: '🗑 管理 / 刪除草稿…',
     studioDraftsTitle: '已儲存的草稿',
-    studioDraftsEmpty: '目前沒有已儲存的草稿。點擊「存草稿」即可保留目前的街區設計！',
+    studioDraftsEmpty: '目前沒有已儲存的草稿。點選「存草稿」即可保留目前的街區設計！',
     studioDraftLoad: '載入',
     studioDraftDelete: '刪除',
     studioDraftDeleted: '✓ 已刪除草稿',
@@ -251,16 +268,16 @@ export const STRINGS = {
     studioPlay: '試玩',
     studioShare: '分享',
     studioClose: '返回',
-    studioSavedDraft: '✓ 已儲存至本地草稿匣！',
+    studioSavedDraft: '✓ 已儲存至本機草稿匣！',
     studioVerifying: '⋯ 驗解中…',
     studioBadgeNoHero: '✕ 缺行人',
     studioBadgeNoGoal: '✕ 缺車站',
     studioBadgeUnsolvable: '✕ 無解',
     studioBadgeComplex: '⋯ 佈局複雜',
-    studioBadgeCheese: '⚠ 可 0 折通關',
+    studioBadgeCheese: '⚠ 可 0 摺過關',
     studioBadgeOkFmt: (act) => `✓ ${act} 操作`,
     studioBadgeProvenFmt: (act) => `✓ 自證 ${act} 操作`,
-    studioBadgeProvenTitle: '已由玩家親自通關驗證（分享連結會自動附帶通關路徑）',
+    studioBadgeProvenTitle: '已由玩家親自過關驗證（分享連結會自動附帶過關路徑）',
     studioBadgeApproxFmt: (act) => `✓ ~${act} 操作`,
     studioBadgeApproxTitle: '已找到合法解（盤面極複雜，可能仍有更少操作解法）',
     studioSolutionPrefix: '參考解法：',
@@ -298,12 +315,12 @@ export const STRINGS = {
       fire: '街區火場：踩入會受傷；推進時會燒毀相鄰木障',
       briar: '木質路障：阻擋通行，引導火場到相鄰處即可燒除',
       silk: '滑行道：無摩擦光面磚，從任一方向踏上都會一路滑行到底',
-      signal_green: '紅綠燈（綠）：可通行，下一步將切換為紅燈（摺入夾層可凍結計時）',
-      signal_red: '紅綠燈（紅）：禁止進入，下一步將切換為綠燈（摺入夾層可凍結計時）',
-      metro: '配對地鐵站 M：踩入直達另一端出口；把配對站摺入夾層即可暫時封站',
+      signal_green: '紅綠燈（目前綠燈）：下一步將切換為紅燈（禁行）；摺入夾層可凍結計時',
+      signal_red: '紅綠燈（目前紅燈）：下一步將切換為綠燈（可通行）；摺入夾層可凍結計時',
+      metro: '配對捷運站 M：踩入直達另一端出口；把配對站摺入夾層即可暫時封站',
       switch: '路面感應墊：壓住全部感應墊可降下平交道柵欄或解鎖鐘樓車站',
       gate: '平交道柵欄：壓住所有感應墊時會降下開啟通道',
-      goal: '鐘樓車站：引導全部市民抵達即可通關',
+      goal: '鐘樓車站：引導全部市民抵達即可過關',
       arrow: '轉彎路標：踏上時將移動方向轉向箭頭所指',
       rivet: '深層地基鋼樁：鎖死直向與橫向，此格無法被摺入任何夾層',
       staple_x: '高架鋼樑（直鎖）：鎖定直向摺合，但仍可橫向摺合',
@@ -311,7 +328,7 @@ export const STRINGS = {
       traveler: '市民行人：每推進一步自動向前移動，需抵達鐘樓車站',
       bobbin: '木質貨箱：可被行人向前推 1 格，能壓住感應墊或阻擋車輛',
       guard: '自動掃街車：每步來回巡邏，不會傷害行人，可壓住感應墊',
-      wolf: '失控快遞車：高速來回行駛，撞到行人會導致通行受阻！',
+      wolf: '失控宅配車：高速來回行駛，撞到行人會導致通行受阻！',
     },
     studioTools: {
       'tile:.': '街道',
@@ -322,7 +339,7 @@ export const STRINGS = {
       'tile:B': '木障',
       'tile:=': '滑行道',
       'tile:signal': '紅綠燈↻',
-      'tile:M': '地鐵M',
+      'tile:M': '捷運M',
       'tile:S': '感應墊',
       'tile:G': '平交道',
       'tile:X': '車站',
@@ -333,7 +350,7 @@ export const STRINGS = {
       'ent:traveler': '行人',
       'ent:bobbin': '貨箱',
       'ent:guard': '掃街車',
-      'ent:wolf': '快遞車',
+      'ent:wolf': '宅配車',
       'ent:clear': '清物件',
     },
   },
@@ -496,17 +513,33 @@ export const STRINGS = {
     tabChangelog: 'Release Notes',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.2</span>
+        <strong class="changelog-ver-title">Intuitive Signal Timing &amp; Solver Overhaul</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
+      </div>
+      <ul>
+        <li><strong>Post-Step Traffic Signal Timing</strong>: Traffic signals now check their state <em>after</em> toggling on each step (matching Railway Crossings): stepping toward Red turns it Green to pass, while stepping toward Green turns it Red to block. Campaign signal levels and rules copy were updated to match.</li>
+        <li><strong>Major Solver &amp; Engine Speedup</strong>: Upgraded exact optimal search with tighter admissible bounds (covering Paired Metros, Walkways, Rivet/Strut locks, twin-commuter station matching, and spool reuse), Copy-on-Write step state sharing, and improved subpath polishing for complex custom boards.</li>
+        <li><strong>Deferred Shared-Link Proof Banner</strong>: Shared custom links with embedded clear proofs now silently attempt exact optimal search first, only displaying the proof-verified banner if exact par cannot be proven, without re-queueing work when resetting mid-search.</li>
+        <li><strong>Combined Tile Inspector Tooltips</strong>: Special tiles anchored with foundation piles or rail girders (such as Traffic Signals and Stations) now display both their mechanic description and lock status together.</li>
+        <li><strong>Cross-Tab Language Sync</strong>: Language preferences are now shared with the Games Hub and stay synchronized across open browser tabs.</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.1</span>
         <strong class="changelog-ver-title">Hint Readability &amp; Result Card Polish</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
       </div>
       <ul>
         <li><strong>Level Badge on Result Cards</strong>: Added a level ID &amp; name badge to victory and defeat cards across Campaign levels, Daily Districts (day number, district theme &amp; date), and Custom levels.</li>
-        <li><strong>Longer Hint Display &amp; Tap-to-Dismiss</strong>: Extended smart hint toast durations to 10–12 seconds (4 seconds for standard notices), added tap/click-to-dismiss on the hint banner, and improved multi-line wrapping on mobile.</li>
+        <li><strong>Longer Hint Display &amp; Tap-to-Dismiss</strong>: Extended smart hint toast durations to 10–12 seconds (4 seconds for standard notices) and added tap/click-to-dismiss on the hint banner.</li>
+        <li><strong>Mobile Multi-Line Hint Layout</strong>: Improved line wrapping and spacing for longer hints on narrow mobile viewports.</li>
       </ul>
       <hr class="changelog-divider" />
       <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">Cityseam — Initial Release</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
       </div>
       <p class="changelog-summary">
         A zero-reflex 3D miniature city folding puzzle set on an architect's paper-and-wood diorama desk. Stitch city blocks together to bridge broken streets while freezing time inside each fold, guiding commuters safely to the Clock Tower Station.
@@ -515,7 +548,8 @@ export const STRINGS = {
         <li><strong>5 Districts · 30 Handcrafted Levels</strong>: From Old Town bridges, canals &amp; fires, paired metro stations &amp; traffic signals to multi-thread cross-folds, twin commuters, and pre-folded heritage blueprints.</li>
         <li><strong>Daily District Mode</strong>: A fresh date-seeded puzzle every day with streak tracking and spoiler-free share cards.</li>
         <li><strong>Live 3D City Studio</strong>: WYSIWYG level editor up to 10×8 with 1–3 seams, background solver verification, local drafts, and shareable custom URLs.</li>
-        <li><strong>Cross-Platform &amp; Procedural Audio</strong>: Play with Keyboard/Mouse, Gamepad, or Touch, accompanied by 5 district soundtracks and key-locked foley.</li>
+        <li><strong>Cross-Platform Controls</strong>: Full support for Keyboard/Mouse, Gamepad, and Touch with automatic input-prompt switching.</li>
+        <li><strong>Procedural Soundtrack &amp; Foley</strong>: 5 district soundtracks, time-freeze audio filter, and a dedicated optimal-clear chime.</li>
       </ul>
     `,
     changelogLinksTitle: 'Project & Feedback',
@@ -527,7 +561,7 @@ export const STRINGS = {
       <ul>
         <li><strong>City Seam Folding</strong>: Pick two parallel pins (1–2 blocks apart) to fold blocks underground. Everything inside <strong>freezes in time</strong> while both streets join seamlessly. Multiple seams are color-coded (<strong>Gold / Violet / Coral</strong>).</li>
         <li><strong>Sensor Pads & Crossing Gates</strong>: Holding down every orange sensor pad lowers crossing gates and unlocks locked stations; fold an entity on a pad to keep it active permanently.</li>
-        <li><strong>Traffic Signals</strong>: Flip <strong>Green ⇄ Red</strong> after every step (Red blocks entry). Fold a signal into a seam to <strong>freeze its timer</strong> and sync a green wave.</li>
+        <li><strong>Traffic Signals</strong>: Flip <strong>Green ⇄ Red</strong> on each step before movement (Green = passable, Red = blocked). Fold a signal into a seam to <strong>freeze its timer</strong> and sync a green wave.</li>
         <li><strong>Paired Metro Stations (M)</strong>: Step onto M to warp to its active partner exit. Fold the <strong>partner station</strong> into a seam to close the line and walk straight past.</li>
         <li><strong>Canal, Fire & Timber</strong>: Street fires burn adjacent timber barricades on step; fold canal water next to fire to extinguish it immediately.</li>
         <li><strong>Foundation Steel Piles</strong>: Corner piles anchor a block along both axes so it cannot be folded in either direction.</li>
@@ -629,8 +663,8 @@ export const STRINGS = {
       fire: 'Street Fire: hazardous; burns adjacent Timber Barricades on step',
       briar: 'Timber Barricade: blocks passage — fold Fire beside it to burn away',
       silk: 'Glide Lane: frictionless tile — slides actors smoothly in whichever direction they enter',
-      signal_green: 'Traffic Light (Green): passable now, flips Red next step (fold to freeze)',
-      signal_red: 'Traffic Light (Red): blocked now, flips Green next step (fold to freeze)',
+      signal_green: 'Traffic Light (Green now): flips Red next step (blocked) — fold to freeze',
+      signal_red: 'Traffic Light (Red now): flips Green next step (passable) — fold to freeze',
       metro: 'Paired Metro Station (M): warps to partner exit; fold partner to close line',
       switch: 'Sensor Pad: hold all pads to lower crossing gates or unlock stations',
       gate: 'Crossing Gate: lowers open while every sensor pad is held',
@@ -827,17 +861,33 @@ export const STRINGS = {
     tabChangelog: '更新履歴',
     changelogIntroHtml: `
       <div class="changelog-ver-row">
+        <span class="changelog-ver-badge">v1.0.2</span>
+        <strong class="changelog-ver-title">信号判定の直感化＆ソルバー大幅高速化</strong>
+        <time class="changelog-ver-date" datetime="2026-12-29">2026-12-29</time>
+      </div>
+      <ul>
+        <li><strong>信号機の判定タイミング改善</strong>：踏切と揃え、1歩進めて切り替わった「後」の色で判定するように変更（赤信号へ進むと青に変わって通行、青信号へ進むと赤に変わって停止）。本編の信号ステージ初期状態とルール表記も合わせて更新しました。</li>
+        <li><strong>カスタム面の検算・エンジン高速化</strong>：地下鉄・動く歩道・鋼杭／鋼梁ロック・双子通勤者・糸巻き上限に対応した厳密な最短探索と高速ステート共有を導入し、複雑な盤面の最適解検算と参考解の短縮性能を大幅に向上。</li>
+        <li><strong>共有リンク検算バナーの改善</strong>：クリア手順付きカスタム URL を開いた際、バックグラウンドで厳密最適解を先に検算し、見つからない場合のみ手順検証済みバナーを表示。検算中のリセットでも重複実行しないように最適化しました。</li>
+        <li><strong>マス説明ツールチップの併記対応</strong>：基礎鋼杭や高架ビームが付いた特殊マス（信号機・駅など）で、ギミック説明と固定状態の双方を併記して表示するように改善。</li>
+        <li><strong>タブ間・ゲーム倉庫との言語同期</strong>：ゲーム倉庫と共通の言語設定に対応し、言語切り替えがブラウザの他タブにも即時反映されるようになりました。</li>
+      </ul>
+      <hr class="changelog-divider" />
+      <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.1</span>
         <strong class="changelog-ver-title">ヒント表示とリザルト画面の改善</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
       </div>
       <ul>
         <li><strong>リザルト画面にステージ番号・名前を表示</strong>：クリア／失敗カード上部にステージ番号とステージ名のバッジを追加（通常ステージ・デイリー街区の日数と日付・カスタム面すべてに対応）。</li>
-        <li><strong>ヒント表示時間の延長とタップ消去</strong>：スマートヒントの表示時間を 10〜12 秒（通常通知は 4 秒）へ延長し、バナーのタップ／クリックで即座に閉じられるように改善、スマホでの複数行折り返し表示も最適化。</li>
+        <li><strong>ヒント表示時間の延長とタップ消去</strong>：スマートヒントの表示時間を 10〜12 秒（通常通知は 4 秒）へ延長し、バナーのタップ／クリックで即座に閉じられるように改善。</li>
+        <li><strong>スマホでの長文ヒント表示調整</strong>：狭い画面でも複数行ヒントが読みやすく折り返されるようにレイアウトを調整。</li>
       </ul>
       <hr class="changelog-divider" />
       <div class="changelog-ver-row">
         <span class="changelog-ver-badge">v1.0.0</span>
         <strong class="changelog-ver-title">街縫い Cityseam — 初期リリース</strong>
+        <time class="changelog-ver-date" datetime="2026-12-28">2026-12-28</time>
       </div>
       <p class="changelog-summary">
         反射神経不要の 3D ミニチュア都市折り畳みパズル。建築家の紙木ジオラマ机の上で街区を縫い合わせ、折り目の中の時間を止めながら道路を繋ぎ、通勤者を時計台駅へ導きます。
@@ -846,7 +896,8 @@ export const STRINGS = {
         <li><strong>5 つの街区・全 30 ステージ</strong>：旧市街の断橋、運河と火災、地下鉄ワープ、連動信号、2本糸の交差折り、双子通勤者、初期折り目の修復まで段階的に収録。</li>
         <li><strong>デイリー街区</strong>：日替わりシードのパズルに挑戦でき、連勝記録とネタバレなし戦績シェアに対応。</li>
         <li><strong>3D 都市計画スタジオ</strong>：最大 10×8・1〜3 本糸のカスタム面を直感的に作成でき、自動検算・下書き保存・URL シェアに対応。</li>
-        <li><strong>3 プラットフォーム＆オリジナル楽曲</strong>：キーボード＆マウス、ゲームパッド、スマホタッチ操作と 5 街区ごとの背景音楽に対応。</li>
+        <li><strong>3 プラットフォーム操作対応</strong>：キーボード＆マウス、ゲームパッド、スマホタッチに対応し、使用デバイスに応じて操作ガイドを自動切替。</li>
+        <li><strong>オリジナル楽曲と効果音</strong>：5 街区ごとの背景音楽、時間静止フィルター、最短クリア専用チャイムを収録。</li>
       </ul>
     `,
     changelogLinksTitle: 'プロジェクト・不具合報告',
@@ -858,7 +909,7 @@ export const STRINGS = {
       <ul>
         <li><strong>街区縫合</strong>：同軸のピン2本（1〜2マス）を選んで折り畳みます。折り目の中は<strong>時間が静止</strong>し、両側が直結します。複数糸は<strong>金／バイオレット／コーラル</strong>で色分けされます。</li>
         <li><strong>センサーと踏切</strong>：すべてのオレンジセンサーが踏まれると踏切が開き、施錠された駅も解錠されます。乗ったまま折り畳むと開放状態を固定できます。</li>
-        <li><strong>信号機</strong>：1歩ごとに<strong>青⇄赤</strong>が反転（赤は進入不可）。折り目に隠すと<strong>タイマーが停止</strong>し、青信号の波を作れます。</li>
+        <li><strong>信号機</strong>：1歩ごとに<strong>先に青⇄赤が切り替わってから通行</strong>（青で通過・赤は進入不可）。折り目に隠すと<strong>タイマーが停止</strong>し、青信号の波を作れます。</li>
         <li><strong>地下鉄駅 M</strong>：駅に入ると対になる出口へワープ。<strong>対の駅を折り目に隠す</strong>と路線が一時閉鎖され、ワープせず通過できます。</li>
         <li><strong>運河・火災・木障</strong>：火災の隣にある木製バリケードは一歩進むと焼け落ちます。運河を火災の隣に縫合すると瞬時に消火できます。</li>
         <li><strong>基礎鋼杭</strong>：四隅に鋼杭があるマスは縦横どちらも折り畳めません。</li>
@@ -960,8 +1011,8 @@ export const STRINGS = {
       fire: '街区火災：入ると失敗。隣の木製バリケードを焼き払います',
       briar: '木製バリケード：通行不可。火災を隣接させて焼き払いましょう',
       silk: '滑走路：摩擦ゼロの滑走タイル。どの方向から入っても一気に滑ります',
-      signal_green: '信号機（青）：通行可能。次の一歩で赤に変化（折ると停止）',
-      signal_red: '信号機（赤）：進入不可。次の一歩で青に変化（折ると停止）',
+      signal_green: '信号機（現在青）：次の一歩で赤（進入不可）に変化。折ると停止',
+      signal_red: '信号機（現在赤）：次の一歩で青（通行可能）に変化。折ると停止',
       metro: '地下鉄駅 M：対の出口へワープ。対の駅を折ると路線閉鎖',
       switch: 'センサー：すべて踏むと踏切や施錠駅が開きます',
       gate: '踏切ゲート：全センサーが踏まれている間だけ開通します',

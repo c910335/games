@@ -269,6 +269,7 @@ let hintBusyTimer = null;
 let hintWorker = null;
 let parWorker = null;
 let parReqId = 0;
+let parInFlightDef = null;
 try {
   hintWorker = new Worker(new URL('./solver-worker.js', import.meta.url), { type: 'module' });
   parWorker = new Worker(new URL('./solver-worker.js', import.meta.url), { type: 'module' });
@@ -619,12 +620,15 @@ function describeTileForInspector(state, x, y) {
   if (!cell) return '';
   const ent = state.entities.find((e) => e.x === x && e.y === y);
   if (ent && dict[ent.type]) return dict[ent.type];
-  if (cell.rivet && dict.rivet) return dict.rivet;
-  if (cell.staple === 'x' && dict.staple_x) return dict.staple_x;
-  if (cell.staple === 'y' && dict.staple_y) return dict.staple_y;
-  if (cell.type.startsWith('arrow_') && dict.arrow) return dict.arrow;
-  if (cell.type !== 'grass' && dict[cell.type]) return dict[cell.type];
-  return '';
+  let tileDesc = '';
+  if (cell.type.startsWith('arrow_') && dict.arrow) tileDesc = dict.arrow;
+  else if (cell.type !== 'grass' && dict[cell.type]) tileDesc = dict[cell.type];
+  let lockDesc = '';
+  if (cell.rivet && dict.rivet) lockDesc = dict.rivet;
+  else if (cell.staple === 'x' && dict.staple_x) lockDesc = dict.staple_x;
+  else if (cell.staple === 'y' && dict.staple_y) lockDesc = dict.staple_y;
+  if (tileDesc && lockDesc) return `${tileDesc} · ${lockDesc}`;
+  return tileDesc || lockDesc || '';
 }
 
 function triggerPillPop(el) {
@@ -747,34 +751,62 @@ function launchDefinition(def) {
       3600
     );
   }
+  if (customLevelDef && def === customLevelDef && !def.parOptimal && !def.unverified && !parWorker) {
+    def.parCheckDone = true;
+  }
   updateHud();
   updateInputHintBar();
 
   // If playing a player-proven/approx shared custom level (po=0), silently try Exact A* off-thread:
-  // if solvable optimally within 2.5s, upgrade to true optimal Par; otherwise keep parOptimal=false honestly!
-  parReqId++;
-  if (customLevelDef && def === customLevelDef && !def.parOptimal && !def.unverified && parWorker) {
-    const reqId = parReqId;
-    const targetDef = def;
-    parWorker.onmessage = (ev) => {
-      const msg = ev.data;
-      if (!msg || msg.kind !== 'exact_par' || msg.reqId !== parReqId) return;
-      if (customLevelDef !== targetDef) return;
-      if (msg.ok && msg.solvable && msg.minActions > 0) {
-        targetDef.parActions = msg.minActions;
-        targetDef.parSteps = msg.minSteps || targetDef.parSteps;
-        targetDef.parStitches = msg.minStitches || targetDef.parStitches;
-        targetDef.parOptimal = true;
-        if (Array.isArray(msg.trace) && msg.trace.length > 0) {
-          targetDef.proofTrace = [...msg.trace];
-          targetDef.proofVerified = true;
-        } else {
-          delete targetDef.proofTrace;
+  // if solvable optimally within 4.5s, upgrade to true optimal Par; otherwise keep parOptimal=false honestly
+  // and only show the embedded clear-proof banner after confirming exact optimal wasn't found!
+  const needsExactPar = Boolean(
+    customLevelDef && def === customLevelDef && !def.parOptimal && !def.unverified && !def.parCheckDone && parWorker
+  );
+  if (!(needsExactPar && parInFlightDef === def)) {
+    parReqId++;
+    parInFlightDef = null;
+    if (needsExactPar) {
+      const reqId = parReqId;
+      const targetDef = def;
+      parInFlightDef = targetDef;
+      parWorker.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.kind !== 'exact_par' || msg.reqId !== parReqId) return;
+        if (parInFlightDef === targetDef) parInFlightDef = null;
+        if (customLevelDef !== targetDef) return;
+        targetDef.parCheckDone = true;
+        if (msg.ok && msg.solvable && msg.minActions > 0) {
+          targetDef.parActions = msg.minActions;
+          targetDef.parSteps = msg.minSteps || targetDef.parSteps;
+          targetDef.parStitches = msg.minStitches || targetDef.parStitches;
+          targetDef.parOptimal = true;
+          if (Array.isArray(msg.trace) && msg.trace.length > 0) {
+            targetDef.proofTrace = [...msg.trace];
+            targetDef.proofVerified = true;
+          } else {
+            delete targetDef.proofTrace;
+          }
         }
         if (screenMode === 'playing') updateHud();
-      }
-    };
-    parWorker.postMessage({ reqId, kind: 'exact_par', def: targetDef });
+      };
+      parWorker.onerror = () => {
+        if (reqId !== parReqId) return;
+        if (parInFlightDef === targetDef) parInFlightDef = null;
+        if (customLevelDef !== targetDef) return;
+        targetDef.parCheckDone = true;
+        if (screenMode === 'playing') updateHud();
+      };
+      parWorker.postMessage({
+        reqId,
+        kind: 'exact_par',
+        def: targetDef,
+        options:
+          targetDef.parActions > 0 && targetDef.proofVerified
+            ? { maxExtraActions: targetDef.parActions }
+            : undefined,
+      });
+    }
   }
 }
 
@@ -801,6 +833,8 @@ function openStudioMode(fromDef = null) {
   }
   clearGpFocus();
   resetHintState();
+  parReqId++;
+  parInFlightDef = null;
   if (fromDef) studio.loadFromDef(fromDef);
   studio.foldMode = false;
   studio.renderPalette();
@@ -1985,6 +2019,8 @@ function openTitleScreen() {
   }
   customLevelDef = null;
   dailyLevelDef = null;
+  parReqId++;
+  parInFlightDef = null;
   syncUrlHash('');
   screenMode = 'title';
   syncDialogFooterVisibility();
@@ -2019,7 +2055,10 @@ function updateHud() {
         name: customLevelDef.customName || dict.customLevelName,
         tip: customLevelDef.unverified
           ? dict.customUnverifiedTip || ''
-          : customLevelDef.fromShareLink && customLevelDef.proofVerified && !customLevelDef.parOptimal
+          : customLevelDef.fromShareLink &&
+              customLevelDef.proofVerified &&
+              !customLevelDef.parOptimal &&
+              customLevelDef.parCheckDone
             ? dict.customProofVerifiedTip || ''
             : '',
       }

@@ -336,8 +336,11 @@ body {
   color: #f7ebd2;
   background: rgba(26, 20, 15, 0.86);
   border: 1px solid rgba(244, 206, 120, 0.42);
-  border-radius: 999px;
-  padding: 4px 13px;
+  border-radius: 14px;
+  padding: 5px 13px;
+  max-width: min(92vw, 720px);
+  text-align: center;
+  line-height: 1.45;
   backdrop-filter: blur(6px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
@@ -1349,9 +1352,20 @@ dialog[open]::backdrop {
 }
 
 .changelog-ver-title {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 15px;
   font-weight: 800;
   color: var(--ink);
+}
+
+.changelog-ver-date {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .changelog-summary {
@@ -1767,6 +1781,16 @@ dialog .craft-select {
 
 /* ==================== RESPONSIVE MOBILE ==================== */
 @media (max-width: 640px) {
+  .changelog-ver-row {
+    row-gap: 4px;
+  }
+  .changelog-ver-date {
+    order: 2;
+  }
+  .changelog-ver-title {
+    order: 3;
+    flex: 1 0 100%;
+  }
   .hud {
     padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
       max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));

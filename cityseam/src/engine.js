@@ -72,6 +72,11 @@ export function createLevelState(levelDef) {
   const tiles = [];
   let hasSwitch = false;
   let hasGate = false;
+  let hasFireOrBriar = false;
+  let hasWater = false;
+  let hasSignal = false;
+  let hasMetro = false;
+  const switches = [];
 
   for (let y = 0; y < height; y++) {
     const row = [];
@@ -79,8 +84,14 @@ export function createLevelState(levelDef) {
     for (let x = 0; x < width; x++) {
       const ch = line[x] || '.';
       const type = TILE_CHARS[ch] || 'grass';
-      if (type === 'switch') hasSwitch = true;
-      if (type === 'gate') hasGate = true;
+      if (type === 'switch') {
+        hasSwitch = true;
+        switches.push([x, y]);
+      } else if (type === 'gate') hasGate = true;
+      else if (type === 'fire' || type === 'briar') hasFireOrBriar = true;
+      else if (type === 'water') hasWater = true;
+      else if (type === 'signal_green' || type === 'signal_red') hasSignal = true;
+      else if (type === 'metro') hasMetro = true;
       row.push({ type, rivet: false, staple: null });
     }
     tiles.push(row);
@@ -121,6 +132,8 @@ export function createLevelState(levelDef) {
     spools: levelDef.spools || 1,
     goalLocked,
     tiles,
+    _tilesShared: false,
+    _caps: { hasSwitch, hasFireOrBriar, hasWater, hasSignal, hasMetro, switches },
     entities,
     pleats: [],
     nextPleatId: 1,
@@ -164,6 +177,8 @@ export function cloneState(state) {
     tiles: state.tiles.map((row) =>
       row.map((cell) => ({ type: cell.type, rivet: cell.rivet, staple: cell.staple }))
     ),
+    _tilesShared: false,
+    _caps: state._caps,
     entities: state.entities.map((e) => ({ ...e })),
     pleats: state.pleats.map((p) => ({ ...p })),
     nextPleatId: state.nextPleatId,
@@ -175,6 +190,37 @@ export function cloneState(state) {
     doorsOpen: state.doorsOpen,
     lastEvents: [],
   };
+}
+
+function cloneStateFast(state, copyEntities = true) {
+  return {
+    levelId: state.levelId,
+    width: state.width,
+    height: state.height,
+    spools: state.spools,
+    goalLocked: state.goalLocked,
+    tiles: state.tiles,
+    _tilesShared: true,
+    _caps: state._caps,
+    entities: copyEntities ? state.entities.map((e) => ({ ...e })) : state.entities,
+    pleats: state.pleats.map((p) => ({ ...p })),
+    nextPleatId: state.nextPleatId,
+    steps: state.steps,
+    stitches: state.stitches,
+    snips: state.snips || 0,
+    status: state.status,
+    failReason: state.failReason,
+    doorsOpen: state.doorsOpen,
+    lastEvents: [],
+  };
+}
+
+function ensureOwnedTiles(state) {
+  if (!state._tilesShared) return;
+  state.tiles = state.tiles.map((row) =>
+    row.map((cell) => ({ type: cell.type, rivet: cell.rivet, staple: cell.staple }))
+  );
+  state._tilesShared = false;
 }
 
 export function isIndexTucked(pleats, axis, idx) {
@@ -252,6 +298,27 @@ export function validatePleat(state, axis, rawStart, rawEnd) {
 }
 
 export function computeDoorsOpen(state) {
+  if (state._caps) {
+    if (!state._caps.hasSwitch) return false;
+    const sws = state._caps.switches;
+    if (sws) {
+      if (sws.length === 0) return false;
+      const ents = state.entities;
+      for (let i = 0; i < sws.length; i++) {
+        const sx = sws[i][0];
+        const sy = sws[i][1];
+        let pressed = false;
+        for (let ei = 0; ei < ents.length; ei++) {
+          if (ents[ei].x === sx && ents[ei].y === sy) {
+            pressed = true;
+            break;
+          }
+        }
+        if (!pressed) return false;
+      }
+      return true;
+    }
+  }
   let switchCount = 0;
   let pressedCount = 0;
   for (let y = 0; y < state.height; y++) {
@@ -294,6 +361,7 @@ function findIgnitableBriars(state) {
 }
 
 function resolveWaterExtinguish(state, events) {
+  if (state._caps && (!state._caps.hasWater || !state._caps.hasFireOrBriar)) return;
   const activeCols = getActiveIndices(state.width, state.pleats, 'x');
   const activeRows = getActiveIndices(state.height, state.pleats, 'y');
   const toExtinguish = [];
@@ -318,9 +386,12 @@ function resolveWaterExtinguish(state, events) {
     }
   }
 
-  for (const [x, y] of toExtinguish) {
-    state.tiles[y][x].type = 'grass';
-    events.push({ type: 'extinguish', x, y });
+  if (toExtinguish.length > 0) {
+    ensureOwnedTiles(state);
+    for (const [x, y] of toExtinguish) {
+      state.tiles[y][x].type = 'grass';
+      events.push({ type: 'extinguish', x, y });
+    }
   }
 }
 
@@ -335,16 +406,13 @@ function checkAllTravelersWon(state) {
   );
 }
 
-export function applyStitch(state, axis, rawStart, rawEnd) {
-  const check = validatePleat(state, axis, rawStart, rawEnd);
-  if (!check.ok) return check;
-
-  const next = cloneState(state);
+function applyStitchUnchecked(state, axis, start, end) {
+  const next = cloneStateFast(state, false);
   const pleat = {
     id: next.nextPleatId++,
     axis,
-    start: check.start,
-    end: check.end,
+    start,
+    end,
   };
   next.pleats.push(pleat);
   next.stitches += 1;
@@ -358,6 +426,12 @@ export function applyStitch(state, axis, rawStart, rawEnd) {
   }
   next.lastEvents = events;
   return { ok: true, state: next, pleat };
+}
+
+export function applyStitch(state, axis, rawStart, rawEnd) {
+  const check = validatePleat(state, axis, rawStart, rawEnd);
+  if (!check.ok) return check;
+  return applyStitchUnchecked(state, axis, check.start, check.end);
 }
 
 export function previewStitchReactions(state, axis, rawStart, rawEnd) {
@@ -383,7 +457,7 @@ export function applySnip(state, pleatId) {
   const idx = state.pleats.findIndex((p) => p.id === pleatId);
   if (idx === -1) return { ok: false, reason: 'not_found' };
 
-  const next = cloneState(state);
+  const next = cloneStateFast(state, false);
   const [removed] = next.pleats.splice(idx, 1);
   next.snips = (next.snips || 0) + 1;
 
@@ -417,7 +491,9 @@ function getNextActiveCoord(activeCols, activeRows, x, y, dir) {
 }
 
 function isTileBlockingFor(state, entityType, tileType, doorsOpenOverride = state.doorsOpen) {
-  if (tileType === 'wall' || tileType === 'briar' || tileType === 'signal_red') return true;
+  // Active traffic signals flip Green <-> Red for THIS step's movement (matching post-step gate timing):
+  // currently Green -> flips Red (blocked this step); currently Red -> flips Green (passable this step).
+  if (tileType === 'wall' || tileType === 'briar' || tileType === 'signal_green') return true;
   if (tileType === 'gate' && !doorsOpenOverride) return true;
   if (entityType === 'traveler') {
     if (tileType === 'goal' && state.goalLocked && !doorsOpenOverride) return true;
@@ -440,6 +516,7 @@ export function findActivePartnerMetro(state, x, y) {
 }
 
 function computeDoorsOpenFromCoords(state, previews) {
+  if (state._caps && !state._caps.hasSwitch) return false;
   let switchCount = 0;
   let pressedCount = 0;
   for (let y = 0; y < state.height; y++) {
@@ -468,29 +545,51 @@ function isSolidCollisionPair(typeA, typeB) {
 function computeStepPreviewPass(state, doorsOpen) {
   const activeCols = getActiveIndices(state.width, state.pleats, 'x');
   const activeRows = getActiveIndices(state.height, state.pleats, 'y');
+  const colPos = new Int8Array(state.width).fill(-1);
+  const rowPos = new Int8Array(state.height).fill(-1);
+  for (let i = 0; i < activeCols.length; i++) colPos[activeCols[i]] = i;
+  for (let i = 0; i < activeRows.length; i++) rowPos[activeRows[i]] = i;
 
+  const nextActive = (x, y, dir) => {
+    const ix = colPos[x];
+    const iy = rowPos[y];
+    if (ix === -1 || iy === -1) return null;
+    const d = DIRS[dir];
+    const nx = ix + d.dx;
+    const ny = iy + d.dy;
+    if (nx < 0 || nx >= activeCols.length || ny < 0 || ny >= activeRows.length) return null;
+    return { x: activeCols[nx], y: activeRows[ny] };
+  };
+
+  const ents = state.entities;
   const activeBobbins = new Map();
-  for (const e of state.entities) {
-    if (e.type === 'bobbin' && isCellActive(state, e.x, e.y)) {
-      activeBobbins.set(`${e.x},${e.y}`, e);
+  const activePosMap = new Map(); // intKey -> entity index (for O(1) activeEntityAt)
+  const ordered = [];
+  const movers = [];
+  const bobbins = [];
+  for (let i = 0; i < ents.length; i++) {
+    const e = ents[i];
+    const act = colPos[e.x] !== -1 && rowPos[e.y] !== -1;
+    const entry = { e, idx: i, act };
+    if (act) {
+      const k = (e.y << 5) | e.x;
+      activePosMap.set(k, i);
+      if (e.type === 'bobbin') activeBobbins.set(k, e);
     }
+    if (e.type === 'traveler') ordered.push(entry);
+    else if (e.type === 'bobbin') bobbins.push(entry);
+    else movers.push(entry);
   }
-  const activeEntityAt = (x, y, excludeId = null) =>
-    state.entities.find(
-      (e) => e.id !== excludeId && isCellActive(state, e.x, e.y) && e.x === x && e.y === y
-    );
-
-  // First process travelers (so bobbin pushes resolve before movers/bobbins), then movers, then bobbins
-  const ordered = [
-    ...state.entities.filter((e) => e.type === 'traveler'),
-    ...state.entities.filter((e) => e.type !== 'traveler' && e.type !== 'bobbin'),
-    ...state.entities.filter((e) => e.type === 'bobbin'),
-  ];
+  for (let i = 0; i < movers.length; i++) ordered.push(movers[i]);
+  for (let i = 0; i < bobbins.length; i++) ordered.push(bobbins[i]);
 
   // Iterative fixed-point conflict resolution so NO two solid movers (traveler/guard/wolf/bobbin,
   // except lethal traveler+wolf clash) can ever end up on the same tile or pass through each other!
   const blockedCoordsById = new Map();
-  const isBlockedFor = (id, key) => blockedCoordsById.get(id)?.has(key) || false;
+  const isBlockedFor = (id, key) => {
+    const s = blockedCoordsById.get(id);
+    return s ? s.has(key) : false;
+  };
   const addBlockFor = (id, key) => {
     let s = blockedCoordsById.get(id);
     if (!s) {
@@ -503,34 +602,36 @@ function computeStepPreviewPass(state, doorsOpen) {
   };
 
   let previews = [];
-  const maxIters = Math.max(4, state.entities.length * 2 + 2);
+  const maxIters = Math.max(4, ents.length * 2 + 2);
 
   for (let iter = 0; iter < maxIters; iter++) {
     previews = [];
     const pushedBobbins = new Map(); // bobbinId -> { toX, toY }
     const claimedBobbinDest = new Set();
-    const solidStationary = new Map(); // coordKey -> type (only for non-bobbin movers already resolved stationary)
+    const solidStationary = new Map(); // intKey -> type (only for non-bobbin movers already resolved stationary)
 
     const tryPushBobbin = (bobbin, dir) => {
       if (pushedBobbins.has(bobbin.id)) return false;
-      const dest = getNextActiveCoord(activeCols, activeRows, bobbin.x, bobbin.y, dir);
+      const dest = nextActive(bobbin.x, bobbin.y, dir);
       if (!dest) return false;
-      const destKey = `${dest.x},${dest.y}`;
+      const destKey = (dest.y << 5) | dest.x;
       if (isBlockedFor(bobbin.id, destKey)) return false;
       const destTile = state.tiles[dest.y][dest.x].type;
       if (isTileBlockingFor(state, 'bobbin', destTile, doorsOpen)) return false;
-      if (activeEntityAt(dest.x, dest.y, bobbin.id)) return false;
+      const occIdx = activePosMap.get(destKey);
+      if (occIdx !== undefined && ents[occIdx].id !== bobbin.id) return false;
       if (claimedBobbinDest.has(destKey)) return false;
       claimedBobbinDest.add(destKey);
       pushedBobbins.set(bobbin.id, { toX: dest.x, toY: dest.y });
       return true;
     };
 
-    for (const e of ordered) {
-      const active = isCellActive(state, e.x, e.y);
+    for (let oi = 0; oi < ordered.length; oi++) {
+      const { e, idx: entIdx, act: active } = ordered[oi];
       if (!active) {
         previews.push({
           id: e.id,
+          entIdx,
           type: e.type,
           active: false,
           fromX: e.x,
@@ -555,6 +656,7 @@ function computeStepPreviewPass(state, doorsOpen) {
         const pDest = pushedBobbins.get(e.id);
         previews.push({
           id: e.id,
+          entIdx,
           type: 'bobbin',
           active: true,
           fromX: e.x,
@@ -577,7 +679,7 @@ function computeStepPreviewPass(state, doorsOpen) {
 
       const canStepOnto = (coord, dir, allowPush) => {
         if (!coord) return false;
-        const coordKey = `${coord.x},${coord.y}`;
+        const coordKey = (coord.y << 5) | coord.x;
         if (isBlockedFor(e.id, coordKey)) return false;
         const tileType = state.tiles[coord.y][coord.x].type;
         if (isTileBlockingFor(state, e.type, tileType, doorsOpen)) return false;
@@ -596,12 +698,12 @@ function computeStepPreviewPass(state, doorsOpen) {
 
       let nextDir = e.dir;
       let bounced = false;
-      let nextCoord = getNextActiveCoord(activeCols, activeRows, e.x, e.y, e.dir);
+      let nextCoord = nextActive(e.x, e.y, e.dir);
 
       if (!canStepOnto(nextCoord, e.dir, true)) {
         bounced = true;
         nextDir = OPPOSITE_DIR[e.dir];
-        const backCoord = getNextActiveCoord(activeCols, activeRows, e.x, e.y, nextDir);
+        const backCoord = nextActive(e.x, e.y, nextDir);
         nextCoord = canStepOnto(backCoord, nextDir, true) ? backCoord : { x: e.x, y: e.y };
       }
 
@@ -617,9 +719,9 @@ function computeStepPreviewPass(state, doorsOpen) {
         const maxGlide = Math.max(state.width, state.height) + 2;
         for (let g = 0; g < maxGlide; g++) {
           glidePath.push([cur.x, cur.y]);
-          const ahead = getNextActiveCoord(activeCols, activeRows, cur.x, cur.y, nextDir);
+          const ahead = nextActive(cur.x, cur.y, nextDir);
           if (!ahead) break;
-          const aheadKey = `${ahead.x},${ahead.y}`;
+          const aheadKey = (ahead.y << 5) | ahead.x;
           if (isBlockedFor(e.id, aheadKey)) break;
           const aheadTile = state.tiles[ahead.y][ahead.x].type;
           if (isTileBlockingFor(state, 'traveler', aheadTile, doorsOpen)) break;
@@ -642,7 +744,7 @@ function computeStepPreviewPass(state, doorsOpen) {
       ) {
         const partner = findActivePartnerMetro(state, nextCoord.x, nextCoord.y);
         if (partner) {
-          const pKey = `${partner.x},${partner.y}`;
+          const pKey = (partner.y << 5) | partner.x;
           const statType = solidStationary.get(pKey);
           if (
             !isBlockedFor(e.id, pKey) &&
@@ -657,7 +759,7 @@ function computeStepPreviewPass(state, doorsOpen) {
       }
 
       if (nextCoord.x === e.x && nextCoord.y === e.y) {
-        solidStationary.set(`${e.x},${e.y}`, e.type);
+        solidStationary.set((e.y << 5) | e.x, e.type);
       }
 
       // Full deduplicated surface path (from -> walkway intermediates -> entry/dest) for accurate Van collision
@@ -679,6 +781,7 @@ function computeStepPreviewPass(state, doorsOpen) {
 
       previews.push({
         id: e.id,
+        entIdx,
         type: e.type,
         active: true,
         fromX: e.x,
@@ -700,7 +803,10 @@ function computeStepPreviewPass(state, doorsOpen) {
 
     // Detect any remaining solid-pair same-tile collision or head-on swap
     let changed = false;
-    const activePrev = previews.filter((p) => p.active);
+    const activePrev = [];
+    for (let i = 0; i < previews.length; i++) {
+      if (previews[i].active) activePrev.push(previews[i]);
+    }
     for (let i = 0; i < activePrev.length; i++) {
       for (let j = i + 1; j < activePrev.length; j++) {
         const a = activePrev[i];
@@ -712,7 +818,7 @@ function computeStepPreviewPass(state, doorsOpen) {
 
         // 1. Same destination tile
         if (a.toX === b.toX && a.toY === b.toY) {
-          const k = `${a.toX},${a.toY}`;
+          const k = (a.toY << 5) | a.toX;
           if (!aMoved && bMoved) {
             if (addBlockFor(b.id, k)) changed = true;
           } else if (aMoved && !bMoved) {
@@ -740,8 +846,8 @@ function computeStepPreviewPass(state, doorsOpen) {
           b.toX === a.fromX &&
           b.toY === a.fromY
         ) {
-          if (addBlockFor(a.id, `${a.toX},${a.toY}`)) changed = true;
-          if (addBlockFor(b.id, `${b.toX},${b.toY}`)) changed = true;
+          if (addBlockFor(a.id, (a.toY << 5) | a.toX)) changed = true;
+          if (addBlockFor(b.id, (b.toY << 5) | b.toX)) changed = true;
           continue;
         }
 
@@ -761,8 +867,8 @@ function computeStepPreviewPass(state, doorsOpen) {
               other.fromX === cx &&
               other.fromY === cy;
             if (hitMidStationary || hitMidMoving || headOnSeg) {
-              if (addBlockFor(glider.id, `${cx},${cy}`)) changed = true;
-              if (headOnSeg && addBlockFor(other.id, `${px},${py}`)) changed = true;
+              if (addBlockFor(glider.id, (cy << 5) | cx)) changed = true;
+              if (headOnSeg && addBlockFor(other.id, (py << 5) | px)) changed = true;
               break;
             }
           }
@@ -772,10 +878,10 @@ function computeStepPreviewPass(state, doorsOpen) {
 
         // 4. Prevent entering a Metro station tile occupied/claimed by another non-warping solid entity
         if (a.metroFrom && b.toX === a.metroFrom.x && b.toY === a.metroFrom.y) {
-          if (addBlockFor(a.id, `${a.metroFrom.x},${a.metroFrom.y}`)) changed = true;
+          if (addBlockFor(a.id, (a.metroFrom.y << 5) | a.metroFrom.x)) changed = true;
         }
         if (b.metroFrom && a.toX === b.metroFrom.x && a.toY === b.metroFrom.y) {
-          if (addBlockFor(b.id, `${b.metroFrom.x},${b.metroFrom.y}`)) changed = true;
+          if (addBlockFor(b.id, (b.metroFrom.y << 5) | b.metroFrom.x)) changed = true;
         }
       }
     }
@@ -835,56 +941,53 @@ export function computeStepPreview(state) {
 export function applyStep(state) {
   if (state.status !== 'playing') return state;
 
-  const next = cloneState(state);
+  const next = cloneStateFast(state, true);
   next.steps += 1;
   const events = [{ type: 'step', step: next.steps }];
 
-  const previewById = new Map();
-  const activeSet = new Set();
   const previews = computeStepPreview(next);
 
-  for (const p of previews) {
-    previewById.set(p.id, p);
-    const ent = next.entities.find((e) => e.id === p.id);
-    if (p.active) {
-      activeSet.add(ent.id);
-      ent.x = p.toX;
-      ent.y = p.toY;
-      ent.dir = p.dir;
-      if (ent.type !== 'bobbin') {
-        const landedType = next.tiles[ent.y][ent.x].type;
-        if (ARROW_DIRS[landedType]) {
-          ent.dir = ARROW_DIRS[landedType];
-        }
+  for (let i = 0; i < previews.length; i++) {
+    const p = previews[i];
+    if (!p.active) continue;
+    const ent = next.entities[p.entIdx];
+    ent.x = p.toX;
+    ent.y = p.toY;
+    ent.dir = p.dir;
+    if (ent.type !== 'bobbin') {
+      const landedType = next.tiles[ent.y][ent.x].type;
+      if (ARROW_DIRS[landedType]) {
+        ent.dir = ARROW_DIRS[landedType];
       }
-      if (p.bounced) events.push({ type: 'bounce', id: ent.id, x: ent.x, y: ent.y });
-      if (p.pushed) events.push({ type: 'push', id: ent.id, x: ent.x, y: ent.y });
-      if (p.glided) {
-        events.push({
-          type: 'glide',
-          id: ent.id,
-          x: ent.x,
-          y: ent.y,
-          path: [[p.fromX, p.fromY], ...(p.glidePath || []), [p.toX, p.toY]],
-        });
-      }
-      if (p.metroFrom) {
-        events.push({
-          type: 'metro',
-          id: ent.id,
-          fromX: p.metroFrom.x,
-          fromY: p.metroFrom.y,
-          toX: p.toX,
-          toY: p.toY,
-        });
-      }
+    }
+    if (p.bounced) events.push({ type: 'bounce', id: ent.id, x: ent.x, y: ent.y });
+    if (p.pushed) events.push({ type: 'push', id: ent.id, x: ent.x, y: ent.y });
+    if (p.glided) {
+      events.push({
+        type: 'glide',
+        id: ent.id,
+        x: ent.x,
+        y: ent.y,
+        path: [[p.fromX, p.fromY], ...(p.glidePath || []), [p.toX, p.toY]],
+      });
+    }
+    if (p.metroFrom) {
+      events.push({
+        type: 'metro',
+        id: ent.id,
+        fromX: p.metroFrom.x,
+        fromY: p.metroFrom.y,
+        toX: p.toX,
+        toY: p.toY,
+      });
     }
   }
 
-  const travelers = next.entities.filter((e) => e.type === 'traveler' && activeSet.has(e.id));
-  for (const traveler of travelers) {
-    const tPrev = previewById.get(traveler.id);
-    if (tPrev?.wolfClash) {
+  for (let i = 0; i < previews.length; i++) {
+    const p = previews[i];
+    if (p.type !== 'traveler' || !p.active) continue;
+    const traveler = next.entities[p.entIdx];
+    if (p.wolfClash) {
       next.status = 'lost';
       next.failReason = 'wolf';
       events.push({ type: 'fail', reason: 'wolf', id: traveler.id, x: traveler.x, y: traveler.y });
@@ -903,32 +1006,38 @@ export function applyStep(state) {
   }
 
   // Elemental spread: active fire ignites orthogonally adjacent active briar
-  const briarsToIgnite = findIgnitableBriars(next);
-  for (const [x, y] of briarsToIgnite) {
-    next.tiles[y][x].type = 'fire';
-    events.push({ type: 'ignite', x, y });
+  if (!next._caps || next._caps.hasFireOrBriar) {
+    const briarsToIgnite = findIgnitableBriars(next);
+    if (briarsToIgnite.length > 0) {
+      ensureOwnedTiles(next);
+      for (const [x, y] of briarsToIgnite) {
+        next.tiles[y][x].type = 'fire';
+        events.push({ type: 'ignite', x, y });
+      }
+    }
+    resolveWaterExtinguish(next, events);
   }
-
-  resolveWaterExtinguish(next, events);
 
   // Timed Traffic Signals: all ACTIVE (non-folded) signals toggle Green <-> Red!
   // Signals tucked inside a seam fold stay frozen in time!
-  let flippedAnySignal = false;
-  for (let y = 0; y < next.height; y++) {
-    for (let x = 0; x < next.width; x++) {
-      if (!isCellActive(next, x, y)) continue;
-      const cell = next.tiles[y][x];
-      if (cell.type === 'signal_green') {
-        cell.type = 'signal_red';
-        flippedAnySignal = true;
-      } else if (cell.type === 'signal_red') {
-        cell.type = 'signal_green';
-        flippedAnySignal = true;
+  if (!next._caps || next._caps.hasSignal) {
+    let flippedAnySignal = false;
+    for (let y = 0; y < next.height; y++) {
+      for (let x = 0; x < next.width; x++) {
+        if (!isCellActive(next, x, y)) continue;
+        const t = next.tiles[y][x].type;
+        if (t === 'signal_green' || t === 'signal_red') {
+          if (!flippedAnySignal) {
+            ensureOwnedTiles(next);
+            flippedAnySignal = true;
+          }
+          next.tiles[y][x].type = t === 'signal_green' ? 'signal_red' : 'signal_green';
+        }
       }
     }
-  }
-  if (flippedAnySignal) {
-    events.push({ type: 'signal_flip' });
+    if (flippedAnySignal) {
+      events.push({ type: 'signal_flip' });
+    }
   }
 
   const wasOpen = next.doorsOpen;
@@ -947,18 +1056,72 @@ export function applyStep(state) {
   return next;
 }
 
-export function hashState(state) {
-  const pleatsKey = state.pleats
-    .map((p) => `${p.axis}:${p.start}-${p.end}`)
-    .sort()
-    .join(',');
-  const entsKey = state.entities.map((e) => `${e.x},${e.y},${e.dir}`).join(';');
+const DIR_CODE = { N: 0, E: 1, S: 2, W: 3 };
+
+export function hashState(state, dynTiles = null) {
+  let pleatsKey = '';
+  const pl = state.pleats;
+  if (pl.length === 1) {
+    pleatsKey = `${pl[0].axis}:${pl[0].start}-${pl[0].end}`;
+  } else if (pl.length > 1) {
+    pleatsKey = pl
+      .map((p) => `${p.axis}:${p.start}-${p.end}`)
+      .sort()
+      .join(',');
+  }
+  // Canonicalize interchangeable bobbins (coords only), guards (coords+dir), and wolves (coords+dir)
+  // while preserving array order for travelers (100% physics-lossless!).
+  let entsKey = '';
+  let bobs = null;
+  let guards = null;
+  let wolves = null;
+  const ents = state.entities;
+  for (let i = 0; i < ents.length; i++) {
+    const e = ents[i];
+    if (e.type === 'traveler') {
+      entsKey += `${e.x},${e.y},${e.dir};`;
+    } else if (e.type === 'bobbin') {
+      if (!bobs) bobs = [];
+      bobs.push((e.y << 5) | e.x);
+    } else if (e.type === 'guard') {
+      if (!guards) guards = [];
+      guards.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
+    } else if (e.type === 'wolf') {
+      if (!wolves) wolves = [];
+      wolves.push((((e.y << 5) | e.x) << 2) | (DIR_CODE[e.dir] || 0));
+    } else {
+      entsKey += `${e.type}:${e.x},${e.y},${e.dir};`;
+    }
+  }
+  if (guards) {
+    if (guards.length > 1) guards.sort((a, b) => a - b);
+    entsKey += 'G:';
+    for (let i = 0; i < guards.length; i++) entsKey += `${guards[i]},`;
+  }
+  if (wolves) {
+    if (wolves.length > 1) wolves.sort((a, b) => a - b);
+    entsKey += 'W:';
+    for (let i = 0; i < wolves.length; i++) entsKey += `${wolves[i]},`;
+  }
+  if (bobs) {
+    if (bobs.length > 1) bobs.sort((a, b) => a - b);
+    entsKey += 'B:';
+    for (let i = 0; i < bobs.length; i++) entsKey += `${bobs[i]},`;
+  }
   let tilesKey = '';
-  for (let y = 0; y < state.height; y++) {
-    for (let x = 0; x < state.width; x++) {
+  if (dynTiles) {
+    for (let i = 0; i < dynTiles.length; i++) {
+      const [x, y] = dynTiles[i];
       const t = state.tiles[y][x].type;
-      if (t === 'fire' || t === 'briar' || t === 'grass' || t === 'signal_green' || t === 'signal_red') {
-        tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t[0];
+      tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t[0];
+    }
+  } else {
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 0; x < state.width; x++) {
+        const t = state.tiles[y][x].type;
+        if (t === 'fire' || t === 'briar' || t === 'grass' || t === 'signal_green' || t === 'signal_red') {
+          tilesKey += t === 'signal_green' ? 'T' : t === 'signal_red' ? 't' : t[0];
+        }
       }
     }
   }
@@ -991,6 +1154,11 @@ function analyzeSearchSpace(startState) {
   const colHasSwitch = new Array(width).fill(false);
   const rowHasSilk = new Array(height).fill(false);
   const colHasSilk = new Array(width).fill(false);
+  const colLocked = new Uint8Array(width);
+  const rowLocked = new Uint8Array(height);
+  const metros = [];
+  const switches = [];
+  const dynTiles = [];
   let anyMetro = false;
   let anyVertArrow = false;
   let anyHorizArrow = false;
@@ -1001,15 +1169,20 @@ function analyzeSearchSpace(startState) {
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const t = tiles[y][x].type;
+      const cell = tiles[y][x];
+      if (cell.rivet || cell.staple === 'x') colLocked[x] = 1;
+      if (cell.rivet || cell.staple === 'y') rowLocked[y] = 1;
+      const t = cell.type;
       if (t === 'switch') {
         rowHasSwitch[y] = true;
         colHasSwitch[x] = true;
+        switches.push([x, y]);
       }
       if (t === 'metro') {
         anyMetro = true;
         hasVertTurnOrMetro[y] = true;
         hasHorizTurnOrMetro[x] = true;
+        metros.push([x, y]);
       }
       if (t === 'arrow_N' || t === 'arrow_S') {
         anyVertArrow = true;
@@ -1019,9 +1192,18 @@ function analyzeSearchSpace(startState) {
         anyHorizArrow = true;
         hasHorizTurnOrMetro[x] = true;
       }
-      if (t === 'fire') anyFire = true;
+      if (t === 'fire') {
+        anyFire = true;
+        dynTiles.push([x, y]);
+      }
+      if (t === 'briar') {
+        dynTiles.push([x, y]);
+      }
       if (t === 'water') anyWater = true;
-      if (t === 'signal_green' || t === 'signal_red') anySignal = true;
+      if (t === 'signal_green' || t === 'signal_red') {
+        anySignal = true;
+        dynTiles.push([x, y]);
+      }
       if (t === 'silk') {
         anySilk = true;
         rowHasSilk[y] = true;
@@ -1130,6 +1312,11 @@ function analyzeSearchSpace(startState) {
     allTBVertConfined,
     rowHasSilk,
     colHasSilk,
+    colLocked,
+    rowLocked,
+    metros,
+    switches,
+    dynTiles,
   };
 }
 
@@ -1476,7 +1663,7 @@ function runStratifiedBeam(
     return sum + doorBonus - freezeTie + stc * 0.04;
   };
 
-  const visited = new Set([hashState(searchStart)]);
+  const visited = new Set([hashState(searchStart, info.dynTiles)]);
   let layer = [
     {
       state: searchStart,
@@ -1524,7 +1711,7 @@ function runStratifiedBeam(
           };
         }
         if (stepped.status !== 'lost') {
-          const h = hashState(stepped);
+          const h = hashState(stepped, info.dynTiles);
           if (!visited.has(h)) {
             visited.add(h);
             nextCandidates.push({
@@ -1571,7 +1758,7 @@ function runStratifiedBeam(
             explored: totalExp,
           };
         }
-        const h = hashState(res.state);
+        const h = hashState(res.state, info.dynTiles);
         if (!visited.has(h)) {
           visited.add(h);
           const extinguished = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
@@ -1619,7 +1806,7 @@ function runStratifiedBeam(
                   explored: totalExp,
                 };
               }
-              const h = hashState(res.state);
+              const h = hashState(res.state, info.dynTiles);
               if (!visited.has(h)) {
                 visited.add(h);
                 const extinguished = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
@@ -1754,13 +1941,174 @@ function actionObjFromToken(startState, tok) {
   return { type: 'snip', pleatId: p?.id ?? null, axis: m[2], start: Number(m[3]), end: Number(m[4]) };
 }
 
-function polishTraceSuffix(startState, sol, deadlineCap) {
-  if (!sol || !sol.solvable || !Array.isArray(sol.trace) || sol.trace.length < 10) return sol;
+function findShortestSubpath(startSt, targetHash, info, axes, maxActions, maxVisited, deadlineCap) {
+  if (maxActions < 1) return null;
+  const hasPerf = typeof performance !== 'undefined';
+  const dynTiles = info.dynTiles;
+  const h0 = hashState(startSt, dynTiles);
+  if (h0 === targetHash) return [];
+
+  const visited = new Set([h0]);
+  const queue = [{ state: startSt, g: 0, lastKind: 'none', lastKey: -1, parent: null, op: null }];
+  let qHead = 0;
+  let explored = 0;
+
+  while (qHead < queue.length && explored < maxVisited) {
+    if (deadlineCap !== Infinity && hasPerf && (explored & 63) === 0 && performance.now() >= deadlineCap) {
+      break;
+    }
+    const cur = queue[qHead++];
+    explored++;
+    if (cur.g >= maxActions) continue;
+    const ng = cur.g + 1;
+    const st = cur.state;
+
+    // 1. STEP
+    const stepped = applyStep(st);
+    if (stepped.status !== 'lost') {
+      const h = hashState(stepped, dynTiles);
+      if (h === targetHash) return reconstructLinkedTrace(cur, 'STEP');
+      if (ng < maxActions && stepped.status === 'playing' && !visited.has(h)) {
+        visited.add(h);
+        queue.push({ state: stepped, g: ng, lastKind: 'step', lastKey: -1, parent: cur, op: 'STEP' });
+      }
+    }
+
+    // 2. SNIP
+    for (const p of st.pleats) {
+      const sKey = (p.axis === 'x' ? 0 : 1000) + p.start * 32 + p.end;
+      if (cur.lastKind === 'stitch' && sKey === cur.lastKey) continue;
+      if (cur.lastKind === 'snip' && sKey <= cur.lastKey) continue;
+      const res = applySnip(st, p.id);
+      if (!res.ok) continue;
+      const op = `SNIP(${p.axis}:${p.start}-${p.end})`;
+      const h = hashState(res.state, dynTiles);
+      if (h === targetHash) return reconstructLinkedTrace(cur, op);
+      if (ng < maxActions && res.state.status === 'playing' && !visited.has(h)) {
+        visited.add(h);
+        const ext = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
+        queue.push({ state: res.state, g: ng, lastKind: ext ? 'none' : 'snip', lastKey: ext ? -1 : sKey, parent: cur, op });
+      }
+    }
+
+    // 3. STITCH
+    if (st.pleats.length < st.spools) {
+      for (const axis of axes) {
+        const size = axis === 'x' ? st.width : st.height;
+        const lo = axis === 'x' ? Math.max(0, info.minRelX) : Math.max(0, info.minRelY);
+        const hi = axis === 'x' ? Math.min(size, info.maxRelX + 1) : Math.min(size, info.maxRelY + 1);
+        for (let a = lo; a < hi; a++) {
+          for (let b = a + 1; b <= Math.min(hi, a + MAX_PLEAT_WIDTH); b++) {
+            const sKey = (axis === 'x' ? 0 : 1000) + a * 32 + b;
+            if (cur.lastKind === 'stitch' && sKey <= cur.lastKey) continue;
+            if (cur.lastKind === 'snip' && sKey === cur.lastKey) continue;
+            if (!validatePleat(st, axis, a, b).ok) continue;
+            const res = applyStitch(st, axis, a, b);
+            if (!res.ok) continue;
+            const op = `STITCH(${axis}:${a}-${b})`;
+            const h = hashState(res.state, dynTiles);
+            if (h === targetHash) return reconstructLinkedTrace(cur, op);
+            if (ng < maxActions && res.state.status === 'playing' && !visited.has(h)) {
+              visited.add(h);
+              const ext = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
+              queue.push({ state: res.state, g: ng, lastKind: ext ? 'none' : 'stitch', lastKey: ext ? -1 : sKey, parent: cur, op });
+            }
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function replayTraceStates(startState, trace) {
+  const states = [startState];
+  let st = startState;
+  for (let i = 0; i < trace.length; i++) {
+    const tok = trace[i];
+    if (tok === 'STEP') {
+      st = applyStep(st);
+    } else {
+      const m = /^(STITCH|SNIP)\((x|y):(\d+)-(\d+)\)$/.exec(tok);
+      if (!m) return null;
+      if (m[1] === 'STITCH') {
+        const res = applyStitch(st, m[2], Number(m[3]), Number(m[4]));
+        if (!res.ok) return null;
+        st = res.state;
+      } else {
+        const p = st.pleats.find((pl) => pl.axis === m[2] && pl.start === Number(m[3]) && pl.end === Number(m[4]));
+        if (!p) return null;
+        const res = applySnip(st, p.id);
+        if (!res.ok) return null;
+        st = res.state;
+      }
+    }
+    states.push(st);
+    if (st.status !== 'playing' && i < trace.length - 1) return null;
+  }
+  return states;
+}
+
+function polishTraceSuffix(startState, sol, info, axes, deadlineCap) {
+  if (!sol || !sol.solvable || !Array.isArray(sol.trace) || sol.trace.length < 4) return sol;
   const hasPerf = typeof performance !== 'undefined';
   let bestTrace = sol.trace;
   let improved = false;
 
-  for (const back of [12, 18]) {
+  // Step A: O(N) lossless cycle elimination (cuts any repeated state loops immediately!)
+  const removeCycles = (tr) => {
+    const states = replayTraceStates(startState, tr);
+    if (!states) return tr;
+    const firstSeen = new Map();
+    for (let i = 0; i < states.length; i++) {
+      const h = hashState(states[i], info.dynTiles);
+      if (firstSeen.has(h)) {
+        const prev = firstSeen.get(h);
+        return [...tr.slice(0, prev), ...tr.slice(i)];
+      }
+      firstSeen.set(h, i);
+    }
+    return tr;
+  };
+  for (let pass = 0; pass < 6; pass++) {
+    const pruned = removeCycles(bestTrace);
+    if (pruned.length < bestTrace.length) {
+      bestTrace = pruned;
+      improved = true;
+    } else {
+      break;
+    }
+  }
+
+  // Step B: Sliding-window exact BFS subpath shortening across the full trace!
+  for (let round = 0; round < 6; round++) {
+    if (deadlineCap !== Infinity && hasPerf && performance.now() >= deadlineCap - 60) break;
+    const states = replayTraceStates(startState, bestTrace);
+    if (!states || states.length < 7) break;
+    let roundImproved = false;
+    const winLen = round % 2 === 0 ? 10 : 14;
+    const stride = round % 2 === 0 ? 4 : 6;
+    for (let i = 0; i + 5 < bestTrace.length; i += stride) {
+      if (deadlineCap !== Infinity && hasPerf && performance.now() >= deadlineCap - 60) break;
+      const j = Math.min(bestTrace.length - 1, i + winLen);
+      if (j - i < 5) break;
+      if (states[i].status !== 'playing' || states[j].status !== 'playing') continue;
+      const targetH = hashState(states[j], info.dynTiles);
+      const wDeadline =
+        deadlineCap !== Infinity && hasPerf ? Math.min(deadlineCap - 40, performance.now() + 35) : Infinity;
+      const shorter = findShortestSubpath(states[i], targetH, info, axes, j - i - 1, 2400, wDeadline);
+      if (shorter && shorter.length < j - i) {
+        bestTrace = [...bestTrace.slice(0, i), ...shorter, ...bestTrace.slice(j)];
+        improved = true;
+        roundImproved = true;
+        break;
+      }
+    }
+    if (!roundImproved) break;
+  }
+
+  // Step C: Exact A* Suffix Polishing (optimizes the final 12–22 actions to win!)
+  for (const back of [12, 18, 22]) {
     if (deadlineCap !== Infinity && hasPerf && performance.now() >= deadlineCap - 20) break;
     const cut = Math.max(0, bestTrace.length - back);
     const oldSuffix = bestTrace.length - cut;
@@ -1770,7 +2118,7 @@ function polishTraceSuffix(startState, sol, deadlineCap) {
     const remMs = deadlineCap !== Infinity && hasPerf ? Math.min(130, Math.floor(deadlineCap - performance.now())) : 130;
     if (remMs < 25) break;
     const subRes = findProgressiveHint(subSt, {
-      maxVisited: 4500,
+      maxVisited: 5500,
       maxExtraActions: oldSuffix - 1,
       maxTimeMs: remMs,
       recordTrace: true,
@@ -1940,13 +2288,48 @@ export function findProgressiveHint(
       }
     }
 
-    // Strictly admissible lower bound (w = 1):
-    // Without reachable silk/metro, each STEP reduces active Manhattan distance by <= 1 (cost 1),
-    // each STITCH reduces it by <= 2 (cost 1), and entering the goal requires >= 1 STEP.
-    // Hence for activeDist > 0: 1 + 2*(cost - 1) >= activeDist => cost >= ceil((activeDist + 1) / 2).
+    // Strictly admissible lower bound (w = 1) supporting Metro (M), Walkway (=), Rivets/Struts,
+    // Spool-capacity reuse cost, 2-traveler distinct-goal matching, hidden travelers/goals, and
+    // locked-goal unpressed switches in O(W + H) per state with zero overestimation:
+    // - Assigning 0 cost to any column/row containing a Walkway (=) for travelers guarantees multi-cell
+    //   walkway glides/U-turns reduce projected weight by <= 1 per STEP.
+    // - Locked cols/rows (rivet or axis staple) can NEVER be stitched, so S >= L strictly holds.
+    // - Spool capacity theorem: reusing a spool requires SNIP (+1) + STITCH (+1) = 2 actions for <= 2
+    //   skipped cells, so direct paths strictly satisfy A >= s0 + max(ceil(rem/2), rem - freeSpools).
     let guidedDistMap = null;
+    const colIdxBuf = new Int8Array(searchStart.width);
+    const rowIdxBuf = new Int8Array(searchStart.height);
+    const colLockPref = new Int16Array(searchStart.width + 1);
+    const colFoldPref = new Int16Array(searchStart.width + 1);
+    const rowLockPref = new Int16Array(searchStart.height + 1);
+    const rowFoldPref = new Int16Array(searchStart.height + 1);
+    const colRawLockPref = new Int16Array(searchStart.width + 1);
+    const colRawFoldPref = new Int16Array(searchStart.width + 1);
+    const rowRawLockPref = new Int16Array(searchStart.height + 1);
+    const rowRawFoldPref = new Int16Array(searchStart.height + 1);
+
+    const directActions = (L, F, freeSpools, minSteps) => {
+      const s0 = L > minSteps ? L : minSteps;
+      const rem = L + F - s0;
+      if (rem <= 0) return s0;
+      const bySpools = rem - freeSpools;
+      const bySteps = (rem + 1) >> 1;
+      return s0 + (bySpools > bySteps ? bySpools : bySteps);
+    };
+
+    const metroActions = (L1, F1, L2, F2, freeSpools, minSteps) => {
+      const L = L1 + L2;
+      const F = F1 + F2;
+      const s0 = L > minSteps ? L : minSteps;
+      const rem = L + F - s0;
+      if (rem <= 0) return s0;
+      const cap = freeSpools << 2;
+      if (rem <= cap) return s0 + ((rem + 3) >> 2);
+      return s0 + freeSpools + ((rem - cap + 1) >> 1);
+    };
+
     const baseHeuristic = (st, useGuidedDist = false) => {
-      if (goals.length === 0) return 0;
+      if (goals.length === 0 || st.status === 'won') return 0;
       if (useGuidedDist) {
         if (!guidedDistMap) guidedDistMap = buildGuidedDistMap(searchStart);
         let sumDist = 0;
@@ -1966,41 +2349,282 @@ export function findProgressiveHint(
         }
         return sumDist;
       }
-      if (info.anyMetro) return 0;
+
       const activeCols = getActiveIndices(st.width, st.pleats, 'x');
       const activeRows = getActiveIndices(st.height, st.pleats, 'y');
-      let maxDist = 0;
-      for (const e of st.entities) {
+      colIdxBuf.fill(-1);
+      rowIdxBuf.fill(-1);
+      colLockPref[0] = 0;
+      colFoldPref[0] = 0;
+      colRawLockPref[0] = 0;
+      colRawFoldPref[0] = 0;
+      for (let i = 0; i < activeCols.length; i++) {
+        const cx = activeCols[i];
+        colIdxBuf[cx] = i;
+        const locked = info.colLocked[cx];
+        const silk = info.colHasSilk[cx];
+        colLockPref[i + 1] = colLockPref[i] + (!silk && locked ? 1 : 0);
+        colFoldPref[i + 1] = colFoldPref[i] + (!silk && !locked ? 1 : 0);
+        colRawLockPref[i + 1] = colRawLockPref[i] + (locked ? 1 : 0);
+        colRawFoldPref[i + 1] = colRawFoldPref[i] + (locked ? 0 : 1);
+      }
+      rowLockPref[0] = 0;
+      rowFoldPref[0] = 0;
+      rowRawLockPref[0] = 0;
+      rowRawFoldPref[0] = 0;
+      for (let i = 0; i < activeRows.length; i++) {
+        const ry = activeRows[i];
+        rowIdxBuf[ry] = i;
+        const locked = info.rowLocked[ry];
+        const silk = info.rowHasSilk[ry];
+        rowLockPref[i + 1] = rowLockPref[i] + (!silk && locked ? 1 : 0);
+        rowFoldPref[i + 1] = rowFoldPref[i] + (!silk && !locked ? 1 : 0);
+        rowRawLockPref[i + 1] = rowRawLockPref[i] + (locked ? 1 : 0);
+        rowRawFoldPref[i + 1] = rowRawFoldPref[i] + (locked ? 0 : 1);
+      }
+
+      const freeSpools = st.spools > st.pleats.length ? st.spools - st.pleats.length : 0;
+
+      const projL = (x1, y1, x2, y2) => {
+        const ix1 = colIdxBuf[x1];
+        const ix2 = colIdxBuf[x2];
+        const iy1 = rowIdxBuf[y1];
+        const iy2 = rowIdxBuf[y2];
+        const lx = ix1 < ix2 ? colLockPref[ix2 + 1] - colLockPref[ix1 + 1] : ix1 > ix2 ? colLockPref[ix1] - colLockPref[ix2] : 0;
+        const ly = iy1 < iy2 ? rowLockPref[iy2 + 1] - rowLockPref[iy1 + 1] : iy1 > iy2 ? rowLockPref[iy1] - rowLockPref[iy2] : 0;
+        return lx + ly;
+      };
+      const projF = (x1, y1, x2, y2) => {
+        const ix1 = colIdxBuf[x1];
+        const ix2 = colIdxBuf[x2];
+        const iy1 = rowIdxBuf[y1];
+        const iy2 = rowIdxBuf[y2];
+        const fx = ix1 < ix2 ? colFoldPref[ix2 + 1] - colFoldPref[ix1 + 1] : ix1 > ix2 ? colFoldPref[ix1] - colFoldPref[ix2] : 0;
+        const fy = iy1 < iy2 ? rowFoldPref[iy2 + 1] - rowFoldPref[iy1 + 1] : iy1 > iy2 ? rowFoldPref[iy1] - rowFoldPref[iy2] : 0;
+        return fx + fy;
+      };
+      const rawL = (x1, y1, x2, y2) => {
+        const ix1 = colIdxBuf[x1];
+        const ix2 = colIdxBuf[x2];
+        const iy1 = rowIdxBuf[y1];
+        const iy2 = rowIdxBuf[y2];
+        const lx = ix1 < ix2 ? colRawLockPref[ix2 + 1] - colRawLockPref[ix1 + 1] : ix1 > ix2 ? colRawLockPref[ix1] - colRawLockPref[ix2] : 0;
+        const ly = iy1 < iy2 ? rowRawLockPref[iy2 + 1] - rowRawLockPref[iy1 + 1] : iy1 > iy2 ? rowRawLockPref[iy1] - rowRawLockPref[iy2] : 0;
+        return lx + ly;
+      };
+      const rawF = (x1, y1, x2, y2) => {
+        const ix1 = colIdxBuf[x1];
+        const ix2 = colIdxBuf[x2];
+        const iy1 = rowIdxBuf[y1];
+        const iy2 = rowIdxBuf[y2];
+        const fx = ix1 < ix2 ? colRawFoldPref[ix2 + 1] - colRawFoldPref[ix1 + 1] : ix1 > ix2 ? colRawFoldPref[ix1] - colRawFoldPref[ix2] : 0;
+        const fy = iy1 < iy2 ? rowRawFoldPref[iy2 + 1] - rowRawFoldPref[iy1 + 1] : iy1 > iy2 ? rowRawFoldPref[iy1] - rowRawFoldPref[iy2] : 0;
+        return fx + fy;
+      };
+
+      const mCount = info.metros.length;
+      let m0x = -1, m0y = -1, m1x = -1, m1y = -1;
+      let bothMetrosActive = false;
+      if (mCount === 2) {
+        m0x = info.metros[0][0];
+        m0y = info.metros[0][1];
+        m1x = info.metros[1][0];
+        m1y = info.metros[1][1];
+        bothMetrosActive =
+          colIdxBuf[m0x] !== -1 &&
+          rowIdxBuf[m0y] !== -1 &&
+          colIdxBuf[m1x] !== -1 &&
+          rowIdxBuf[m1y] !== -1;
+      }
+
+      const travelerActionsTo = (ex, ey, tx, ty) => {
+        if (ex === tx && ey === ty) return 0;
+        let best = directActions(projL(ex, ey, tx, ty), projF(ex, ey, tx, ty), freeSpools, 1);
+        if (mCount === 2) {
+          if (bothMetrosActive) {
+            // Route A: e -> m0 (warp m1) -> target
+            let ha;
+            if (ex === m0x && ey === m0y) {
+              // Must leave m0 and re-enter m0 (>= 2 mandatory steps) + traverse m1 -> target
+              ha = m1x === tx && m1y === ty ? 2 : directActions(projL(m1x, m1y, tx, ty) + 2, projF(m1x, m1y, tx, ty), freeSpools, 3);
+            } else if (m1x === tx && m1y === ty) {
+              ha = directActions(projL(ex, ey, m0x, m0y), projF(ex, ey, m0x, m0y), freeSpools, 1);
+            } else {
+              ha = metroActions(
+                projL(ex, ey, m0x, m0y),
+                projF(ex, ey, m0x, m0y),
+                projL(m1x, m1y, tx, ty),
+                projF(m1x, m1y, tx, ty),
+                freeSpools,
+                2
+              );
+            }
+            if (ha < best) best = ha;
+
+            // Route B: e -> m1 (warp m0) -> target
+            let hb;
+            if (ex === m1x && ey === m1y) {
+              hb = m0x === tx && m0y === ty ? 2 : directActions(projL(m0x, m0y, tx, ty) + 2, projF(m0x, m0y, tx, ty), freeSpools, 3);
+            } else if (m0x === tx && m0y === ty) {
+              hb = directActions(projL(ex, ey, m1x, m1y), projF(ex, ey, m1x, m1y), freeSpools, 1);
+            } else {
+              hb = metroActions(
+                projL(ex, ey, m1x, m1y),
+                projF(ex, ey, m1x, m1y),
+                projL(m0x, m0y, tx, ty),
+                projF(m0x, m0y, tx, ty),
+                freeSpools,
+                2
+              );
+            }
+            if (hb < best) best = hb;
+          } else {
+            // Using a hidden metro requires >= 1 SNIP + >= 1 STEP into entry (+ >= 1 STEP from exit if exit != target)
+            const hHid = (m0x === tx && m0y === ty) || (m1x === tx && m1y === ty) ? 2 : 3;
+            if (hHid < best) best = hHid;
+          }
+        } else if (mCount > 2) {
+          return 1;
+        }
+        return best;
+      };
+
+      const travelerGoalH = (e, gx, gy) => {
+        if (info.allTBHorizConfined && gy !== e.y) return Infinity;
+        if (info.allTBVertConfined && gx !== e.x) return Infinity;
+        if (colIdxBuf[gx] === -1 || rowIdxBuf[gy] === -1) {
+          return e.x === gx && e.y === gy ? 1 : 2;
+        }
+        return travelerActionsTo(e.x, e.y, gx, gy);
+      };
+
+      let maxTravelerH = 0;
+      let anyOffGoal = false;
+      let hiddenPleatMask = 0;
+      let hiddenPleatCount = 0;
+      const pleats = st.pleats;
+      let actTr0 = null;
+      let actTr1 = null;
+      let actTrCount = 0;
+
+      for (let ei = 0; ei < st.entities.length; ei++) {
+        const e = st.entities[ei];
         if (e.type !== 'traveler') continue;
-        if (
-          info.anySilk &&
-          !(info.allTBHorizConfined && !info.rowHasSilk[e.y]) &&
-          !(info.allTBVertConfined && !info.colHasSilk[e.x])
-        ) {
+        if (st.tiles[e.y][e.x].type !== 'goal') anyOffGoal = true;
+        const ex = colIdxBuf[e.x];
+        const ey = rowIdxBuf[e.y];
+        if (ex === -1 || ey === -1) {
+          for (let pi = 0; pi < pleats.length; pi++) {
+            const p = pleats[pi];
+            if (
+              (p.axis === 'x' && e.x >= p.start && e.x < p.end) ||
+              (p.axis === 'y' && e.y >= p.start && e.y < p.end)
+            ) {
+              const bit = 1 << pi;
+              if ((hiddenPleatMask & bit) === 0) {
+                hiddenPleatMask |= bit;
+                hiddenPleatCount++;
+              }
+            }
+          }
           continue;
         }
-        const ex = activeCols.indexOf(e.x);
-        const ey = activeRows.indexOf(e.y);
-        if (ex === -1 || ey === -1) continue;
-        let best = Infinity;
-        for (const [gx, gy] of goals) {
-          if (info.allTBHorizConfined && gy !== e.y) continue;
-          if (info.allTBVertConfined && gx !== e.x) continue;
-          const gix = activeCols.indexOf(gx);
-          const giy = activeRows.indexOf(gy);
-          if (gix === -1 || giy === -1) continue;
-          const d = Math.abs(ex - gix) + Math.abs(ey - giy);
-          if (d < best) best = d;
+        if (actTrCount === 0) actTr0 = e;
+        else if (actTrCount === 1) actTr1 = e;
+        actTrCount++;
+
+        let bestGoalH = Infinity;
+        for (let gi = 0; gi < goals.length; gi++) {
+          const hg = travelerGoalH(e, goals[gi][0], goals[gi][1]);
+          if (hg < bestGoalH) bestGoalH = hg;
         }
-        if (best < Infinity && best > maxDist) maxDist = best;
+        if (bestGoalH < Infinity && bestGoalH > maxTravelerH) maxTravelerH = bestGoalH;
       }
-      return maxDist === 0 ? 0 : Math.ceil((maxDist + 1) / 2);
+
+      // Exact 2-traveler distinct-goal matching: two travelers cannot end on the same goal tile
+      if (actTrCount === 2 && goals.length === 2) {
+        const h00 = travelerGoalH(actTr0, goals[0][0], goals[0][1]);
+        const h11 = travelerGoalH(actTr1, goals[1][0], goals[1][1]);
+        const h01 = travelerGoalH(actTr0, goals[1][0], goals[1][1]);
+        const h10 = travelerGoalH(actTr1, goals[0][0], goals[0][1]);
+        const assignA = h00 > h11 ? h00 : h11;
+        const assignB = h01 > h10 ? h01 : h10;
+        const bestPair = assignA < assignB ? assignA : assignB;
+        if (bestPair < Infinity && bestPair > maxTravelerH) maxTravelerH = bestPair;
+      }
+
+      const hHidden = hiddenPleatCount + (anyOffGoal ? 1 : 0);
+
+      let maxSwitchH = 0;
+      if (st.goalLocked && !st.doorsOpen && info.switches.length > 0) {
+        for (let si = 0; si < info.switches.length; si++) {
+          const [sx, sy] = info.switches[si];
+          let pressed = false;
+          for (let ei = 0; ei < st.entities.length; ei++) {
+            const e = st.entities[ei];
+            if (e.x === sx && e.y === sy) {
+              pressed = true;
+              break;
+            }
+          }
+          if (pressed) continue;
+          const six = colIdxBuf[sx];
+          const siy = rowIdxBuf[sy];
+          if (six === -1 || siy === -1) {
+            if (2 > maxSwitchH) maxSwitchH = 2;
+            continue;
+          }
+          let bestEntH = Infinity;
+          for (let ei = 0; ei < st.entities.length; ei++) {
+            const e = st.entities[ei];
+            const eix = colIdxBuf[e.x];
+            const eiy = rowIdxBuf[e.y];
+            if (eix === -1 || eiy === -1) {
+              if (2 < bestEntH) bestEntH = 2;
+              continue;
+            }
+            const he =
+              e.type === 'traveler'
+                ? travelerActionsTo(e.x, e.y, sx, sy)
+                : directActions(rawL(e.x, e.y, sx, sy), rawF(e.x, e.y, sx, sy), freeSpools, 1);
+            if (he < bestEntH) bestEntH = he;
+          }
+          if (bestEntH < Infinity && bestEntH > maxSwitchH) maxSwitchH = bestEntH;
+        }
+      }
+
+      return Math.max(1, hHidden, maxTravelerH, maxSwitchH);
     };
 
     const axes = [];
     if (!info.skipX) axes.push('x');
     if (!info.skipY) axes.push('y');
     if (axes.length === 0) axes.push('x');
+
+    // Precompute statically valid pleat candidates once (rivet/strut/border checks never change during search!)
+    const staticPleats = [];
+    for (const axis of axes) {
+      const size = axis === 'x' ? searchStart.width : searchStart.height;
+      const locked = axis === 'x' ? info.colLocked : info.rowLocked;
+      const lo = axis === 'x' ? Math.max(0, info.minRelX) : Math.max(0, info.minRelY);
+      const hi = axis === 'x' ? Math.min(size, info.maxRelX + 1) : Math.min(size, info.maxRelY + 1);
+      for (let a = lo; a < hi; a++) {
+        if (locked[a]) continue;
+        for (let b = a + 1; b <= Math.min(hi, a + MAX_PLEAT_WIDTH); b++) {
+          if (locked[b - 1]) break;
+          if (b - a >= size) continue;
+          staticPleats.push({
+            axis,
+            start: a,
+            end: b,
+            width: b - a,
+            axisSize: size,
+            sKey: (axis === 'x' ? 0 : 1000) + a * 32 + b,
+            op: `STITCH(${axis}:${a}-${b})`,
+          });
+        }
+      }
+    }
 
     const runAStarPass = ({ weight, relaxSilk, visitCap, deadlineCap, approx, maxActionsCap = effMaxActions }) => {
       timedOut = false;
@@ -2018,19 +2642,22 @@ export function findProgressiveHint(
 
       const visited = new Map();
       const scoreOf = (g, extraStitches) => g * 64 + extraStitches;
+      const startHash = hashState(searchStart, info.dynTiles);
       const f0 = baseHeuristic(searchStart, relaxSilk) * weight;
       minF = f0;
       pushBucket(f0, {
         state: searchStart,
+        hash: startHash,
         firstAction: null,
         g: 0,
         extraSteps: 0,
         extraStitches: 0,
         lastKind: 'none',
         lastKey: -1,
-        trace: recordTrace ? [] : null,
+        parent: null,
+        op: null,
       });
-      visited.set(hashState(searchStart), 0);
+      visited.set(startHash, 0);
 
       let explored = 0;
       let hitDepthCap = false;
@@ -2047,10 +2674,20 @@ export function findProgressiveHint(
         if (arr.length === 0) buckets.delete(minF);
 
         const curScore = scoreOf(cur.g, cur.extraStitches);
-        if (curScore > (visited.get(hashState(cur.state)) ?? Infinity)) continue;
+        if (curScore > (visited.get(cur.hash) ?? Infinity)) continue;
         explored++;
 
         if (cur.state.status === 'won') {
+          let outTrace = null;
+          if (recordTrace) {
+            outTrace = [];
+            let ptr = cur;
+            while (ptr && ptr.op) {
+              outTrace.push(ptr.op);
+              ptr = ptr.parent;
+            }
+            outTrace.reverse();
+          }
           return {
             solvable: true,
             exhausted: false,
@@ -2060,7 +2697,7 @@ export function findProgressiveHint(
             minStepsRemaining: (cur.state.steps || 0) - baseSteps,
             stitchesUsed: (cur.state.stitches || 0) - baseStitches,
             snipsUsed: (cur.state.snips || 0) - baseSnips,
-            trace: cur.trace,
+            trace: outTrace,
             explored,
           };
         }
@@ -2071,60 +2708,83 @@ export function findProgressiveHint(
         }
 
         const nextG = cur.g + 1;
+        const curPleats = cur.state.pleats;
 
-        // 1. Stitch (+1 action) — canonical ascending order & relevant span bounds (100% lossless!)
-        if (cur.state.pleats.length < cur.state.spools) {
+        // 1. Stitch (+1 action) — precomputed static table, canonical ascending order (100% lossless!)
+        if (curPleats.length < cur.state.spools) {
           if (cur.extraStitches >= effMaxStitches) {
             hitDepthCap = true;
           } else {
-            for (const axis of axes) {
-              const size = axis === 'x' ? cur.state.width : cur.state.height;
-              const lo = axis === 'x' ? Math.max(0, info.minRelX) : Math.max(0, info.minRelY);
-              const hi = axis === 'x' ? Math.min(size, info.maxRelX + 1) : Math.min(size, info.maxRelY + 1);
-              for (let a = lo; a < hi; a++) {
-                for (let b = a + 1; b <= Math.min(hi, a + MAX_PLEAT_WIDTH); b++) {
-                  const sKey = (axis === 'x' ? 0 : 1000) + a * 32 + b;
-                  if (cur.lastKind === 'stitch' && sKey <= cur.lastKey) continue;
-                  if (cur.lastKind === 'snip' && sKey === cur.lastKey) continue;
-                  if (!validatePleat(cur.state, axis, a, b).ok) continue;
-                  const res = applyStitch(cur.state, axis, a, b);
-                  if (!res.ok) continue;
-                  const h = hashState(res.state);
-                  const ns = scoreOf(nextG, cur.extraStitches + 1);
-                  if (ns < (visited.get(h) ?? Infinity)) {
-                    visited.set(h, ns);
-                    const extinguished = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
-                    pushBucket(nextG + baseHeuristic(res.state, relaxSilk) * weight, {
-                      state: res.state,
-                      firstAction: cur.firstAction || { type: 'stitch', axis, start: a, end: b },
-                      g: nextG,
-                      extraSteps: cur.extraSteps,
-                      extraStitches: cur.extraStitches + 1,
-                      lastKind: extinguished ? 'none' : 'stitch',
-                      lastKey: extinguished ? -1 : sKey,
-                      trace: recordTrace ? [...cur.trace, `STITCH(${axis}:${a}-${b})`] : null,
-                    });
-                  }
+            let foldedX = 0;
+            let foldedY = 0;
+            for (let pi = 0; pi < curPleats.length; pi++) {
+              const p = curPleats[pi];
+              if (p.axis === 'x') foldedX += p.end - p.start;
+              else foldedY += p.end - p.start;
+            }
+            for (let si = 0; si < staticPleats.length; si++) {
+              const sp = staticPleats[si];
+              if (cur.lastKind === 'stitch' && sp.sKey <= cur.lastKey) continue;
+              if (cur.lastKind === 'snip' && sp.sKey === cur.lastKey) continue;
+              if ((sp.axis === 'x' ? foldedX : foldedY) + sp.width >= sp.axisSize) continue;
+              let overlaps = false;
+              for (let pi = 0; pi < curPleats.length; pi++) {
+                const p = curPleats[pi];
+                if (p.axis === sp.axis && sp.start < p.end && sp.end > p.start) {
+                  overlaps = true;
+                  break;
                 }
+              }
+              if (overlaps) continue;
+              const res = applyStitchUnchecked(cur.state, sp.axis, sp.start, sp.end);
+              const h = hashState(res.state, info.dynTiles);
+              const ns = scoreOf(nextG, cur.extraStitches + 1);
+              if (ns < (visited.get(h) ?? Infinity)) {
+                const f = nextG + baseHeuristic(res.state, relaxSilk) * weight;
+                if (!approx && f > maxActionsCap) {
+                  hitDepthCap = true;
+                  continue;
+                }
+                visited.set(h, ns);
+                const extinguished = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
+                pushBucket(f, {
+                  state: res.state,
+                  hash: h,
+                  firstAction: cur.firstAction || { type: 'stitch', axis: sp.axis, start: sp.start, end: sp.end },
+                  g: nextG,
+                  extraSteps: cur.extraSteps,
+                  extraStitches: cur.extraStitches + 1,
+                  lastKind: extinguished ? 'none' : 'stitch',
+                  lastKey: extinguished ? -1 : sp.sKey,
+                  parent: recordTrace ? cur : null,
+                  op: recordTrace ? sp.op : null,
+                });
               }
             }
           }
         }
 
         // 2. Snip (+1 action) — canonical ascending order & skip immediate undo without stepping
-        for (const p of cur.state.pleats) {
+        for (let pi = 0; pi < curPleats.length; pi++) {
+          const p = curPleats[pi];
           const sKey = (p.axis === 'x' ? 0 : 1000) + p.start * 32 + p.end;
           if (cur.lastKind === 'stitch' && sKey === cur.lastKey) continue;
           if (cur.lastKind === 'snip' && sKey <= cur.lastKey) continue;
           const res = applySnip(cur.state, p.id);
           if (!res.ok) continue;
-          const h = hashState(res.state);
+          const h = hashState(res.state, info.dynTiles);
           const ns = scoreOf(nextG, cur.extraStitches);
           if (ns < (visited.get(h) ?? Infinity)) {
+            const f = nextG + baseHeuristic(res.state, relaxSilk) * weight;
+            if (!approx && f > maxActionsCap) {
+              hitDepthCap = true;
+              continue;
+            }
             visited.set(h, ns);
             const extinguished = Boolean(res.state.lastEvents?.some((ev) => ev.type === 'extinguish'));
-            pushBucket(nextG + baseHeuristic(res.state, relaxSilk) * weight, {
+            pushBucket(f, {
               state: res.state,
+              hash: h,
               firstAction:
                 cur.firstAction || {
                   type: 'snip',
@@ -2138,7 +2798,8 @@ export function findProgressiveHint(
               extraStitches: cur.extraStitches,
               lastKind: extinguished ? 'none' : 'snip',
               lastKey: extinguished ? -1 : sKey,
-              trace: recordTrace ? [...cur.trace, `SNIP(${p.axis}:${p.start}-${p.end})`] : null,
+              parent: recordTrace ? cur : null,
+              op: recordTrace ? `SNIP(${p.axis}:${p.start}-${p.end})` : null,
             });
           }
         }
@@ -2147,19 +2808,26 @@ export function findProgressiveHint(
         if (cur.extraSteps < effMaxSteps) {
           const stepped = applyStep(cur.state);
           if (stepped.status !== 'lost') {
-            const h = hashState(stepped);
+            const h = hashState(stepped, info.dynTiles);
             const ns = scoreOf(nextG, cur.extraStitches);
             if (ns < (visited.get(h) ?? Infinity)) {
+              const f = nextG + baseHeuristic(stepped, relaxSilk) * weight;
+              if (!approx && f > maxActionsCap) {
+                hitDepthCap = true;
+                continue;
+              }
               visited.set(h, ns);
-              pushBucket(nextG + baseHeuristic(stepped, relaxSilk) * weight, {
+              pushBucket(f, {
                 state: stepped,
+                hash: h,
                 firstAction: cur.firstAction || { type: 'step' },
                 g: nextG,
                 extraSteps: cur.extraSteps + 1,
                 extraStitches: cur.extraStitches,
                 lastKind: 'step',
                 lastKey: -1,
-                trace: recordTrace ? [...cur.trace, 'STEP'] : null,
+                parent: recordTrace ? cur : null,
+                op: recordTrace ? 'STEP' : null,
               });
             }
           }
@@ -2230,7 +2898,7 @@ export function findProgressiveHint(
         effMaxSteps,
         effMaxStitches,
         recordTrace,
-        beamWidth: maxTimeMs >= 4000 || maxTimeMs === 0 ? 200 : 140,
+        beamWidth: maxTimeMs >= 4000 || maxTimeMs === 0 ? 260 : 180,
         deadlineCap: beamDeadline,
       });
       extraExplored += beamSol.explored || 0;
@@ -2239,7 +2907,7 @@ export function findProgressiveHint(
       }
     }
 
-    const polishReserve = recordTrace && bestSol ? 200 : 0;
+    const polishReserve = recordTrace && bestSol ? 420 : 0;
     const rawAstarDeadline =
       totalDeadline !== Infinity && hasPerf
         ? Math.max(performance.now(), totalDeadline - polishReserve)
@@ -2268,7 +2936,7 @@ export function findProgressiveHint(
 
     if (bestSol) {
       if (recordTrace) {
-        bestSol = polishTraceSuffix(searchStart, bestSol, totalDeadline);
+        bestSol = polishTraceSuffix(searchStart, bestSol, info, axes, totalDeadline);
       }
       return {
         ...bestSol,

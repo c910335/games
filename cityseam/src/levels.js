@@ -184,8 +184,8 @@ export const LEVELS = [
     parSteps: 8,
     grid: [
       '####.##',
-      '.t..v##',
-      '##Xt<.#',
+      '.T..v##',
+      '##XT<.#',
       '#######',
     ],
     rivets: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 0], [4, 1]],
@@ -247,9 +247,9 @@ export const LEVELS = [
     parSteps: 7,
     grid: [
       '#######',
-      '.t.T.v#',
+      '.T.t.v#',
       '#####O#',
-      '#####t#',
+      '#####T#',
       '#####X#',
     ],
     staples: [
@@ -521,7 +521,7 @@ export const LEVELS = [
     parSteps: 4,
     grid: [
       '########',
-      '.OOOTM##',
+      '.OOOtM##',
       '########',
       '####M.OX',
       '########',
@@ -704,7 +704,7 @@ export const LEVELS = [
       'S..######',
       '.FFF....#',
       '........#',
-      '>BBtGOOX#',
+      '>BBTGOOX#',
       '........#',
       '.~~~....#',
     ],

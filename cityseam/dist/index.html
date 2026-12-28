@@ -6,7 +6,7 @@
     <title>城市縫合 Cityseam — 3D 微縮城市摺疊解謎</title>
     <meta
       name="description"
-      content="在瀏覽器即開即玩的原創 3D 微縮城市摺疊解謎遊戲！將建築師桌上的紙藝立體城市像圖紙一樣打褶縫合、定格街區時間與紅綠燈，支援鍵鼠、遊戲手把與手機觸控，內含 5 大城區 30 道精雕關卡、紅綠燈定格、地鐵轉乘、每日街區、3D 所見即所得規劃工坊與中英日三語。"
+      content="在瀏覽器即開即玩的原創 3D 微縮城市摺疊解謎遊戲！將建築師桌上的紙藝立體城市像圖紙一樣打摺縫合、定格街區時間與紅綠燈，支援鍵鼠、遊戲手把與手機觸控，內含 5 大城區 30 道精雕關卡、紅綠燈定格、捷運轉乘、每日街區、3D 所見即所得規劃室與中英日三語。"
     />
     <meta name="theme-color" content="#d99a32" />
     <link
@@ -21,7 +21,7 @@
     <meta property="og:title" content="城市縫合 Cityseam — 3D 微縮城市摺疊解謎" />
     <meta
       property="og:description"
-      content="零反應門檻的原創 3D 微縮城市摺疊解謎！用縫線把紙藝街區摺疊接軌、凍結紅綠燈與時間，支援鍵鼠、手把與手機觸控，內含 5 大城區 30 關、地鐵轉乘、每日街區、3D 規劃工坊與中英日三語。"
+      content="零反應門檻的原創 3D 微縮城市摺疊解謎！用縫線把紙藝街區摺疊接軌、凍結紅綠燈與時間，支援鍵鼠、手把與手機觸控，內含 5 大城區 30 關、捷運轉乘、每日街區、3D 規劃室與中英日三語。"
     />
     <meta property="og:image" content="./og-cityseam.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -33,12 +33,12 @@
     <meta name="twitter:title" content="城市縫合 Cityseam — 3D 微縮城市摺疊解謎" />
     <meta
       name="twitter:description"
-      content="零反應門檻的原創 3D 微縮城市摺疊解謎！用縫線把紙藝街區摺疊接軌、凍結紅綠燈與時間，支援鍵鼠、手把與手機觸控，內含 5 大城區 30 關、地鐵轉乘、每日街區、3D 規劃工坊與中英日三語。"
+      content="零反應門檻的原創 3D 微縮城市摺疊解謎！用縫線把紙藝街區摺疊接軌、凍結紅綠燈與時間，支援鍵鼠、手把與手機觸控，內含 5 大城區 30 關、捷運轉乘、每日街區、3D 規劃室與中英日三語。"
     />
     <meta name="twitter:image" content="./og-cityseam.jpg" />
-    <script type="module" crossorigin src="./assets/index-X9l32gAc.js"></script>
+    <script type="module" crossorigin src="./assets/index-BshWFQRn.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-vendor-Cq_VfqQP.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-D5x6vv9Y.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BXiyG5TR.css">
   </head>
   <body>
     <div id="app">
@@ -50,7 +50,7 @@
         <header class="hud-top">
           <div class="hud-level-nav">
             <button type="button" id="btn-prev-level" class="craft-btn level-nav-btn" aria-label="上一關" title="上一關"><span class="nav-kbd hidden" id="kbd-prev" aria-hidden="true">LB</span><span aria-hidden="true">‹</span></button>
-            <div id="hud-level-card" class="hud-level-card" title="點擊切換提示列">
+            <div id="hud-level-card" class="hud-level-card" title="點選切換提示列">
               <div class="hud-level-meta">
                 <span id="hud-chapter" class="hud-chapter">Ch.1 晨光老街</span>
                 <span id="hud-level-id" class="hud-badge">1-1</span>
@@ -71,14 +71,14 @@
               <span id="lbl-back-studio">編輯</span>
             </button>
             <button type="button" id="btn-hint" class="craft-btn small-btn hint-btn" title="Hint (H)">? 提示</button>
-            <button type="button" id="btn-levels" class="craft-btn small-btn">關卡</button>
+            <button type="button" id="btn-levels" class="craft-btn small-btn">城區</button>
             <button type="button" id="btn-menu" class="craft-btn small-btn" command="show-modal" commandfor="menu-dialog">選單</button>
           </div>
         </header>
 
         <!-- Upper Banners: Active Pleat Chips (safely AWAY from bottom Step button!) + Tip + Inspector + Toast -->
         <div class="hud-banners">
-          <div id="active-pleats-bar" class="pleats-bar hidden" aria-label="已縫合的皺褶"></div>
+          <div id="active-pleats-bar" class="pleats-bar hidden" aria-label="已縫合的街區摺痕"></div>
           <p id="hud-tip" class="tip-banner"></p>
           <p id="hud-inspector" class="inspector-pill hidden" role="status" aria-live="polite"></p>
           <p id="hud-toast" class="toast-banner hidden" role="status" aria-live="polite"></p>
@@ -89,7 +89,7 @@
           <footer class="hud-dock" aria-label="操作列">
             <button type="button" id="btn-undo" class="dock-btn" title="Undo (Z)">
               <span class="dock-icon" aria-hidden="true">↺</span>
-              <span id="lbl-undo">撤銷</span>
+              <span id="lbl-undo">復原</span>
               <kbd id="kbd-undo" class="dock-kbd" aria-hidden="true">Z</kbd>
             </button>
             <button type="button" id="btn-redo" class="dock-btn dock-btn--compact hidden" title="Redo (Shift+Z)">
@@ -113,7 +113,7 @@
             </button>
             <button type="button" id="btn-reset" class="dock-btn" title="Reset (R)">
               <svg class="dock-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-              <span id="lbl-reset">重置</span>
+              <span id="lbl-reset">重設</span>
               <kbd id="kbd-reset" class="dock-kbd" aria-hidden="true">R</kbd>
             </button>
           </footer>
@@ -149,7 +149,7 @@
           </div>
 
           <div class="title-progress-bar">
-            <span id="title-progress" class="progress-text">已通關 0/30・★ 完美 0/30</span>
+            <span id="title-progress" class="progress-text">已過關 0/30・★ 完美 0/30</span>
             <button type="button" id="primary-play-btn" class="craft-btn primary-btn" autofocus>開始縫合</button>
           </div>
 
@@ -182,7 +182,7 @@
             </div>
           </div>
           <div class="result-actions">
-            <button type="button" id="res-undo-btn" class="craft-btn primary-btn hidden">撤銷一步 (Z)</button>
+            <button type="button" id="res-undo-btn" class="craft-btn primary-btn hidden">復原一步 (Z)</button>
             <button type="button" id="res-next-btn" class="craft-btn primary-btn hidden">下一關 →</button>
             <button type="button" id="res-share-daily-btn" class="craft-btn primary-btn hidden">分享今日戰績</button>
             <button type="button" id="res-share-custom-btn" class="craft-btn primary-btn hidden">分享關卡</button>
@@ -268,7 +268,7 @@
           <a id="dialog-hub-link" class="craft-btn small-btn" href="../">返回遊戲倉庫</a>
           <div class="dialog-footer-actions">
             <button type="submit" value="levels" id="btn-dialog-levels" class="craft-btn small-btn hidden">返回城區選擇</button>
-            <button type="submit" value="restart" id="btn-dialog-restart" class="craft-btn small-btn danger-btn hidden">重置本關</button>
+            <button type="submit" value="restart" id="btn-dialog-restart" class="craft-btn small-btn danger-btn hidden">重設本關</button>
             <button type="submit" value="close" id="btn-dialog-close" class="craft-btn primary-btn" autofocus>繼續遊玩</button>
           </div>
         </form>
@@ -341,7 +341,7 @@
           <div class="studio-top-actions">
             <button type="button" id="studio-undo-btn" class="craft-btn small-btn" title="Undo (Ctrl+Z)" disabled>↺</button>
             <button type="button" id="studio-redo-btn" class="craft-btn small-btn" title="Redo (Ctrl+Y)" disabled>↻</button>
-            <button type="button" id="studio-fold-btn" class="craft-btn small-btn" title="預設縫褶模式">預設褶</button>
+            <button type="button" id="studio-fold-btn" class="craft-btn small-btn" title="預設摺模式">預設摺</button>
             <button type="button" id="studio-drafts-btn" class="craft-btn small-btn">草稿匣</button>
             <button type="button" id="studio-sol-btn" class="craft-btn small-btn">示範解法</button>
             <button type="button" id="studio-clear-btn" class="craft-btn small-btn">清空</button>
@@ -359,7 +359,7 @@
         <div class="hud-bottom studio-bottom">
           <div class="studio-palette-wrap">
             <div id="studio-cat-tabs" class="studio-cat-tabs" role="tablist" aria-label="元件分類"></div>
-            <div id="studio-palette" class="studio-palette" role="toolbar" aria-label="工坊畫筆"></div>
+            <div id="studio-palette" class="studio-palette" role="toolbar" aria-label="規劃室畫筆"></div>
           </div>
           <p id="studio-input-hint" class="input-hint-bar hidden" aria-hidden="true"></p>
         </div>

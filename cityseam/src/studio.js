@@ -1040,11 +1040,11 @@ export class TapestryStudio3D {
       return;
     }
     if (v.missing === 'traveler') {
-      this.verifyBadgeEl.textContent = dict.studioBadgeNoHero || '✕ 缺旅人';
+      this.verifyBadgeEl.textContent = dict.studioBadgeNoHero || '✕ 缺行人';
       this.verifyBadgeEl.className = 'studio-verify-badge bad';
       this.verifyBadgeEl.title = '';
     } else if (v.missing === 'goal') {
-      this.verifyBadgeEl.textContent = dict.studioBadgeNoGoal || '✕ 缺終點';
+      this.verifyBadgeEl.textContent = dict.studioBadgeNoGoal || '✕ 缺車站';
       this.verifyBadgeEl.className = 'studio-verify-badge bad';
       this.verifyBadgeEl.title = '';
     } else if (!v.solvable) {
@@ -1054,7 +1054,7 @@ export class TapestryStudio3D {
       this.verifyBadgeEl.className = 'studio-verify-badge bad';
       this.verifyBadgeEl.title = '';
     } else if (v.noStitch?.wonWithoutStitch) {
-      this.verifyBadgeEl.textContent = dict.studioBadgeCheese || '⚠ 可 0 折通關';
+      this.verifyBadgeEl.textContent = dict.studioBadgeCheese || '⚠ 可 0 摺過關';
       this.verifyBadgeEl.className = 'studio-verify-badge warn';
       this.verifyBadgeEl.title = '';
     } else {
@@ -1063,12 +1063,12 @@ export class TapestryStudio3D {
         this.verifyBadgeEl.textContent = dict.studioBadgeProvenFmt
           ? dict.studioBadgeProvenFmt(totalAct)
           : `✓ 自證 ${totalAct} 操作`;
-        this.verifyBadgeEl.title = dict.studioBadgeProvenTitle || '已由玩家親自通關驗證（分享連結會自動附帶通關路徑）';
+        this.verifyBadgeEl.title = dict.studioBadgeProvenTitle || '已由玩家親自過關驗證（分享連結會自動附帶過關路徑）';
       } else if (v.approximate) {
         this.verifyBadgeEl.textContent = dict.studioBadgeApproxFmt
           ? dict.studioBadgeApproxFmt(totalAct)
           : `✓ ~${totalAct} 操作`;
-        this.verifyBadgeEl.title = dict.studioBadgeApproxTitle || '已找到可行解（盤面極複雜，非保證全域最少）';
+        this.verifyBadgeEl.title = dict.studioBadgeApproxTitle || '已找到合法解（盤面極複雜，可能仍有更少操作解法）';
       } else {
         this.verifyBadgeEl.textContent = dict.studioBadgeOkFmt
           ? dict.studioBadgeOkFmt(totalAct, v.minStitches, v.minSnips || 0, v.minSteps)
@@ -1230,7 +1230,7 @@ export class TapestryStudio3D {
     const code = encodeCustomLevel(def);
     const shareUrl = `${window.location.origin}${window.location.pathname}#custom=${code}`;
     window.history.replaceState(null, '', `#custom=${code}`);
-    const warnSuffix = v.noStitch?.wonWithoutStitch ? ` (${dict.studioBadgeCheese || '⚠ 0 折可過'})` : '';
+    const warnSuffix = v.noStitch?.wonWithoutStitch ? ` (${dict.studioBadgeCheese || '⚠ 0 摺可過'})` : '';
     const parLabel = !def.parOptimal ? `~${def.parActions}` : `${def.parActions}`;
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(shareUrl).then(
