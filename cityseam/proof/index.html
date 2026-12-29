@@ -6,7 +6,7 @@
     <title>城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明</title>
     <meta
       name="description"
-      content="《城市縫合 Cityseam》推廣至任意 W × H 盤面的完整計算複雜度三分圖譜證明（P / NP-complete / PSPACE-complete），含中英雙語全文、原創化約圖解與引擎驗證。"
+      content="《城市縫合 Cityseam》推廣至任意 W × H 盤面的五個核心機制片段計算複雜度分層證明（P / NP-complete / PSPACE-complete），含中英雙語全文、原創化約圖解與公開重現驗證套件。"
     />
     <meta name="theme-color" content="#d99a32" />
     <link
@@ -21,18 +21,18 @@
     <meta property="og:title" content="城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明" />
     <meta
       property="og:description"
-      content="完整刻畫《城市縫合 Cityseam》一般化盤面的計算複雜度三分圖譜：單縫線推箱 PSPACE-complete（NCL）、多站捷運與水火木障 NP-complete、純靜態與固定站數捷運屬於 P。"
+      content="刻畫《城市縫合 Cityseam》一般化盤面五個核心機制片段之計算複雜度分層（P / NP-complete / PSPACE-complete）：單縫線推箱 PSPACE-complete（NCL）、多站捷運與水火木障 NP-complete、純靜態與固定站數捷運屬於 P。"
     />
     <meta property="og:image" content="./assets/og-cityseam-proof.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="城市縫合 Cityseam 盤面可解性之 PSPACE-Completeness 與三分複雜度圖譜證明" />
+    <meta property="og:image:alt" content="城市縫合 Cityseam 盤面可解性之 PSPACE-Completeness 與核心機制複雜度分層證明" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明" />
     <meta
       name="twitter:description"
-      content="完整刻畫《城市縫合 Cityseam》一般化盤面的 P / NP-complete / PSPACE-complete 計算複雜度三分圖譜（中英雙語論文與向量圖解）。"
+      content="刻畫《城市縫合 Cityseam》一般化盤面五個核心機制片段之 P / NP-complete / PSPACE-complete 計算複雜度分層（中英雙語論文、向量圖解與重現驗證套件）。"
     />
     <meta name="twitter:image" content="./assets/og-cityseam-proof.png" />
 
@@ -134,27 +134,28 @@
 <ul>
 <li><strong>縫線數</strong>：$S = 1$（全場同時至多維持 $1$ 條摺痕）</li>
 <li><strong>實體</strong>：$1$ 名行人（Commuter，遊戲中稱市民行人）＋ 若干可推動貨箱（Crate）</li>
-<li><strong>地形</strong>：平地（<code>.</code>）、牆壁（<code>#</code>）、四向箭頭（<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>）、鐘樓車站終點（<code>X</code>）、地基鋼樁（Foundation Pile）</li>
+<li><strong>地形</strong>：平地（<code>.</code>）、牆壁（<code>#</code>）、四向箭頭（<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>）、鐘樓車站終點（<code>X</code>）</li>
+<li><strong>格子鎖定</strong>：地基鋼樁（Foundation Pile）</li>
 </ul>
 <p>整個化約構造<strong>完全不需要</strong>掃街車、宅配車、感應墊、平交道柵欄、斷橋坑、運河／火場／木障、紅綠燈、捷運、滑行道、單軸高架鋼樑或初始摺痕，甚至<strong>不包含任何致死機制</strong>。</p>
 </div>
 <hr />
 <h2 id="zh-h2-1" data-toc-label="摘要（Abstract）">摘要（Abstract）</h2>
-<p><strong>Cityseam（城市縫合）</strong> [Cityseam] 是一款以「<strong>網格縫合摺疊（Seam Folding）</strong>」為核心機制的單人益智遊戲：玩家可將棋盤上連續 $1$ 或 $2$ 條直欄或橫列收摺至表面之下，藉此拼接原本不相鄰的街區，並將摺入其中的實體凍結於時間之中。本文完整刻畫該遊戲推廣至任意 $W \times H$ 盤面後的計算複雜度三分圖譜（Complexity Trichotomy）：</p>
+<p><strong>Cityseam（城市縫合）</strong> [Cityseam] 是一款以「<strong>網格縫合摺疊（Seam Folding）</strong>」為核心機制的單人益智遊戲：玩家可將棋盤上連續 $1$ 或 $2$ 條直欄或橫列收摺至表面之下，藉此拼接原本不相鄰的街區，並將摺入其中的實體凍結於時間之中。本文針對該遊戲推廣至任意 $W \times H$ 盤面後的五個核心機制片段，建立其計算複雜度分層圖譜（在 $\mathbf{P} \neq \mathbf{NP}$ 且 $\mathbf{NP} \neq \mathbf{PSPACE}$ 假設下呈現三層嚴格分界）：</p>
 <ol>
 <li><strong>PSPACE-complete（定理 1–2）</strong>：一般化 Cityseam 的可解性屬於 $\mathbf{PSPACE}$；且即使僅動用 $1$ 條縫線、$1$ 名行人、可推貨箱、方向箭頭、牆壁與地基鋼樁（不含感應墊、平交道柵欄或致死格），即可自非確定性約束邏輯（NCL）化約證得 <strong>PSPACE-complete</strong>。</li>
 <li><strong>多項式時間 $\mathbf{P}$（定理 3）</strong>：移除所有跨步持久狀態（單行人＋純靜態地形，即使縫線數 $S$ 不限；或再加捷運站 <code>M</code> 但限制「固定縫線數 $S = O(1)$」或「固定捷運站數 $|M| = O(1)$，包含原遊戲至多 $2$ 座之限制」）時，可解性退化至 $\mathbf{P}$。</li>
-<li><strong>NP-complete（定理 4–5）</strong>：在單行人且<strong>完全不含推箱</strong>的條件下，分別以兩條獨立機制精確落在 <strong>NP-complete</strong>——(i) 靜態地形＋<strong>推廣至任意座數之捷運站 <code>M</code>（列優先配對且縫線數 $S$ 不限）</strong>可自頂點覆蓋（Vertex Cover）化約；(ii) 靜態地形＋<strong>運河／火場／木障（單縫線 $S = 1$）</strong>可自平面單調 3-SAT（Planar Monotone 3-SAT）化約。最後亦指出完全移除地基鋼樁後的作弊向量與開放問題。</li>
+<li><strong>NP-complete（定理 4–5）</strong>：在單行人且<strong>完全不含推箱</strong>的條件下，分別以兩條獨立機制精確落在 <strong>NP-complete</strong>——(i) 靜態地形＋<strong>推廣至任意座數之捷運站 <code>M</code>（列優先配對且縫線數 $S$ 不限）</strong>可自頂點覆蓋（Vertex Cover）化約；(ii) 靜態地形＋<strong>運河／火場／木障（單縫線 $S = 1$）</strong>可自平面單調 3-SAT（Planar Monotone 3-SAT）化約。最後亦明列尚未分類之其餘機制片段，並指出完全移除地基鋼樁後的作弊向量與開放問題。</li>
 </ol>
 <hr />
 <h2 id="zh-h2-2" data-toc-label="1. 形式化模型與問題定義">1. 形式化模型與問題定義</h2>
-<p>為使本文完全自足，以下給出 Cityseam 推廣至任意 $W \times H$ 網格的精確規則定義：</p>
+<p>以下給出 Cityseam 推廣至任意 $W \times H$ 網格的形式化規則定義（包含定理 2–5 所涉片段之逐格精確語意，以及足以支撐定理 1 多項式空間上界之完整遊戲其餘元素摘要）：</p>
 <h3 id="zh-h3-3" data-toc-label="1.1 盤面組態（Configuration）">1.1 盤面組態（Configuration）</h3>
 <p>一個 Cityseam 實例由 $W \times H$ 網格（欄 $x \in \{0, \dots, W-1\}$、列 $y \in \{0, \dots, H-1\}$）、縫線上限 $S \ge 1$、合法初始摺痕集合 $P_0$（滿足第 1.2 節之縫合合法條件）、以及位於可通行非致死格上之初始實體清單 $E_0$ 組成。</p>
 <ul>
 <li><strong>地形集合</strong>：每格具有一個地形類型（極簡子集含平地 <code>.</code>、牆壁 <code>#</code>、四向箭頭 <code>^ v &lt; &gt;</code>、終點 <code>X</code>；完整規則另含斷橋坑 <code>O</code>、運河水池 <code>~</code>、街區火場 <code>F</code>、木障 <code>B</code>、感應墊 <code>S</code>、平交道柵欄 <code>G</code>、滑行道 <code>=</code>、紅綠燈 <code>T</code>/<code>t</code>、捷運 <code>M</code>），以及可選的靜態鎖定標記：<strong>地基鋼樁（Foundation Pile）</strong>（同時鎖死該格所屬之直欄與橫列）或<strong>高架鋼樑（Rail Girder）</strong>（僅鎖死直向或橫向之一軸）。</li>
 <li><strong>實體</strong>：每個實體具類型（<code>Commuter</code> 行人、<code>Crate</code> 貨箱，完整規則另有自動掃街車與宅配車）、整數座標 $(x, y)$ 及朝向 $d \in \{\text{N}, \text{S}, \text{E}, \text{W}\}$。</li>
-<li><strong>摺痕（Pleats）</strong>：一條摺痕記為 $(\text{axis}, a, b)$，其中 $\text{axis} \in \{x, y\}$、$0 \le a &lt; b$（且當 $\text{axis}=x$ 時 $b \le W$，當 $\text{axis}=y$ 時 $b \le H$），寬度 $b - a \in \{1, 2\}$（最大摺疊寬度固定為 $2$）。摺痕涵蓋所有索引 $i \in [a, b)$；未被任何同軸摺痕涵蓋的索引稱為<strong>活躍（active）</strong>索引。一格 $(x, y)$ 為活躍格，當且僅當 $x$ 與 $y$ 皆為活躍索引。</li>
+<li><strong>摺痕（Seam Folds）</strong>：一條摺痕記為 $(\text{axis}, a, b)$，其中 $\text{axis} \in \{x, y\}$、$0 \le a &lt; b$（且當 $\text{axis}=x$ 時 $b \le W$，當 $\text{axis}=y$ 時 $b \le H$），寬度 $b - a \in \{1, 2\}$（最大摺疊寬度固定為 $2$）。摺痕涵蓋所有索引 $i \in [a, b)$；未被任何同軸摺痕涵蓋的索引稱為<strong>活躍（active）</strong>索引。一格 $(x, y)$ 為活躍格，當且僅當 $x$ 與 $y$ 皆為活躍索引。</li>
 </ul>
 <h3 id="zh-h3-4" data-toc-label="1.2 合法操作與單步演化">1.2 合法操作與單步演化</h3>
 <p>在遊戲狀態為進行中（非勝利亦非落敗）時，玩家可任意順序執行三種操作：</p>
@@ -176,9 +177,15 @@
 <li><strong>箭頭轉向</strong>：本步移動結束後，若行人落腳於箭頭格（<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>）（包含原地反彈停於箭頭格之情況），其朝向立即重設為該箭頭方向；貨箱不受箭頭影響。</li>
 <li><strong>進階機制補充規則（供第 4 節定理 3–5 使用）</strong>：
 <ul>
-<li><strong>滑行道（<code>=</code>）</strong>：行人踏入活躍 <code>=</code> 格後，於同一步沿當前朝向連續滑行過所有相鄰活躍 <code>=</code> 格，直到落於第一個非 <code>=</code> 格（或於下一個活躍格受牆壁／邊界阻擋時停於最後一格 <code>=</code>）。</li>
+<li><strong>滑行道（<code>=</code>）</strong>：行人踏入活躍 <code>=</code> 格後，於同一步沿當前朝向連續滑行過所有相鄰活躍 <code>=</code> 格，直到落於第一個非 <code>=</code> 格（或於下一個活躍格受阻擋時停於最後一格 <code>=</code>——於定理 3 片段中阻擋格僅為牆壁 <code>#</code> 或棋盤邊界；於完整遊戲中另包含木障 <code>B</code>、關閉之柵欄 <code>G</code>、阻擋態紅綠燈 <code>T</code>、上鎖之終點 <code>X</code>、貨箱或其他非致死固體實體）。</li>
 <li><strong>捷運站（<code>M</code>）</strong>：行人於本步<strong>移動踏入</strong>（須有位移）一個活躍捷運站 $(x, y)$ 時，系統依<strong>列優先順序（row-major order，即由上而下、同列由左而右）</strong>搜尋場上第一個異於 $(x, y)$ 之活躍捷運站 $(x', y')$；若存在且無阻擋實體，行人於同一步直接瞬移至 $(x', y')$（朝向不變）；若不存在其他活躍捷運站，則留在 $(x, y)$ 不瞬移。（註：原遊戲主線關卡與規劃室編輯器限制全場至多 $2$ 座配對捷運站；本文一般化模型依底層模擬規則自然推廣至任意座數，並於第 4 節定理 3 與定理 4 嚴格區分「固定站數 $|M| = O(1)$（含原遊戲 $\le 2$ 座）」與「不限站數」兩種情形。）</li>
 <li><strong>運河水池（<code>~</code>）、街區火場（<code>F</code>）與木質路障（<code>B</code>）</strong>：木質路障（木障）為不可通行牆壁，火與水對行人皆為致死格。每次<strong>推進一步</strong>於實體移動結束後，所有與活躍火格正交相鄰的活躍木障同步點燃為火格（<code>B -&gt; F</code>）；緊接著於<strong>同一步結尾</strong>，所有與活躍水格正交相鄰的活躍火格立即撲滅為可通行平地（<code>F -&gt; .</code>）。此外，每當執行<strong>縫合</strong>或<strong>剪線</strong>時，亦會立刻觸發相鄰水格撲滅火格（<code>F -&gt; .</code>），但不會點燃木障。</li>
+</ul></li>
+<li><strong>完整遊戲其餘機制之形式化摘要（使第 2 節定理 1 完全自足）</strong>：
+<ul>
+<li><strong>自動掃街車（Sweeper）、失控宅配車（Express Van）與完整規則貨箱阻擋</strong>：掃街車與宅配車與活躍行人同步前進 $1$ 格、遇阻擋格（牆壁、木障、關閉之柵欄、阻擋態紅綠燈、致死地形［斷橋坑／運河／火場］、其他固體實體或邊界）反彈掉頭並於同一步嘗試退 $1$ 格、踏上箭頭轉向、不觸發滑行道與捷運瞬移；完整規則中<strong>貨箱</strong>受推時亦受完全相同之阻擋格清單限制（牆壁 <code>#</code>、木障 <code>B</code>、關閉柵欄 <code>G</code>、阻擋態紅綠燈 <code>T</code>、致死地形［<code>O</code>／<code>~</code>／<code>F</code>］、其他實體與活躍邊界）。多名活躍移動實體間的同格與對穿衝突以確定性固定點迭代消解（至多 $O(E)$ 輪、每輪 $O(E^2)$，確保多項式時間）；惟<strong>行人與宅配車於落腳格重合、滑行路徑相遇或相向對穿時立即判定落敗（<code>lost</code>）</strong>。</li>
+<li><strong>感應墊（<code>S</code>）、平交道柵欄（<code>G</code>）與車站上鎖</strong>：定義布林量 $\text{doorsOpen}$ 為「場上所有感應墊皆被任一實體（含凍結於摺痕內之實體）壓住」。單步預演採兩階段判定：先依當前 $\text{doorsOpen}$ 計算各實體位移（開啟時 <code>G</code> 可通行，關閉時 <code>G</code> 為阻擋牆）；若位移後壓墊結果使 $\text{doorsOpen}$ 改變，則以新狀態重算本步（若開閘導致壓墊實體自行離墊則退回原階段），步驟結尾依最終位置更新 $\text{doorsOpen}$。此外，若盤面含感應墊且不含柵欄，終點格 <code>X</code> 預設處於上鎖狀態（亦可由關卡定義顯式指定）；當 <code>X</code> 上鎖且 $\text{doorsOpen}$ 為假時，<code>X</code> 對行人亦為不可通行之阻擋格。</li>
+<li><strong>紅綠燈（<code>T</code> / <code>t</code>）</strong>：活躍紅綠燈採「步後翻轉」語意——推進移動階段中 <code>T</code> 視為阻擋格（即將翻紅）、<code>t</code> 視為可通行格（即將翻綠）；於實體移動與火水更新結束後，場上所有<strong>活躍</strong>紅綠燈同步翻轉（<code>T &lt;-&gt; t</code>），<strong>直接改寫於格子地形本身而不需任何隱藏全域計時器</strong>；被摺入之紅綠燈則凍結不切換。</li>
 </ul></li>
 </ul></li>
 </ol>
@@ -192,8 +199,8 @@
 <p><strong>定理 1</strong>：$\text{CITYSEAM-SOLVABILITY} \in \mathbf{PSPACE}$。</p>
 <p><strong>證明</strong>：設輸入實例之編碼長度為 $N$（含 $W, H$ 及實體數 $E$，皆滿足 $W, H, E \le N$）。在完整 Cityseam 規則下，任意時刻的組態 $C$ 可由以下資料精確編碼：</p>
 <ol>
-<li><strong>盤面地形</strong>：$W \times H$ 格，每格地形取自有限常數大小之字母表，占 $O(WH)$ bits。</li>
-<li><strong>實體清單</strong>：$E$ 個實體各自記錄種類、座標 $(x, y)$ 與朝向 $d$，占 $O(E \log(WH))$ bits。</li>
+<li><strong>盤面地形</strong>：$W \times H$ 格，每格地形取自有限常數大小之字母表（已完整涵蓋紅綠燈 <code>T</code>/<code>t</code> 逐步切換與木障／火場／平地變化，不存在額外隱藏計時器），占 $O(WH)$ bits。</li>
+<li><strong>實體清單</strong>：$E$ 個實體（含行人、貨箱、掃街車與宅配車）各自記錄種類、座標 $(x, y)$ 與朝向 $d$，占 $O(E \log(WH))$ bits。</li>
 <li><strong>活躍摺痕集合</strong>：無論輸入縫線上限 $S$ 多大（即便 $S$ 以二進位編碼），由於同軸摺痕互不重疊且每條寬度至少為 $1$，場上同時至多只會有 $W + H$ 條摺痕，每條以 $(\text{axis}, a, b)$ 編碼，共占 $O((W+H)\log(W+H))$ bits。</li>
 <li><strong>遊戲進行狀態</strong>：顯式記錄當前狀態 $\text{status} \in \{\text{playing}, \text{won}, \text{lost}\}$（因完整規則中與宅配車對撞等落敗事件於單步轉移中判定），占 $O(1)$ bits；平交道柵欄開啟狀態則直接由實體與感應墊座標決定。</li>
 </ol>
@@ -210,7 +217,7 @@
 <p>與經典推箱子遊戲 Sokoban [Culberson 1998] 以及「單一代理人穿行於有狀態局部元件（stateful gadgets）網路」的通用運動規劃框架 [Demaine et al. 2018] 相似，我們將透過貨箱實作局部可寫記憶元件，並以單欄摺疊提供決策控制，完成自 NCL 的多項式時間化約。</p>
 <p><strong>定理 2</strong>：即使限制輸入僅含 $S = 1$ 條縫線、$1$ 名行人、若干貨箱、平地 <code>.</code>、牆壁 <code>#</code>、四向箭頭 <code>^ v &lt; &gt;</code>、終點 <code>X</code> 與地基鋼樁，<code>CITYSEAM-SOLVABILITY</code> 仍為 <strong>PSPACE-hard</strong>。</p>
 <h3 id="zh-h3-8" data-toc-label="3.1 來源問題：Nondeterministic Constraint Logic (NCL)">3.1 來源問題：Nondeterministic Constraint Logic (NCL)</h3>
-<p>我們自 <strong>Nondeterministic Constraint Logic (NCL)</strong> 的邊翻轉可達問題（Configuration-to-Edge Reachability）進行多項式時間化約，該問題已由 Hearn 與 Demaine 證明為 PSPACE-complete [Hearn &amp; Demaine 2005, 2009]：</p>
+<p>我們自 <strong>Nondeterministic Constraint Logic (NCL)</strong> 的邊翻轉可達問題（Configuration-to-Edge Reachability）進行多項式時間化約，該問題即便限制於平面、簡單、3-正則且僅含 AND／OR 頂點之標準形（Planar Restricted NCL），亦已由 Hearn 與 Demaine 證明為 PSPACE-complete [Hearn &amp; Demaine 2005, §3, Theorems 5, 9, and 12; 2009, Ch. 5]（註：後文 <code>EDGE(e)</code> 的測試與推箱條件係依端點各自接線，故即便將邊權推廣為依端點定義之 $w(e, u), w(e, v)$［紅藍異色端點］或放寬為無自環多重圖［平行邊］亦可直接支援）：</p>
 <ul>
 <li><strong>輸入</strong>：一個<strong>簡單</strong> 3-正則無向圖 $G = (V, E)$（無自環亦無多重邊）、一組<strong>合法</strong>初始邊定向 $\sigma_0$、以及指定目標邊 $e^* = (u^*, v^*) \in E$（初始時 $e^*$ 指向 $u^*$）。
 <ul>
@@ -242,6 +249,7 @@
 <li><strong>$y_i + 1$（鎖死欄 $c_i - 1$ 之垂直入口通道）</strong>：$(c_i - 1, y_i + 1)$ 為 <code>.</code>，其餘所有欄位全為 <code>#</code>。</li>
 <li><strong>$y_i + 2$（自右區西向輸入線）</strong>：$x &lt; c_i - 1$ 全為 <code>#</code>；$(c_i - 1, y_i + 2)$ 為 <code>^</code>；$x \ge c_i$ 為平地 <code>.</code>。</li>
 <li><strong>$y_i + 3$（實牆隔板列）</strong>：所有欄位全為 <code>#</code>。</li>
+<li><strong>左區下方補牆（$x \le 3K + 1,\; y &gt; 6K$）</strong>：所有格子一律填滿實牆 <code>#</code>，確保任一合法摺痕 $(x, c_i, c_i+1)$ 在左區全部 6 列帶以外皆毫無作用。</li>
 </ul></li>
 <li><strong>右區（$x \ge 3K + 2$）</strong>：放置所有邊元件 <code>EDGE(e)</code>、終點 <code>X</code> 與正交導線路由網。</li>
 </ul>
@@ -279,7 +287,14 @@
 </ol>
 <hr />
 <h3 id="zh-h3-10" data-toc-label="3.3 元件二：7×6 無斷橋坑單貨箱邊元件 EDGE(e)">3.3 元件二：$7 \times 6$ 無斷橋坑單貨箱邊元件 <code>EDGE(e)</code></h3>
-<p>對每條 NCL 邊 $e = (u, v) \in E$，在完全鎖死的右區配置一個 $7 \times 6$ 區塊與 $1$ 個貨箱 $B_e$（五個水平對外出入口 <code>(0,1)</code>, <code>(0,2)</code>, <code>(6,2)</code>, <code>(6,3)</code>, <code>(0,4)</code> 與其相連格 <code>(1,4)</code> 皆為暢通平地 <code>.</code>，與外部導線直連）。貨箱的合法位置構成 L 型三格：</p>
+<p>對每條 NCL 邊 $e = (u, v) \in E$，在完全鎖死的右區配置一個 $7 \times 6$ 區塊與 $1$ 個貨箱 $B_e$（五個水平對外出入口 <code>(0,1)</code>, <code>(0,2)</code>, <code>(6,2)</code>, <code>(6,3)</code>, <code>(0,4)</code> 與其相連格 <code>(1,4)</code> 皆為暢通平地 <code>.</code>，與外部導線直連）。其規範性逐格靜態地形（列 $y = 0 \dots 5$、欄 $x = 0 \dots 6$）如下：</p>
+<pre><code>y=0:  # # ^ ^ v # #
+y=1:  . &gt; v . v # #
+y=2:  . &gt; . ^ . &lt; .    ([U]=(2,2), [M]=(4,2))
+y=3:  # # # # &gt; &gt; .
+y=4:  . . &lt; &gt; . # #    ([V]=(4,4))
+y=5:  # # # ^ ^ # #</code></pre>
+<p>貨箱的合法停駐位置構成 L 型三格：</p>
 <ul>
 <li><strong><code>[U] = (2, 2)</code></strong>：表示邊 $e$ 指向頂點 $u$；</li>
 <li><strong><code>[M] = (4, 2)</code></strong>：中繼過渡態（對 $u, v$ 皆貢獻權重 $0$）；</li>
@@ -302,7 +317,7 @@
 </figure>
 <p><strong>引理 2（邊元件封閉性與精確轉移引理）</strong>：假設行人由 <code>EDGE(e)</code> 的六個單向入口之一進入且 $B_e \in \{[U], [M], [V]\}$。在右區 $100\%$ 鎖死的前提下：</p>
 <ol>
-<li>行人於元件內的運動完全具確定性，且離開時 $B_e$ 仍必位於 $\{[U], [M], [V]\}$（絕不被推出元件外，亦絕不滯留於 <code>(3,2)</code> 或 <code>(4,3)</code>）。</li>
+<li>行人於元件內的運動完全具確定性，且離開元件時 $B_e$ 必仍位於 $\{[U], [M], [V]\}$（絕不被推出元件外；推箱第 $1$ 步使 $B_e$ 短暫停留於 <code>(3,2)</code> 或 <code>(4,3)</code> 後，行人於次一步必確定性地將 $B_e$ 推至 <code>[U]</code>、<code>[M]</code> 或 <code>[V]</code> 並離開）。</li>
 <li>所有 $6 \times 3 = 18$ 種「入口 × 貨箱位置」之演化結果嚴格符合下表：</li>
 </ol>
 <div class="table-scroll">
@@ -351,21 +366,22 @@
   </button>
   <figcaption>NCL 頂點接線與主迴廊架構圖（第 3.4 節：所有非勝利釋放與入站通道皆安全匯回主迴廊）</figcaption>
 </figure>
-<p><strong>引理 3（多項式面積正交繞線引理）</strong>：上述導線網路可於 $O(|E|) \times O(|E|)$ 網格內以多項式時間完成無衝突繞線，且不需任何平面化轉換或額外交叉元件。</p>
-<p><strong>證明</strong>：</p>
+<p><strong>引理 3（多項式面積建設性正交繞線引理）</strong>：上述導線網路可於 $O(|E|) \times O(|E|)$ 網格內以確定性多項式時間完成無衝突繞線，不需任何平面化轉換或額外交叉元件，且滿足全域無反彈路徑唯一性。</p>
+<p><strong>證明（建設性座標配置）</strong>：</p>
 <ul>
-<li><strong>免費正交交叉點</strong>：右區任意一格平地 <code>.</code> 本身即為零干擾交叉點（由西入必由東出、由北入必由南出；全場僅 $1$ 名行人，絕無碰撞或偷轉彎可能）。</li>
-<li><strong>單向匯流</strong>：兩條正交單向通道匯入同一箭頭格（如北向與西向同入 <code>&gt;</code>）即可安全合併。</li>
-<li><strong>明確軌道分配</strong>：設 $|V|$ 個頂點與 $|E| = \frac{3}{2}|V|$ 條邊。總岔路數 $K = O(|V| + |E|) = O(|E|)$，總導線數 $L = O(|E|)$。
-<ul>
-<li><strong>左區</strong>：寬度 $3K + 2 = O(|E|)$；每個岔路 $J_i$ 分配互不重疊的專屬 6 列帶（如 3.2 節），總高度 $6K + 1 = O(|E|)$。所有與右區銜接的輸入／輸出皆位於 $y_i + 2, y_i, y_i - 2$ 三條水平軌道，滿足引理 1。</li>
-<li><strong>右區</strong>：將 $|E|$ 個 $7 \times 6$ 邊元件依序排開（相鄰間隔至少 $2$ 格牆壁），其餘每條導線各分配一條專屬水平軌道列與專屬垂直軌道欄（相鄰軌道以 <code>#</code> 牆隔開），僅於正交處共享平地 <code>.</code>、於目標匯流點共享箭頭格。</li>
-</ul></li>
-<li>總寬高滿足 $W = O(|E|)$、$H = O(|E|)$、總面積 $O(|E|^2)$，且所有座標與地形皆可在多項式時間內確定性輸出。$\square$</li>
+<li><strong>免費正交交叉與單向匯流</strong>：右區任意一格平地 <code>.</code> 本身即為零干擾交叉點（由西入必由東出、由北入必由南出；全場僅 $1$ 名行人，絕無碰撞或偷轉彎可能）；兩條正交單向通道自相鄰兩側匯入同一箭頭格（如北向與東向同入 <code>&gt;</code>，沿其中一入向由第三側穿出）即可安全合併且絕不逆入任一來向通道。</li>
+<li><strong>明確分區與對角線元件帶</strong>：設 $|V|$ 個頂點與 $|E| = \frac{3}{2}|V|$ 條邊。總岔路數 $K = O(|V| + |E|) = O(|E|)$，總有向導線數 $L = O(|E|)$。依引理 1，左區占用 $x \in [0, 3K + 1]$、$y \in [0, 6K]$（高 $6K + 1$，介面為 $y_i \pm 2, y_i$）；在 $100\%$ 鋼樁鎖死的右區（$x \ge 3K + 2$）內劃分出互不重疊的五大區塊：
+<ol>
+<li><strong>對角線邊元件帶</strong>：將 $|E|$ 個 $7 \times 6$ 邊元件 <code>EDGE(e)</code> 沿對角線置於兩兩互不重疊的 $9 \times 8$ 區塊中（每塊四周以 <code>#</code> 隔牆包圍，且整體嚴格位於左區之下與左通道之右），使每座元件的北／南／西／東出入口引線皆可直線延伸至外圍通道，絕不觸及任何其他邊元件。</li>
+<li><strong>四條外圍專屬軌道通道</strong>：於對角線元件帶之西側（$X_A$）、東側（$X_B$）、上方（$Y_T$，夾於左區與元件帶之間）與下方（$Y_B$）之 <code>#</code> 背景上，以步距 $2$（相鄰軌道間隔 $1$ 格 <code>#</code>，正交交叉處留為平地 <code>.</code>）配置 $O(L)$ 條專屬垂直欄與水平列；並於 $X_B \cap Y_B$ 分配他線永不經過之專屬欄與專屬列放置終點格 <code>X</code>（僅供 <code>TEST_V*(e^*) -&gt; X</code> 進入）。</li>
+<li><strong>私有轉角與匯流主幹</strong>：檢查第 3.4 節之接線度數可知，所有來源出口（含共用出口之兩條推箱返程）之出度皆為 $1$ 且位於互不重疊的引線直線上；所有 <code>TEST_U</code>/<code>TEST_V</code> 入口與免費完成入口的入度皆為 $1$，僅主迴廊返程匯入點與 OR 頂點的 <code>PUSH_U_TO_M</code>/<code>PUSH_V_TO_M</code> 具入度 $&gt; 1$。對每個目標入口，沿其入口進入方向在對應通道內開闢一條直線匯流主幹；為每條導線 $w_r$（$1 \le r \le L$）分配<strong>他線永不共用</strong>的專屬通道欄與專屬通道列，使其起始出口轉角（來源引線與首條私有軌道之交點）與所有內部轉角（私有欄與私有列之交點）皆坐落於他線絕不經過的座標，最後再於與主幹正交之私有軌道與目標主幹的交點設置指向入口方向之匯流箭頭格。</li>
+</ol></li>
+<li><strong>零干擾與全域路徑唯一性（三條路由不變量）</strong>：上述配置嚴格維持三條不變量：(i) 不同導線 $w_r \neq w_{r'}$ 所分配的私有通道欄集合與私有通道列集合兩兩互斥，且各來源引線互不重疊；(ii) 每條導線的出口轉角與內部轉角皆嚴格坐落於他線永不經過之私有座標交點，故兩條不同導線的正交<strong>交叉點</strong>必位於雙方皆直行的平地 <code>.</code> 上；(iii) 共用目標匯流主幹上每枚匯流箭頭皆位於該線專屬之「垂直私有軌道 $\cap$ 目標主幹」且指向主幹進入方向（無無關導線穿過，上游同主幹導線直行穿過不偏轉）。每條導線全程純靠箭頭引導轉彎、絕不撞牆反彈，亦不觸碰元件非出入口外牆或他線終點 <code>X</code>。結合引理 1（右區零合法摺疊；左區合法摺疊僅能於岔路選取分支 A 或 B）與引理 2（<code>EDGE(e)</code> 單向封閉性），行人離開任一左區岔路或元件出口後至下一個元件入口、岔路或終點 <code>X</code> 前的軌跡完全具確定性且唯一；特別地，任一條抵達 <code>EDGE(e).PUSH_U_TO_M</code>（對稱地 <code>EDGE(e).PUSH_V_TO_M</code>）之全域路徑皆必經頂點 $u$（對稱地 $v$）的前置 <code>TEST_U</code>（對稱地 <code>TEST_V</code>）釋放通道，且終點 <code>X</code> 僅能經由 <code>TEST_V*(e^*)</code> 抵達。</li>
+<li><strong>面積上界</strong>：總寬度 $W = (3K + 2) + 9|E| + O(L) = O(|E|)$、總高度 $H = (6K + 1) + 8|E| + O(L) = O(|E|)$、總面積 $O(|E|^2)$，所有座標皆可於多項式時間內確定性輸出（可執行之參考實作見公開驗證套件 <code>cityseam/docs/verify/verify_thm2_ncl.mjs</code> 中之 <code>compileNCLToCityseam</code> 函式；以未壓縮之步距 $2$ 通道配置而言，實測 $K_4$［$|E| = 6$］編譯盤面約 $816\text{–}987 \times 889\text{–}1087$、6 頂點 3-正則圖［$|E| = 9$］約 $1224\text{–}1281 \times 1339\text{–}1405$、8 頂點立方體［$|E| = 12$］為 $1689 \times 1855$，具體呈現多項式常數與零反彈繞線）。$\square$</li>
 </ul>
 <hr />
 <h3 id="zh-h3-12" data-toc-label="3.5 端到端完整範例盤面">3.5 端到端完整範例盤面</h3>
-<p>為具體展示上述所有元件如何組裝運作，圖 4 給出一個完整的 $14 \times 11$ 盤面範例：左區僅欄 $x = 2$ 未設地基鋼樁作為 6 列帶選擇岔路（行人起點位於 <code>(1,5)</code> 面朝北，上方 <code>(1,4)='&gt;'</code> 清楚可見），右區 $100\%$ 鎖死，內嵌 $7 \times 6$ 邊元件 <code>EDGE(e)</code>、主迴廊返回路徑與終點 <code>X</code>。</p>
+<p>為具體展示上述所有元件如何組裝運作，圖 4 給出一個完整的 $14 \times 11$ 展示盤面範例：左區僅欄 $x = 2$ 未設地基鋼樁作為選擇岔路（為利於視覺呈現，其南側入口豎井 <code>(1,9)→(1,5)</code> 較第 3.2 節標準 6 列帶加長，行人起點位於 <code>(1,5)</code> 面朝北，上方 <code>(1,4)='&gt;'</code> 清楚可見），右區 $100\%$ 鎖死，內嵌截斷版 $7 \times 6$ 邊元件 <code>EDGE(e)</code>（僅開放 <code>TEST_U</code> 與 <code>PUSH_U_TO_M</code> 兩入口，其餘四埠以外牆封閉）、主迴廊返回路徑與終點 <code>X</code>。</p>
 <figure class="paper-figure">
   <button type="button" class="fig-zoom-btn" aria-label="圖 4：端到端完整範例盤面（14 × 11，單縫線・零致死格・零感應墊與柵欄）">
     <img src="./assets/fig4_e2e_example.png" alt="圖 4：端到端完整範例盤面（14 × 11，單縫線・零致死格・零感應墊與柵欄）" width="2280" height="1372" decoding="async" />
@@ -374,13 +390,13 @@
   <figcaption>圖 4：端到端完整範例盤面（14 × 11，單縫線・零致死格・零感應墊與柵欄）</figcaption>
 </figure>
 <ul>
-<li><strong>綠色實線（不摺欄 $x=2$）</strong>：行人由 <code>(1,5)</code> 往北踏上 <code>(1,4)='&gt;'</code> 轉東進入分支 A，經 <code>TEST_U</code> 測試 <code>[U]=(7,4)</code>；因貨箱 $B_e$ 在位且背後 <code>(7,5)</code> 為牆壁，推箱受阻直接反彈往北踏上 <code>(7,2)=X</code>，共 <strong>$13$ 步獲勝</strong>。</li>
-<li><strong>橘色虛線（先摺欄 $x=2$，繞回後再不摺）</strong>：踏上 <code>(1,4)='&gt;'</code> 後摺起欄 $x=2$ 跳進分支 B 與 <code>PUSH_U_TO_M</code>，原子性地將 $B_e$ 推至 <code>[M]=(9,4)</code>，再沿外圍主迴廊安全返抵 <code>(1,5)→(1,4)='&gt;'</code>（再次面向東）；若此時不摺進入 <code>TEST_U</code>，因 <code>[U]</code> 已空，行人必永久困死於 <code>(7,3) &lt;-&gt; (7,4)</code> 而無法獲勝。</li>
+<li><strong>綠色實線（不摺欄 $x=2$，該軌跡 $13$ 步獲勝）</strong>：行人由 <code>(1,5)</code> 往北踏上 <code>(1,4)='&gt;'</code> 轉東進入分支 A，經 <code>TEST_U</code> 測試 <code>[U]=(7,4)</code>；因貨箱 $B_e$ 在位且背後 <code>(7,5)</code> 為牆壁，推箱受阻直接反彈往北踏上 <code>(7,2)=X</code>（若於第 $2$ 列往東行進時摺起 $x=2$ 跳過 <code>(2,2)</code>，則為全狀態圖 $136$ 個可達狀態中之全域最短解 $12$ 步）。</li>
+<li><strong>橘色虛線（先摺欄 $x=2$，繞回後再不摺）</strong>：踏上 <code>(1,4)='&gt;'</code> 後摺起欄 $x=2$ 跳進分支 B 與 <code>PUSH_U_TO_M</code>，不可中斷地（經兩步確定性推進）將 $B_e$ 推至 <code>[M]=(9,4)</code>，再沿外圍主迴廊 <code>(8,1)→(12,1)→(12,9)→(1,9)</code> 安全返抵 <code>(1,5)→(1,4)='&gt;'</code>（再次面向東）；若此時不摺進入 <code>TEST_U</code>，因 <code>[U]</code> 已空，行人必永久困死於 <code>(7,3) &lt;-&gt; (7,4)</code> 而無法獲勝。</li>
 </ul>
 <hr />
 <h3 id="zh-h3-13" data-toc-label="3.6 正確性證明（完備性與健全性）">3.6 正確性證明（完備性與健全性）</h3>
 <h4>完備性（NCL 有解 $\implies$ Cityseam 有解）</h4>
-<p>設 NCL 實例存在合法翻轉序列 $e_1, e_2, \dots, e_k$ 使目標邊 $e^*$ 最終指向 $v^*$。逐次模擬每步翻轉 $e_t: u \to v$：</p>
+<p>設 NCL 實例存在合法翻轉序列使目標邊 $e^*$ 最終指向 $v^*$，取其<strong>首次令 $e^*$ 指向 $v^*$ 之最短前綴</strong> $e_1, e_2, \dots, e_k$（故在第 $1 \dots k-1$ 步之前 $e^*$ 從未指向 $v^*$，第 3.4 節所省略之頂點 $v^*$ 經由 <code>TEST_V*(e^*)</code> 的釋放通道在整個前綴中皆不會被使用）。逐次模擬每步翻轉 $e_t: u \to v$：</p>
 <ol>
 <li>因該步在 NCL 中合法，頂點 $u$ 除 $e_t$ 外其餘指向 $u$ 的鄰邊權重和 $\ge 2$，其對應貨箱皆位於 <code>[U]</code>。</li>
 <li>玩家於主迴廊透過適時摺起／剪開左區對應岔路欄，切入 $u$ 的釋放通道，必順利通過相關 <code>TEST_U</code>，進入 <code>PUSH_U_TO_M(e_t)</code> 將 $B_{e_t}$ 推成 <code>[U] -&gt; [M]</code> 後返回主迴廊。</li>
@@ -412,8 +428,8 @@ $$</p>
 </ul>
 <p>最後，唯一連通至終點 <code>X</code> 的路徑必通過 <code>TEST_V*(e^*)</code>，故勝利瞬間 $B_{e^*}$ 必物理停於 <code>[V*]</code>，從而 $\sigma(e^*) = v^*$。因此來源 NCL 實例必有解。結合定理 1、引理 3 與本節證明，得證 <strong><code>CITYSEAM-SOLVABILITY</code> 為 PSPACE-complete</strong>。$\blacksquare$</p>
 <hr />
-<h2 id="zh-h2-14" data-toc-label="4. 完整複雜度三分圖譜（P vs. NP-complete vs. PSPACE-complete）">4. 完整複雜度三分圖譜（$\mathbf{P}$ vs. $\mathbf{NP\text{-}complete}$ vs. $\mathbf{PSPACE\text{-}complete}$）</h2>
-<p>定理 2 已將達成 PSPACE-completeness 所需元素壓縮至「$S=1$、$1$ 名行人、貨箱、$\{., \#, \text{箭頭}, X, \text{地基鋼樁}\}$」。本節進一步證明：若移除可反覆改寫的推箱記憶，Cityseam 各機制子集會精確呈現 $\mathbf{P} \to \mathbf{NP\text{-}complete} \to \mathbf{PSPACE\text{-}complete}$ 的完整複雜度分層（亦呼應 [Demaine et al. 2018] 中無狀態與有狀態元件的相變結構）：</p>
+<h2 id="zh-h2-14" data-toc-label="4. 核心機制片段之複雜度分層圖譜（P vs. NP-complete vs. PSPACE-complete）">4. 核心機制片段之複雜度分層圖譜（$\mathbf{P}$ vs. $\mathbf{NP\text{-}complete}$ vs. $\mathbf{PSPACE\text{-}complete}$）</h2>
+<p>定理 2 已將達成 PSPACE-completeness 所需元素壓縮至「$S=1$、$1$ 名行人、貨箱、$\{., \#, \text{箭頭}, X, \text{地基鋼樁}\}$」。本節進一步刻畫五個代表性機制片段的複雜度分層（在標準假設 $\mathbf{P} \neq \mathbf{NP}$ 且 $\mathbf{NP} \neq \mathbf{PSPACE}$ 下呈現三層嚴格分離，亦呼應 [Demaine et al. 2018] 中無狀態與有狀態元件的相變結構）：</p>
 <div class="table-scroll">
 <table>
 <thead><tr><th>機制片段（皆含 $1$ 名行人、靜態基礎地形與地基鋼樁）</th><th>縫線上限 $S$</th><th>精確複雜度</th><th>核心機制與化約來源</th></tr></thead>
@@ -421,10 +437,13 @@ $$</p>
 <tr><td>純靜態地形（<code>.</code>, <code>#</code>, <code>O</code>, 箭頭, <code>=</code>, <code>X</code>, 地基鋼樁, 高架鋼樑）</td><td>不限</td><td><strong>$\mathbf{P}$</strong>（定理 3）</td><td>摺痕無跨步記憶；1D 動態規劃 ＋ BFS</td></tr>
 <tr><td>純靜態地形 ＋ 捷運 <code>M</code></td><td>固定 $S = O(1)$，或固定站數 $\lvert M \rvert = O(1)$（含原遊戲 $\le 2$ 座）</td><td><strong>$\mathbf{P}$</strong>（定理 3）</td><td>多項式摺痕組合，或固定站數之 1D 動態規劃</td></tr>
 <tr><td>純靜態地形 ＋ <strong>捷運 <code>M</code></strong>（列優先多站推廣）</td><td><strong>不限 $S$ 且不限站數 $\lvert M \rvert$</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong>（定理 4）</td><td>寬度 $\le 2$ 帶狀覆蓋（自頂點覆蓋化約）</td></tr>
-<tr><td>純靜態地形 ＋ <strong>運河／火場／木障（<code>~</code>, <code>F</code>, <code>B</code>）</strong></td><td><strong>固定 $S = 1$（或 $O(1)$）</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong>（定理 5）</td><td>單調不可逆記憶（自平面單調 3-SAT 化約）</td></tr>
+<tr><td>純靜態地形 ＋ <strong>運河／火場／木障（<code>~</code>, <code>F</code>, <code>B</code>）</strong></td><td><strong>固定 $S = 1$</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong>（定理 5）</td><td>單調不可逆記憶（自平面單調 3-SAT 化約）</td></tr>
 <tr><td>純靜態地形 ＋ <strong>貨箱</strong>（零斷橋坑、零感應墊與柵欄）</td><td><strong>固定 $S = 1$</strong></td><td><strong>$\mathbf{PSPACE\text{-}complete}$</strong>（定理 2）</td><td>可反覆改寫記憶（自 NCL 化約）</td></tr>
 </tbody>
 </table>
+</div>
+<div class="theorem-box">
+<p><strong>範圍說明</strong>：本表刻畫上述五個核心代表片段，而非窮盡所有 Cityseam 元素組合之完全二分／三分定理。其餘尚未分類之無推箱片段——包含自動掃街車、失控宅配車、感應墊與平交道柵欄、紅綠燈 <code>T</code>/<code>t</code>（被摺入時暫停切換，各燈相位可充當持久記憶位元）、多名行人、以及備註 4.1 之無地基鋼樁變體——其精確複雜度留待後續研究。</p>
 </div>
 <hr />
 <h3 id="zh-h3-15" data-toc-label="定理 3（純靜態單行人、固定縫線捷運與固定站數捷運皆屬於 P）">定理 3（純靜態單行人、固定縫線捷運與固定站數捷運皆屬於 $\mathbf{P}$）</h3>
@@ -439,10 +458,10 @@ $$</p>
 <p>於是整場遊戲的跨步狀態空間僅有至多 $4WH$ 個狀態 $V = \{(x, y, d)\}$（排除致死格 <code>O</code>）。建立有向轉移圖 $G_{\text{trans}} = (V, E_{\text{trans}})$，其中存在有向邊 $(x, y, d) \to (x', y', d')$ 當且僅當存在一組總數 $\le S$、保持 $(x, y)$ 活躍的合法摺痕，使執行 $1$ 次推進後行人到達 $(x', y', d')$（並依落腳格之箭頭決定最終朝向 $d'$）。</p>
 <ul>
 <li><strong>第 2 部分（含捷運 <code>M</code> 且 $S = O(1)$）</strong>：全盤面合法寬度 $\le 2$ 摺痕總數至多 $2(W + H)$，故大小不超過常數 $S$ 的合法摺痕組合總數至多 $O((W + H)^S) = \text{poly}(W, H)$。對每個 $(x, y, d) \in V$ 枚舉所有合法摺痕組合模擬 $1$ 步即可於多項式時間建出 $G_{\text{trans}}$，再跑一次 BFS 即得解。</li>
-<li><strong>第 1 部分（無捷運且 $S$ 不限）</strong>：不失一般性設當前位於 $(x, y)$、面朝東 $d = \text{E}$（其餘三方向完全對稱）。單步運動僅沿第 $y$ 列之欄軸發生，水平摺痕對同列相鄰關係無任何助益。對任意開區間 $(a, b)$（$a &lt; b$），定義覆蓋 $(a, b)$ 內所有欄所需之最少寬度 $\le 2$ 合法垂直摺痕數：</li>
+<li><strong>第 1 部分（無捷運且 $S$ 不限）</strong>：不失一般性設當前位於 $(x, y)$、面朝東 $d = \text{E}$（其餘三方向完全對稱；上下移動時改對 $y$ 軸與橫向高架鋼樑作對稱計算）。因本步運動嚴格沿第 $y$ 列發生，第 $y$ 列必須保持活躍，且任何其他列的水平摺痕皆不影響第 $y$ 列的欄相鄰關係（捨棄所有水平摺痕必不增加成本）。在欄軸上，任意合法 $1$ 步轉移所經之必留活躍欄（起點 $x$、滑行道經由之活躍 <code>=</code> 欄、落腳欄 $x'$ 以及反彈或止滑所撞之牆壁欄 $w$）皆不可被摺疊，因此任意合法摺痕組內之直欄摺痕必嚴格落於相鄰必留活躍欄切出的兩兩不相交開區間內，且位於該軌跡以外的冗餘摺痕皆可移除而不改變轉移結果。對任一不含 $x$ 軸鎖定格、內含 $L = b - a - 1$ 欄之開區間 $(a, b)$（$a &lt; b$），每條摺痕寬度至多為 $2$，故至少須 $\lceil L / 2 \rceil$ 條摺痕，且循序鋪排寬度 $2$（尾端至多補 $1$ 條寬度 $1$）即可恰達此下界（並因 $x$ 保持活躍而恆滿足至少保留 $1$ 條活躍欄之條件）。據此定義覆蓋 $(a, b)$ 內所有欄所需之最少寬度 $\le 2$ 合法垂直摺痕數：</li>
 </ul>
 <p class="math-display">$$
-\text{fold}(a, b) = \begin{cases} \lceil (b - a - 1) / 2 \rceil &amp; \text{若 } (a, b) \text{ 內不含鎖定 } x \text{ 軸之地基鋼樁或高架鋼樑} \\ +\infty &amp; \text{否則} \end{cases}
+\text{fold}(a, b) = \begin{cases} \lceil (b - a - 1) / 2 \rceil &amp; \text{若 } (a, b) \text{ 內任一欄在全盤面任一列皆不含地基鋼樁或 } x \text{ 軸高架鋼樑} \\ +\infty &amp; \text{否則} \end{cases}
 $$</p>
 <p>再定義「使欄 $i$ 往東（或往西）緊鄰之下一活躍格成為牆壁 <code>#</code> 或棋盤邊界」的最少摺痕數：</p>
 <p class="math-display">$$
@@ -465,7 +484,14 @@ $$</p>
 </ol>
 <p>對每個 $(x, y, d)$ 檢查上述各類目標格 $x'$ 的最小總摺痕數是否 $\le S$，即可在 $O(\max(W, H)^2)$ 時間內建出所有出邊。整張圖 $G_{\text{trans}}$ 的建圖總時間為 $O(WH \cdot \max(W, H)^2)$，最後執行一次 BFS 檢查是否可由初始狀態抵達任一終點狀態 $(x_X, y_X, d)$，總時間為多項式時間。</p>
 <ul>
-<li><strong>第 3 部分（含固定常數座捷運 $|M| = c = O(1)$ 且 $S$ 不限）</strong>：設所有捷運站依列優先順序為 $M_1, \dots, M_c$。對任意出發狀態 $(x, y, \text{E})$，非捷運格落點與原地反彈（無位移不觸發瞬移）直接沿用第 1 部分計算；對於移動踏入同列異位捷運站 $M_a = (x_a, y)$（$x_a \neq x$）之轉移，其結果僅有 $c$ 種可能——「留在 $M_a$（其餘 $c - 1$ 座皆被摺入）」或「瞬移至某夥伴 $M_b$（$b \neq a$；須保持 $M_b$ 活躍，且所有列優先序早於 $M_b$ 之異於 $M_a$ 站點皆被摺入）」。對每種結果，先將 $M_b$（若存在）之直欄暫時視為鎖死並禁止摺疊其橫列與第 $y$ 列；再對每一座「必須被摺入」的捷運站 $M_j = (x_j, y_j)$，枚舉涵蓋它的至多 $6$ 種合法寬度 $\le 2$ 摺痕（覆蓋 $y_j$ 的至多 $3$ 條橫列摺痕，或覆蓋 $x_j$ 且不涵蓋 $x, x_a$ 的至多 $3$ 條直欄摺痕），總分支數至多 $6^{c-1} = O(1)$。在每個無重疊的預選摺痕對 $(P^*_x, P^*_y)$ 下，橫列摺痕 $P^*_y$ 與第 $y$ 列之直欄摺疊完全無關（直接加計 $|P^*_y|$）；直欄預選摺痕 $P^*_x$ 預先支付 $|P^*_x|$ 條縫線，其餘第 $y$ 列的直欄 1D 動態規劃僅須把開區間 $(a, b)$ 內之欄集合 $\{a+1, \dots, b-1\}$ 扣掉落於其內的預選摺痕 $\{a_t, \dots, b_t-1\}$（$[a_t, b_t) \in P^*_x$；以切分出的各不重疊未覆蓋連續子區間之 $\text{fold}$ 總和取代原 $\text{fold}(a, b)$，且凡端點 $a$ 或 $b$ 受 $P^*_x$ 覆蓋者設為 $+\infty$，同時跳過被 $P^*_x$ 覆蓋之格位）即可精確求得最少額外縫線數。每狀態建邊時間為 $O(c^2 \cdot 6^c \cdot \max(W, H)^2) = \text{poly}(W, H)$，最後執行 BFS 即得解。$\blacksquare$</li>
+<li><strong>第 3 部分（含固定常數座捷運 $|M| = c = O(1)$ 且 $S$ 不限）</strong>：設所有捷運站依列優先順序為 $M_1, \dots, M_c$。對任意出發狀態 $(x, y, \text{E})$（其餘三方向對稱）：
+<ol>
+<li><strong>非捷運落點與原地反彈</strong>：落點非 <code>M</code> 或原地反彈（無位移故不觸發瞬移）直接沿用第 1 部分演算法計算最小成本。</li>
+<li><strong>踏入捷運站之結果枚舉</strong>：對於移動踏入同列異位捷運站 $M_a = (x_a, y)$（$x_a \neq x$）之轉移，其結果僅有 $c$ 種可能——「留在 $M_a$（其餘 $c - 1$ 座皆被摺入）」或「瞬移至某夥伴 $M_b$（$b \neq a$；須保持 $M_b$ 活躍，且所有列優先序早於 $M_b$ 之異於 $M_a$ 站點皆被摺入）」。</li>
+<li><strong>固定站點覆蓋分支</strong>：對每種結果，先將 $M_b$（若存在）之直欄暫時視為鎖死並禁止摺疊其橫列與第 $y$ 列；再對每一座「必須被摺入」的捷運站 $M_j = (x_j, y_j)$，枚舉涵蓋它的至多 $6$ 種合法寬度 $\le 2$ 摺痕（涵蓋 $y_j$ 的半開橫列區間至多僅有 $[y_j, y_j+1)$、$[y_j-1, y_j+1)$、$[y_j, y_j+2)$ 共 $3$ 種，以及涵蓋 $x_j$ 且不涵蓋 $x, x_a$ 的至多 $3$ 條直欄摺痕），去重並檢查不重疊後總分支數至多 $6^{c-1} = O(1)$。</li>
+<li><strong>預選摺痕下之修正 1D 動態規劃</strong>：在每個無重疊的預選摺痕對 $(P^*_x, P^*_y)$ 下，橫列摺痕 $P^*_y$ 與第 $y$ 列之直欄摺疊完全獨立（直接加計 $|P^*_y|$）；直欄預選摺痕 $P^*_x$ 預先支付 $|P^*_x|$ 條縫線，其餘第 $y$ 列的直欄 1D 動態規劃僅須把開區間 $(a, b)$ 內之欄集合 $\{a+1, \dots, b-1\}$ 扣掉落於其內的預選摺痕 $\{a_t, \dots, b_t-1\}$（$[a_t, b_t) \in P^*_x$；以切分出的各不重疊未覆蓋連續子區間之 $\text{fold}$ 總和取代原 $\text{fold}(a, b)$，且凡端點 $a$ 或 $b$ 受 $P^*_x$ 覆蓋者設為 $+\infty$，同時跳過被 $P^*_x$ 覆蓋之格位）即可精確求得最少額外縫線數。</li>
+</ol>
+<p>每狀態建邊時間為 $O(c^2 \cdot 6^c \cdot \max(W, H)^2) = \text{poly}(W, H)$，最後執行 BFS 即得解。$\blacksquare$</p></li>
 </ul>
 <hr />
 <h3 id="zh-h3-16" data-toc-label="定理 4（單行人 ＋ 不限站數捷運 M ＋ 不限縫線數 S 為 NP-complete）">定理 4（單行人 ＋ 不限站數捷運 <code>M</code> ＋ 不限縫線數 $S$ 為 $\mathbf{NP\text{-}complete}$）</h3>
@@ -486,39 +512,78 @@ $$</p>
 <p><strong>等價性驗證</strong>：</p>
 <ul>
 <li><strong>監獄封閉性</strong>：$y_{\text{bot}}$ 與其上五格皆鎖死，第 $1$ 步行人必踏上 $M_{\text{in}}$。由於 $H$ 為簡單圖（$u_j \neq v_j$），每座上方邊捷運站四周皆為 <code>#</code>，且左右為鎖死實牆欄、上下邊界為鎖死隔板列；一旦 $y_{\text{bot}}$ 上方仍有任一座活躍捷運站 $M_{\text{trap}}$，行人必依列優先順序瞬移至 $M_{\text{trap}}$ 並被永久困於該 $1 \times 1$ 格中（因無位移而永不再觸發捷運瞬移，亦永遠無法抵達 <code>X</code>）。因此<strong>盤面有解 $\iff$ 存在一組大小 $\le k + m$ 的合法摺痕同時覆蓋全部 $3m$ 座邊捷運站</strong>（此時 $M_{\text{in}}$ 唯一活躍夥伴為 $M_{\text{out}}$，第 $1$ 步瞬移至 $M_{\text{out}}$、第 $2$ 步踏上 <code>X</code> 獲勝）。</li>
-<li><strong>完備性</strong>：若 $C \subseteq V$ 為大小 $\le k$ 的頂點覆蓋，摺起所有 $\{c(v) \mid v \in C\}$（共 $|C| \le k$ 條欄摺痕）。對每條邊 $e_j = (u_j, v_j)$，因 $u_j \in C$ 或 $v_j \in C$，三列 $\{r_{j,1}, r_{j,2}, r_{j,3}\}$ 至多剩 $2$ 條相鄰列未被欄摺痕覆蓋（若 $u_j \in C$ 則摺 $[r_{j,2}, r_{j,3}]$；若 $v_j \in C$ 則摺 $[r_{j,1}, r_{j,2}]$），每條邊恰耗 $1$ 條寬度 $\le 2$ 列摺痕，總摺痕數 $|C| + m \le k + m = S$。</li>
-<li><strong>健全性</strong>：設存在大小 $\le k + m$ 的合法摺痕集 $P$ 覆蓋全部 $3m$ 座邊捷運站。令 $C = \{v \in V \mid c(v) \text{ 被 } P \text{ 摺起}\}$，並令 $U \subseteq E$ 為未被 $C$ 覆蓋的邊集合。對每條邊 $e_j$，因中列 $(c_{\text{lk}}, r_{j,2})$ 位於鎖死欄，該邊 $3$ 列帶內至少須耗 $1$ 條列摺痕；而對每條 $e_j \in U$，三列 $r_{j,1}, r_{j,2}, r_{j,3}$ 皆未被欄摺痕覆蓋，因單條摺痕寬度 $\le 2$，至少須耗 $2$ 條列摺痕。故 $|P| \ge |C| + m + |U|$。結合 $|P| \le k + m$ 得 $|C| + |U| \le k$。為每條未覆蓋邊 $e \in U$ 任選一端點 $u_e$ 加入 $C$，得 $C' = C \cup \{u_e \mid e \in U\}$，顯然為 $H$ 的合法頂點覆蓋且 $|C'| \le |C| + |U| \le k$。$\blacksquare$</li>
+<li><strong>完備性</strong>：若 $C \subseteq V$ 為大小 $\le k$ 的頂點覆蓋，摺起所有 $\{(x, c(v), c(v) + 1) \mid v \in C\}$（共 $|C| \le k$ 條寬度 $1$ 之欄摺痕）。對每條邊 $e_j = (u_j, v_j)$，因 $u_j \in C$ 或 $v_j \in C$，三列 $\{r_{j,1}, r_{j,2}, r_{j,3}\}$ 至多剩 $2$ 條相鄰列未被欄摺痕覆蓋——若 $u_j \in C$ 則新增寬度 $2$ 之列摺痕 $(y, r_{j,2}, r_{j,3} + 1)$（涵蓋半開區間 $[r_{j,2}, r_{j,3} + 1) = \{r_{j,2}, r_{j,3}\}$）；若 $v_j \in C$ 則新增 $(y, r_{j,1}, r_{j,2} + 1)$（涵蓋 $[r_{j,1}, r_{j,2} + 1) = \{r_{j,1}, r_{j,2}\}$）。每條邊恰耗 $1$ 條寬度 $2$ 列摺痕，總摺痕數 $|C| + m \le k + m = S$。</li>
+<li><strong>健全性</strong>：設存在大小 $\le k + m$ 的合法摺痕集 $P$ 覆蓋全部 $3m$ 座邊捷運站。令 $C = \{v \in V \mid c(v) \text{ 被 } P \text{ 摺起}\}$，並令 $U \subseteq E$ 為未被 $C$ 覆蓋的邊集合。對每條邊 $e_j$，因每條隔板列 $4j + 4$ 皆已鋼樁鎖死，不同邊帶之列摺痕絕不可跨越隔板列；又因中列 $(c_{\text{lk}}, r_{j,2})$ 位於鎖死欄，該邊 $3$ 列帶內至少須耗 $1$ 條列摺痕；而對每條 $e_j \in U$，三列 $r_{j,1}, r_{j,2}, r_{j,3}$ 皆未被欄摺痕覆蓋，因單條摺痕寬度 $\le 2$，至少須耗 $2$ 條列摺痕。故 $|P| \ge |C| + m + |U|$。結合 $|P| \le k + m$ 得 $|C| + |U| \le k$。為每條未覆蓋邊 $e \in U$ 任選一端點 $u_e$ 加入 $C$，得 $C' = C \cup \{u_e \mid e \in U\}$，顯然為 $H$ 的合法頂點覆蓋且 $|C'| \le |C| + |U| \le k$。$\blacksquare$</li>
 </ul></li>
 </ol>
 <hr />
 <h3 id="zh-h3-17" data-toc-label="定理 5（單行人 ＋ 運河／火場／木障 ＋ 單縫線 S = 1 為 NP-complete）">定理 5（單行人 ＋ 運河／火場／木障 ＋ 單縫線 $S = 1$ 為 $\mathbf{NP\text{-}complete}$）</h3>
 <div class="theorem-box">
-<p>即使限制縫線上限為 <strong>$S = 1$</strong>、僅含 <strong>$1$ 名行人</strong>、平地 <code>.</code>、牆壁 <code>#</code>、箭頭、運河水池 <code>~</code>、街區火場 <code>F</code>、木障 <code>B</code>、終點 <code>X</code> 與地基鋼樁（<strong>不含</strong>貨箱、捷運、感應墊、平交道柵欄或斷橋坑），<code>CITYSEAM-SOLVABILITY</code> 為 <strong>$\mathbf{NP\text{-}complete}$</strong>（一般固定常數 $S = O(1)$ 亦同）。</p>
+<p>即使限制縫線上限為 <strong>$S = 1$</strong>、僅含 <strong>$1$ 名行人</strong>、平地 <code>.</code>、牆壁 <code>#</code>、箭頭、運河水池 <code>~</code>、街區火場 <code>F</code>、木障 <code>B</code>、終點 <code>X</code> 與地基鋼樁（<strong>不含</strong>貨箱、捷運、感應墊、平交道柵欄或斷橋坑），<code>CITYSEAM-SOLVABILITY</code> 為 <strong>$\mathbf{NP\text{-}complete}$</strong>（其中 $\in \mathbf{NP}$ 亦對任意固定常數 $S = O(1)$ 成立）。</p>
 </div>
 <p><strong>證明</strong>：</p>
 <ol>
-<li><strong>屬於 $\mathbf{NP}$</strong>：每格地形變化嚴格單調不可逆（<code>木障 B -&gt; 火 F -&gt; 平地 .</code>，每格一生至多變化 $2$ 次），故全場至多發生 $2WH$ 次地形變化事件。在任意兩次事件之間，含活躍摺痕之組態總數為多項式 $O(WH \cdot (W + H)^S)$（即使水滅火可於縫合或剪線瞬間觸發，兩事件間之無變化最短段落亦不重複組態），故最短勝利序列長度有界於多項式 $O((WH)^2 (W + H)^S)$，屬於 $\mathbf{NP}$。</li>
-<li><strong>$\mathbf{NP\text{-}hard}$（自平面單調 3-SAT（Planar Monotone 3-SAT）[de Berg &amp; Khosravi 2010, 2012] 化約）</strong>：
-<p>一個平面單調 3-SAT 實例包含變數 $x_1, \dots, x_n$ 與子句 $C_1, \dots, C_m$，每個子句均為單調（全正文字子句 $C^+$ 或全負文字子句 $C^-$），且具備無交叉的直線梳狀平面嵌入：所有變數橫向排於中央軸上，全正子句以互不交叉的水平梳架排於上半部（三支垂直導線向下連往對應變數），全負子句排於下半部（三支垂直導線向上連往對應變數）。我們以 $S = 1$ 構造多項式尺寸盤面（核心結構見圖 5(b)），於第 $0$ 欄所有列放置地基鋼樁（<strong>鎖死全部列</strong>），僅開放下列<strong>兩兩互不相鄰（至少間隔 $1$ 條鎖死欄）</strong>之寬度 $1$ 垂直摺痕：</p>
+<li><strong>屬於 $\mathbf{NP}$</strong>：每格地形變化嚴格單調不可逆（<code>木障 B -&gt; 火 F -&gt; 平地 .</code>，每格一生至多變化 $2$ 次），故全場至多發生 $2WH$ 次地形變化事件。在任意兩次事件之間，含活躍摺痕之組態總數為多項式 $O(WH \cdot (W + H)^S)$（即使水滅火可於縫合或剪線瞬間觸發，兩事件間之無變化最短段落亦不重複組態），故最短勝利序列長度有界於多項式 $O((WH)^2 (W + H)^S)$，對任意固定常數 $S = O(1)$ 皆屬於 $\mathbf{NP}$。</li>
+<li><strong>$\mathbf{NP\text{-}hard}$（自平面單調 3-SAT（Planar Monotone 3-SAT）[de Berg &amp; Khosravi 2010, 2012] 化約，$S = 1$）</strong>：
+<p>一個平面單調 3-SAT 實例包含變數 $x_1, \dots, x_n$ 與子句 $C_1, \dots, C_m$，每個子句均為單調（全正文字子句 $C^+$ 或全負文字子句 $C^-$）且至多含 $3$ 個文字（少於 $3$ 個文字之子句可重複其一文字補齊至 $3$ 個，不破壞單調性與平面性），並隨輸入附帶無交叉的直線梳狀平面嵌入：所有變數橫向排於中央軸上，全正子句以互不交叉的水平梳架排於上半部（三支垂直導線向下連往對應變數），全負子句排於下半部（三支垂直導線向上連往對應變數）（附註：由於下文構造為每個文字出現次序皆分配互不重疊的專屬 $6$ 欄切片與垂直導火線欄，實際上並不嚴格依賴輸入之平面性——一般單調 3-SAT 即可直接套用同一座標公式；此處選用平面單調 3-SAT 係為對應直觀無交叉之梳狀排版）。我們以 $S = 1$ 給出明確的網格座標構造（核心結構見圖 5(b)），於第 $0$ 欄所有列與第 $0$ 列所有非可摺欄放置地基鋼樁（<strong>鎖死全部橫列</strong>，且每個可摺欄皆由兩側鎖死欄夾護，故全場僅存在寬度 $1$ 之垂直摺痕）：</p>
 <ul>
-<li><strong>全域外框垂直通道與等待迴圈（Waiting Loop）</strong>：在所有變數欄區間 $I_1, \dots, I_n$ 的最左側與最右側分別保留鎖死的左外框垂直通道（嚴格位於 $I_1$ 以左）與右外框垂直通道（嚴格位於 $I_n$ 以右）。行人起始於左外框之 $2$ 格水平封閉<strong>等待迴圈</strong> <code>#..#.</code>，在其中來回反彈等待任意步數，直到玩家將單格啟動牆欄 $c_{\text{launch}}$ 摺起 $1$ 步，將行人釋放進入串聯的子句檢查序列 $C_1 \to C_2 \to \dots \to C_m \to X$。右外框負責將各子句的東向出口向下導引（包含越過中央變數帶、由上半部全正子句區轉入下半部全負子句區），再經由上下皆被鎖死 <code>#</code> 隔板列包夾的專屬西向折返列回到左外框，銜接下一道子句。</li>
-<li><strong>變數互斥元件與主幹隔離（每變數 $x_i$ 獨占互不重疊欄區間 $I_i$）</strong>：將每個欄區間 $I_i$ 由左至右嚴格劃分為三子區，並以鎖死 <code>#</code> 欄與相鄰區間 $I_{i \pm 1}$ 隔開：<code>[正文字欄與上方木障主幹（嚴格位於 c_T(i) 以左）] | [5 欄變數互斥核心] | [負文字欄與下方木障主幹（嚴格位於 c_F(i) 以右）]</code>。中央變數帶內之 $3$ 列 × $5$ 欄核心僅開放欄 $c_T(i)$ 與 $c_F(i)$（由中央鎖死火欄隔開）：
+<li><strong>全域橫縱分區與逐列規範性樣板（預設全盤為牆壁 <code>#</code>，以下僅覆寫非 <code>#</code> 格；可執行參考編譯器見 <code>cityseam/docs/verify/verify_thm5_3sat.mjs</code> 之 <code>compileMonotone3SAT</code>）</strong>：
+<ul>
+<li><strong>直欄分區（由左至右）</strong>：
+<ol>
+<li><strong>左外框（欄 $0 \dots 7$）</strong>：欄 $0, 2, 7$ 為鎖死隔板欄（預設 <code>#</code>）；欄 $x_L = 1$ 為鎖死垂直返程軸；欄 $3, 4$ 為鎖死等待格；欄 $c_{\text{launch}} = 5$ 為可摺啟動欄（全列 <code>#</code>）；欄 $6$ 為鎖死出閘欄。首道子句之入口列於欄 $0 \dots 7$ 為 <code>###..#&gt;.</code>（不摺 $c_{\text{launch}}$ 時行人於 <code>(3, r_{1,\text{in}}) &lt;-&gt; (4, r_{1,\text{in}})</code> 往返等待，摺起 $c_{\text{launch}}$ 一步跨上欄 $6$ 之 <code>&gt;</code> 並經欄 $7$ 之 <code>.</code> 進入首道子句）；其餘子句帶之入口列於 <code>(x_L, r0+1)</code> 置 <code>&gt;</code>，而欄 $2 \dots 7$ 填入平地 <code>.</code> 銜接右側。</li>
+<li><strong>變數區間 $I_1, \dots, I_n$（彼此間隔 $1$ 條鎖死 <code>#</code> 欄）</strong>：每個 $I_i$ 由左至右劃分為 <code>[正文字專屬 6 欄切片群（嚴格位於 c_T(i) 以左）] | [1 鎖死 # 欄] | [5 欄變數互斥核心：x_BT, c_T(i), x_F, c_F(i), x_BF] | [負文字專屬 6 欄切片群（嚴格位於 c_F(i) 以右）]</code>。每個文字出現次序各獨占一條互不重疊的 <strong>6 欄切片</strong>（起點 <code>base</code>）：<code>[base: # (鎖)] [c_pk = base+1 (同子句最右側文字鎖死，其餘文字可摺)] [x_water = base+2 (鎖)] [x_gate = base+3 (鎖)] [x_buf = base+4 (鎖)] [c_fs = base+5 (可摺)]</code>。因每條切片左端皆以鎖死 <code>#</code> 開始、右端接下一切片或互斥區之鎖死 <code>#</code>，任意文字導火線欄 $c_{\text{fs}}$ 與鄰近閘門緩衝 <code>x_buf</code> 之間皆間隔 $4$ 欄（<code>#</code>, <code>c_pk</code>, <code>~</code>, <code>B_gate</code>，其中 <code>#</code>, <code>~</code>, <code>B_gate</code> 鎖死），靜態永不串火。</li>
+<li><strong>右外框（$3$ 欄）</strong>：於最後變數區間 $I_n$ 結尾之鎖死 <code>#</code> 欄（<code>W - 4</code>）右側依序配置 <code>[W - 3: 鎖死 '#' 緩衝欄, W - 2: 鎖死垂直引導軸 x_R, W - 1: 邊界 '#']</code>。</li>
+</ol></li>
+<li><strong>橫列分區（由上至下）與逐列格值樣板</strong>：列 $0$ 與列 $H-1$ 為外框 <code>#</code>。上半部依序堆疊 $m_+$ 道全正子句之 <strong>6 列全寬帶</strong>（首列 <code>r0</code>）；中央配置 <strong>7 列變數主幹與互斥帶</strong>（首列 <code>y_CB</code>）；下半部依<strong>完全相同之由上至下列序（非上下鏡像）</strong>堆疊 $m_-$ 道全負子句之 6 列全寬帶。設第 $j$ 道子句之文字依 <code>c_pk</code> 由左至右排序後，最左閘門欄為 <code>minGate</code>、最右選擇欄為 <code>maxPk</code>：
+<ul>
+<li><strong>6 列子句帶（<code>r0 .. r0+5</code>）</strong>：
+<ul>
+<li><code>r0</code>（鎖死隔板列）：全列 <code>#</code>（僅前一道非最終子句於 <code>(x_L, r0)</code> 留單格 <code>.</code> 向下銜接）；</li>
+<li><code>r0+1</code>（入口列）：首道子句自欄 $7$ 至 <code>maxPk</code>（其餘子句自 <code>x_L+1</code> 至 <code>maxPk</code>）為 <code>.</code>；該子句每一文字之 <code>c_pk</code> 置 <code>v</code>，其 <code>x_water</code>、<code>x_gate</code> 亦置 <code>.</code>（作為未燃閘門上方反彈頂部）；</li>
+<li><code>r0+2</code>（轉折列）：每一文字置 <code>(c_pk)='&gt;'</code>、<code>(x_water)='.'</code>、<code>(x_gate)='v'</code>；</li>
+<li><code>r0+3</code>（閘門列）：每一文字置 <code>(x_water)='~'</code>、<code>(x_gate)='B'</code>、<code>(x_buf)='B'</code>、<code>(c_fs)='B'</code>；</li>
+<li><code>r0+4</code>（東向出口列）：自 <code>minGate</code> 至 <code>x_R - 1</code> 為 <code>.</code>、每一文字之 <code>x_gate</code> 置 <code>&gt;</code>；最終子句於 <code>x_R</code> 置終點 <code>X</code>，非最終子句於 <code>x_R</code> 置 <code>v</code>；</li>
+<li><code>r0+5</code>（西向返程列，僅非最終子句）：<code>x_R</code> 置 <code>&lt;</code>、<code>x_L+1 .. x_R-1</code> 置 <code>.</code>、<code>x_L</code> 置 <code>v</code>，並於 <code>x_L</code> 向下貫穿至下一子句帶之 <code>r0'+1</code>（含跨中央帶時於 <code>y_CB .. y_CB+6</code> 之欄 <code>x_L</code> 置 <code>.</code>）。</li>
+</ul></li>
+<li><strong>7 列中央變數帶（<code>y_CB .. y_CB+6</code>）與垂直導火線</strong>：<code>y_CB</code>、<code>y_CB+3</code>、<code>y_CB+6</code> 為隔板 <code>#</code>；<code>y_top = y_CB+2</code> 與 <code>y_bot = y_CB+4</code> 放置 $3 \times 5$ 互斥核心（如下圖）；<code>y_trunk+ = y_CB+1</code> 對每個含正文字的 $x_i$ 於 <code>minPosFs(i) .. x_BT(i)</code> 填入 <code>B</code>，並自各正文字之 <code>(c_fs, y_trunk+)</code> 向上貫穿至其所屬子句閘門列 <code>r0+3</code> 填入 <code>B</code>；<code>y_trunk- = y_CB+5</code> 對每個含負文字的 $x_i$ 於 <code>x_BF(i) .. maxNegFs(i)</code> 填入 <code>B</code>，並自各負文字之 <code>(c_fs, y_trunk-)</code> 向下貫穿至其所屬子句閘門列 <code>r0+3</code> 填入 <code>B</code>。</li>
+</ul></li>
+</ul></li>
+<li><strong>變數互斥元件與主幹隔離</strong>：中央變數帶內之 $3$ 列 × $5$ 欄核心僅開放欄 $c_T(i)$ 與 $c_F(i)$（由中央鎖死火欄隔開）：
 <pre><code>上列（真）: B_T(i)  .[c_T]  F_T(i)  .[c_F]   ~
 中列（牆）:   #       #       #       #      #
 下列（假）:   ~     .[c_T]  F_F(i)  .[c_F]  B_F(i)</code></pre>
-<p>因上方木障主幹嚴格位於 $c_T(i)$ 以左、下方木障主幹嚴格位於 $c_F(i)$ 以右，兩條主幹皆不與 $F_T(i)$ 或 $F_F(i)$ 垂直接觸（絕不提前自燃），且正／負文字導火線欄互不衝突：</p>
+<p>上方主幹（<code>y_trunk+</code>）與下方主幹（<code>y_trunk-</code>）皆在 <code>c_T(i)</code>、<code>x_F(i)</code>、<code>c_F(i)</code> 處為 <code>#</code>，絕不與 $F_T(i)$ 或 $F_F(i)$ 靜態接觸：</p>
 <ul>
-<li>若玩家先縫合 $c_T(i)$：縫合瞬間下列之水 <code>~</code> 與 $F_F(i)$ 相鄰，<strong>立刻將 $F_F(i)$ 永久撲滅為平地</strong>；隨後推進 $1$ 步時，上列 $F_T(i)$ 點燃 $B_T(i)$，火焰沿 $x_i$ 上方專屬木障主幹蔓延並分岔至各垂直正文字導火線（只往上進上半部，絕不互相交叉）。即使之後再摺 $c_F(i)$，$F_F(i)$ 已滅，故 $B_F(i)$ 永不可能燃燒。</li>
-<li>若先縫合 $c_F(i)$ 則完全對稱：立刻永久熄滅 $F_T(i)$，僅能點燃 $B_F(i)$ 沿下方主幹向下蔓延至下半部各負文字導火線。</li>
+<li>先縫合 $c_T(i)$：縫合瞬間下列之水 <code>~</code> 與 $F_F(i)$ 相鄰，<strong>立刻將 $F_F(i)$ 永久撲滅為平地</strong>；隨後推進 $1$ 步時，上列 $F_T(i)$ 點燃 $B_T(i)$，火焰沿上方主幹蔓延至各正文字導火線。之後再摺 $c_F(i)$ 亦無法點燃 $B_F(i)$。</li>
+<li>先縫合 $c_F(i)$ 完全對稱：立刻永久熄滅 $F_T(i)$，僅能點燃 $B_F(i)$ 沿下方主幹蔓延至各負文字導火線。</li>
 </ul></li>
-<li><strong>自動滅火子句閘門、死路封閉與導火線跨欄</strong>：將每個單調子句 $C_j = (\ell_{j,1} \lor \ell_{j,2} \lor \ell_{j,3})$ 置於獨立的 $5$ 列水平帶（頂列為鎖死 <code>#</code> 隔板列，緊鄰入口列上方）。行人沿入口列往東依序經過兩組單欄摺疊選擇口（$c_{\text{pk}}$ 格放 <code>v</code>，其東側包含閘門正上方皆為平地 <code>.</code>，故摺起 $c_{\text{pk}}$ 可直接向東跳往下一個文字），決定轉南進第 1、第 2 或強制進第 3 個文字閘門。每個文字閘門由 $4$ 欄構成：<code>[~ (鎖)] [B_gate (鎖)] [B (鎖)] [c_fs (可摺)]</code>：
+<li><strong>自動滅火子句閘門、受困振盪與正負子句引信穿越分析</strong>：
 <ul>
-<li>該文字專屬的垂直木障導火線沿可摺欄 $c_{\text{fs}}$ 延伸（<strong>全正子句由上方主幹向上攀升</strong>、<strong>全負子句由下方主幹向下延伸</strong>），抵達閘門列後橫向經鎖死緩衝木障 <code>B</code> 轉進鎖死閘門 $B_{\text{gate}}$。當對應變數導火線燒達 $B_{\text{gate}}$ 時，推進步內先將 $B_{\text{gate}}$ 點燃為 <code>F</code>，<strong>同一步結尾立即被緊鄰鎖死水格 <code>~</code> 撲滅為可通行平地 <code>.</code></strong>。</li>
-<li>若 $B_{\text{gate}}$ 未被點燃，行人由 <code>(x_g, r+1)='v'</code> 向南撞上木障 <code>B</code> 後向北反彈至入口列平地 <code>(x_g, r)</code>，再撞上正上方鎖死隔板牆 <code>(x_g, r-1)='#'</code>，從而永久被封死在鎖死欄 $x_g$ 內之 $2$ 格垂直無窮迴圈 <code>(x_g, r) &lt;-&gt; (x_g, r+1)</code>。因 $B_{\text{gate}}$ 與所有橫列皆已鋼樁鎖死，行人<strong>垂直穿過 $B_{\text{gate}}$ 時絕不可能靠摺疊跳過</strong>。</li>
-<li>當任一水平通道列（子句入口列、出口列或西向折返列）橫跨垂直導火線欄 $c_{\text{fs}}$ 時，因 $c_{\text{fs}}$ 單獨開放可摺，玩家只需在跨過 $c_{\text{fs}}$ 時摺起 $c_{\text{fs}}$ 一步即可安全跨過（火焰不向平地擴散，摺起 $c_{\text{fs}}$ 亦無法跳過任何鎖死閘門或跨牆點火）。</li>
-<li>所有文字的垂直導火線欄 $c_{\text{fs}}$、選擇口欄 $c_{\text{pk}}$、啟動欄 $c_{\text{launch}}$ 與變數欄 $c_T(i)/c_F(i)$ 在全盤面分配為<strong>兩兩互不重疊且互不相鄰（至少間隔 $1$ 條鎖死欄）之獨立欄位</strong>，確保各可摺欄零干擾。</li>
+<li>火焰燒達某文字之鎖死 $B_{\text{gate}}$ 時，先點燃為 <code>F</code>，<strong>同一步結尾立即被緊鄰鎖死水格 <code>(x_water, r0+3)='~'</code> 撲滅為可通行平地 <code>.</code></strong>。在 $B_{\text{gate}}$ 燒開前，行人由 <code>(c_pk, r0+1)='v'</code> → <code>(c_pk, r0+2)='&gt;'</code> → <code>(x_gate, r0+2)='v'</code> 向南撞上木障 <code>B</code> 後反彈至 <code>(x_gate, r0+1)='.'</code>，再撞正上方鎖死牆 <code>(x_gate, r0)='#'</code>，於鎖死欄 <code>x_gate</code> 內持續垂直振盪 <code>(x_gate, r0+1) &lt;-&gt; (x_gate, r0+2)</code>（永未點燃則永久困死）。</li>
+<li><strong>正／負子句引信穿越之不對稱性與未摺反彈分析</strong>：因上下兩半部子句帶皆採相同的由上至下列序，<strong>正子句</strong>之自身垂直引信自 <code>r0+3</code> 向下貫穿該子句的<strong>出口列 <code>r0+4</code> 與返程列 <code>r0+5</code></strong>（並穿過下方內層正子句帶），而<strong>負子句</strong>之自身垂直引信自 <code>r0+3</code> 向上貫穿該子句的<strong>轉折列 <code>r0+2</code> 與入口列 <code>r0+1</code></strong>（並穿過上方內層負子句帶）。注意每個文字之 <code>c_fs = base+5</code> 嚴格位於自身轉折路徑 <code>c_pk(base+1) -&gt; x_water(base+2) -&gt; x_gate(base+3)</code> 之右側，故負子句引信絕不阻斷自身轉折列；當水平通道列（入口、出口或返程列）橫跨任一垂直導火線欄 $c_{\text{fs}}$ 時，玩家摺起 $c_{\text{fs}}$ 一步即可安全跨過（無論該格為 <code>B</code> 或 <code>F</code>）。若玩家<strong>未摺</strong> $c_{\text{fs}}$ 而讓行人撞上未燃木障 <code>B</code> 反彈：於出口列往西反彈踩回 <code>(x_gate, r0+4)='&gt;'</code> 立即折返向東；於返程列往東反彈踩回 <code>(x_R, r0+5)='&lt;'</code> 立即折返向西；於入口列往西反彈至多回到左外框 <code>&gt;</code> 重新往東或落入同一子句較左側之 <code>c_pk</code> 閘門（仍須通過該子句某座已燒開之鎖死 $B_{\text{gate}}$），絕不可能跳過子句或跨入他區。</li>
 </ul></li>
-<li><strong>等價性</strong>：若 3-SAT 公式有滿足指派，玩家於等待迴圈期間依該指派逐一摺起 $c_T(i)$ 或 $c_F(i)$ 並推進步數待全部選中導火線燒至對應 $B_{\text{gate}}$ 自動滅火成平地，再摺 $c_{\text{launch}}$ 釋放行人，於每道子句選取該條已開啟的滿足文字閘門並跨過垂直導火線，最終抵達 <code>X</code>。反之，若存在勝利操作序列，令 $x_i = \text{TRUE}$ 當且僅當 $B_T(i)$ 曾被點燃；因互斥機制保證 $B_T(i)$ 與 $B_F(i)$ 至多一者燃燒，且不同文字導火線互不接觸（無逆向串火），故行人通過每道子句至少一座鎖死 $B_{\text{gate}}$ 即保證每道子句至少有一個文字為真，原公式必可滿足。$\blacksquare$</li>
+<li><strong>全盤面靜態連通與可摺欄鄰格安全不變量</strong>：
+<ul>
+<li><strong>不變量 A（火源與木障隔離）</strong>：在靜態初始盤面上，每個 4-連通木障 <code>B</code> 元件嚴格僅含 $1$ 格互斥起火點（某個 $B_T(i)$ 或 $B_F(i)$），且僅於自身所屬文字之 <code>x_gate</code> 鄰接 <code>~</code>，絕無靜態跨變數或跨極性接觸。又因 $S = 1$ 且全場五類可摺欄兩側皆為鎖死欄（僅寬度 $1$ 垂直摺痕合法），逐類檢驗摺起欄 $c$ 時在全盤所有列 $y$ 上產生的左右相鄰對 $(c-1, c+1)$（將所有木障 <code>B</code> 保守視為潛在火格）：
+<ol>
+<li><strong>$c_T(i)$ 與 $c_F(i)$</strong>：僅於 <code>y_top</code>／<code>y_bot</code> 接觸預期之 <code>(B_T, F_T)</code>、<code>(~, F_F)</code> 或對稱配對；其餘所有列之中央火欄 <code>x_F(i)</code> 皆為 <code>#</code> 或 <code>.</code>，零非預期接觸。</li>
+<li><strong>$c_{\text{fs}}$</strong>：於閘門列 <code>r0+3</code> 左右為 <code>(B_buf, #)</code>；於所屬變數主幹列左右為同一變數同極性之 <code>(B, B)</code> 或 <code>(#, B)</code>；於所有其他列左右皆為 <code>#</code>、<code>.</code> 或箭頭，絕不產生跨元件 <code>(B/F, B/F)</code> 或非預期 <code>(B/F, ~)</code>。</li>
+<li><strong>$c_{\text{pk}}$</strong>：於閘門列左右為 <code>(#, ~)</code>；於主幹列僅位於同變數同極性內部；於其餘列左右為 <code>#</code> 或 <code>.</code>，零火木／火水接觸。</li>
+<li><strong>$c_{\text{launch}}$</strong>：位於 $I_1$ 以左之鎖死外框內，全列左右僅為 <code>#</code>、<code>.</code> 或 <code>&gt;</code>。</li>
+</ol></li>
+<li><strong>不變量 B（鎖列縱向隔離與任意時機摺疊下的單調子句帶推進）</strong>：由於<strong>全部橫列皆被鋼樁鎖死</strong>，任何時刻的任何合法垂直摺痕皆不可能跨越任何 <code>#</code> 隔板列，亦不可能跳過任何鎖死閘門欄 <code>x_gate</code>。以各鎖死隔板列 <code>r0</code> 與中央 7 列帶切分盤面，整張盤面上：
+<ul>
+<li>由第 $j$ 道子句帶之上半走廊（<code>r0+1</code>, <code>r0+2</code>）通往下半走廊（<code>r0+4</code>, <code>r0+5</code>）的<strong>唯一可安全通行</strong>縱向橋樑，即該子句各文字之鎖死閘門格 <code>(x_gate, r0+3)</code>（<code>r0+3</code> 上其餘非 <code>#</code> 格為致死水格 <code>~</code>、<code>x_buf</code> 與垂直引信欄 <code>c_fs</code>；由不變量 A，<code>x_buf</code> 與所有 <code>c_fs</code> 永不接觸 <code>~</code>，故永遠保持不可通行 <code>B</code> 或致死 <code>F</code>，絕不會變為可通行平地 <code>.</code>）；</li>
+<li>由第 $j$ 道子句帶通往第 $j+1$ 道子句帶的<strong>唯一可安全通行</strong>縱向橋樑，即鎖死欄 <code>x_L</code> 內之單格 <code>.</code> 豎井（僅能由 <code>(x_L, r0+5)='v'</code> 進入；隔板列 <code>r0</code> 上其餘非 <code>#</code> 格僅為穿越之垂直引信欄 <code>c_fs</code>，同理由不變量 A 恆為不可通行 <code>B</code> 或致死 <code>F</code>）。</li>
+</ul>
+<p>同時，在任意時刻摺起五類可摺欄皆不破壞此縱向隔離：<code>c_launch</code> 僅能將等待迴圈內之行人放行至 <code>(6, r_{1,\text{in}})='&gt;'</code>；<code>c_T</code>/<code>c_F</code> 僅在開放走廊列上縮短 <code>.</code>↔<code>.</code> 距離，永不觸及 <code>x_L</code> 或任何 <code>x_gate</code>；<code>c_fs</code> 僅水平跨越單條垂直引信，永不橫越 <code>#</code> 或閘門；<code>c_pk</code> 在入口列僅能跳過非最右側文字之 <code>v</code>（因同子句最右側文字之 <code>c_pk</code> 鎖死，行人必無法飛越整道入口列），在出口／返程列亦僅縮短同列水平通道；若行人正位於被摺入欄中，依規則僅原地凍結不動。</p></li>
+</ul></li>
+<li><strong>完備性與健全性</strong>：
+<ul>
+<li><strong>完備性</strong>：若公式有滿足指派，玩家於等待迴圈期間依指派逐一摺起 $c_T(i)$ 或 $c_F(i)$ 並推進步數待全部選中導火線燒至對應 $B_{\text{gate}}$ 自動滅火成 <code>.</code>（保留等待迴圈使完備性完全不依賴導火線長度），再摺 $c_{\text{launch}}$ 釋放行人，依序於每道子句選取任一已開啟之滿足文字閘門（於跨過垂直引信欄時摺起對應 $c_{\text{fs}}$ 一步），最終抵達 <code>(x_R, r_{m,\text{out}}) = X</code>。</li>
+<li><strong>健全性</strong>：若存在任意合法勝利操作序列（容許任意時刻執行 Stitch/Snip/Step），定義指派 $x_i = \text{TRUE}$ 當且僅當 $B_T(i)$ 曾被點燃。由<strong>不變量 A</strong>，對每個變數 $x_i$，$B_T(i)$ 與 $B_F(i)$ 至多一者燃燒，且任一閘門格 <code>(x_gate, r0+3)</code> 變為 <code>.</code> 當且僅當其對應文字之變數極性曾被點燃。由<strong>不變量 B</strong>，行人自首道子句等待迴圈 <code>(3, r_{1,\text{in}})</code> 抵達最終子句出口 <code>(x_R, r_{m,\text{out}}) = X</code>，必依序縱向穿過每一道子句帶 $j = 1, \dots, m$ 中至少一座已變為 <code>.</code> 之鎖死閘門 <code>(x_gate, r0+3)</code>，從而保證每道子句至少有一個文字在該指派下為真，原公式必可滿足。$\blacksquare$</li>
+</ul></li>
 </ul></li>
 </ol>
 <figure class="paper-figure">
@@ -542,7 +607,7 @@ $$</p>
 <ul>
 <li><strong>使用之 AI 系統</strong>：Google DeepMind 開發之代理式 AI 助理 <strong>Antigravity</strong>。</li>
 <li><strong>人類作者之主導貢獻</strong>：原創遊戲 <strong>Cityseam（城市縫合）</strong> 之機制設計與規則定案、計算複雜度研究問題之提出、關鍵模型邊界之質疑與校正（例如區分原遊戲至多 $2$ 座配對捷運站與多站推廣模型之複雜度分界），以及最終全文審閱。</li>
-<li><strong>AI 系統之協作範圍</strong>：協助構思與推導各定理之多項式時間化約元件（NCL、頂點覆蓋、平面單調 3-SAT）與動態規劃演算法（定理 3）、撰寫對照遊戲規則之自動化窮舉狀態空間驗證程式、以程式繪製確定性向量示意圖（文中所有圖表皆為腳本產出之 SVG 示意圖，非擴散模型生成影像）、執行多輪對抗式證明審查，以及協助草擬與校訂正體中文與英文雙語文稿。</li>
+<li><strong>AI 系統之協作範圍</strong>：協助構思與推導各定理之多項式時間化約元件（NCL、頂點覆蓋、平面單調 3-SAT）與動態規劃演算法（定理 3）、撰寫公開可重現之自動化驗證套件（收錄於公開儲存庫 <code>cityseam/docs/verify/</code>，執行 <code>node cityseam/docs/verify/run_all.mjs</code> 即可重現；涵蓋元件窮舉、DP 與頂點覆蓋差分比對、大型 NCL 編譯盤面之繞線與選擇層級差分搜尋［任意導線中段摺疊安全性由引理 1 理論保證］，以及定理 5 靜態木格連通元件稽核與多文字子句完整對抗 BFS）、以程式繪製確定性向量示意圖（文中所有圖表皆為腳本產出之 SVG 示意圖，非擴散模型生成影像）、執行多輪對抗式證明審查，以及協助草擬與校訂正體中文與英文雙語文稿。</li>
 <li><strong>責任歸屬</strong>：文中所有數學證明、演算法分析、邊界條件與參考文獻均經程式自動化驗證與作者人工覆核，人類作者對本文之正確性與學術誠信負完全責任。</li>
 </ul>
 <hr />
@@ -553,7 +618,7 @@ $$</p>
 <li><strong>J. C. Culberson</strong> (1998). <em>Sokoban is PSPACE-complete</em>. In Proceedings of the International Conference on Fun with Algorithms (FUN 1998), pages 65–76, Elba, Italy. (Technical Report TR 97-02, University of Alberta, 1997.)</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2005). <em>PSPACE-completeness of sliding-block puzzles and other problems through the nondeterministic constraint logic model of computation</em>. Theoretical Computer Science (TCS), 343(1–2): 72–96.</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2009). <em>Games, Puzzles, and Computation</em>. A K Peters / CRC Press, ISBN 978-1-56881-322-6.</li>
-<li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–206. (Preliminary version in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
+<li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–205. DOI: <code>10.1142/S0218195912500045</code>. (Preliminary version: <em>Optimal binary space partitions in the plane</em>, in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
 <li><strong>E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy</strong> (2018). <em>Computational complexity of motion planning of a robot through simple gadgets</em>. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: <code>10.4230/LIPIcs.FUN.2018.18</code>.</li>
 <li><strong>Cityseam（城市縫合）</strong> — 原創 3D 微縮城市摺疊解謎網頁遊戲。線上遊玩：<a href="https://tatsujin.moe/games/cityseam/" target="_blank" rel="noopener noreferrer">https://tatsujin.moe/games/cityseam/</a> ；公開原始碼：<a href="https://github.com/c910335/games/tree/main/cityseam" target="_blank" rel="noopener noreferrer">https://github.com/c910335/games/tree/main/cityseam</a> 。</li>
 </ol>
@@ -566,42 +631,43 @@ $$</p>
 <p><strong>Main Theorem</strong>: When generalized to arbitrary $W \times H$ grids, the solvability decision problem for the puzzle game <strong>Cityseam</strong> (<strong><code>CITYSEAM-SOLVABILITY</code></strong>) is <strong>PSPACE-complete</strong>.</p>
 <p><strong>Minimal-Element Corollary</strong>: The problem remains <strong>PSPACE-complete</strong> even when restricted to the following minimal subset of game elements:</p>
 <ul>
-<li><strong>Spools</strong>: $S = 1$ (at most one active fold at any time)</li>
+<li><strong>Seams</strong>: $S = 1$ (at most one active fold at any time)</li>
 <li><strong>Entities</strong>: $1$ Commuter + pushable Cargo Crates</li>
-<li><strong>Tiles</strong>: Floor (<code>.</code>), Wall (<code>#</code>), four-way Directional Arrows (<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>), Goal (<code>X</code>), and Foundation Piles</li>
+<li><strong>Tiles</strong>: Floor (<code>.</code>), Wall (<code>#</code>), four-way Directional Arrows (<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>), Goal (<code>X</code>)</li>
+<li><strong>Cell Locks</strong>: Foundation Piles</li>
 </ul>
-<p>In particular, the reduction requires <strong>no</strong> sweeper bots, delivery vans, sensor pads, gates, pits, water/fire/timber, timed traffic signals, metro stations, glide lanes, axis-locked rail girders, or pre-folded seams—and <strong>no lethal hazards of any kind</strong>.</p>
+<p>In particular, the reduction requires <strong>no</strong> sweeper bots, express vans, sensor pads, gates, pits, water/fire/timber, timed traffic signals, metro stations, glide lanes, axis-locked rail girders, or pre-folded seams—and <strong>no lethal hazards of any kind</strong>.</p>
 </div>
 <hr />
 <h2 id="en-h2-1" data-toc-label="Abstract">Abstract</h2>
-<p><em>Cityseam</em> [Cityseam] is a single-player puzzle game centered on <strong>seam folding</strong>: the player may tuck one or two consecutive rows or columns of a grid beneath the surface, bridging non-adjacent city blocks while freezing any entities inside the folded band. We establish a complete <strong>complexity trichotomy</strong> for deciding solvability on arbitrary $W \times H$ Cityseam boards:</p>
+<p><em>Cityseam</em> [Cityseam] is a single-player puzzle game centered on <strong>seam folding</strong>: the player may tuck one or two consecutive rows or columns of a grid beneath the surface, bridging non-adjacent city blocks while freezing any entities inside the folded band. We establish a three-tier <strong>complexity landscape</strong> across five core mechanic fragments for deciding solvability on arbitrary $W \times H$ Cityseam boards (strictly separated assuming $\mathbf{P} \neq \mathbf{NP}$ and $\mathbf{NP} \neq \mathbf{PSPACE}$):</p>
 <ol>
-<li><strong>PSPACE-complete (Theorems 1–2)</strong>: General Cityseam solvability lies in $\mathbf{PSPACE}$, and via a reduction from Nondeterministic Constraint Logic (NCL) remains <strong>PSPACE-complete</strong> using only $S = 1$ spool, $1$ commuter, pushable crates, walls, directional arrows, and foundation piles—with zero sensor pads, gates, or lethal hazards.</li>
-<li><strong>Polynomial Time $\mathbf{P}$ (Theorem 3)</strong>: With $1$ commuter and static tiles (even with unbounded spools $S$; or with metro stations <code>M</code> under either fixed spools $S = O(1)$ or a constant number of metro stations $|M| = O(1)$, including the original game's $\le 2$-station cap), solvability collapses into $\mathbf{P}$.</li>
-<li><strong>NP-complete (Theorems 4–5)</strong>: With $1$ commuter and <strong>zero crates</strong>, two distinct mechanisms independently yield exact <strong>NP-completeness</strong>: (i) static tiles + <strong>generalized unbounded-count metro stations <code>M</code> (row-major pairing, unbounded $S$)</strong> (reduced from Vertex Cover), and (ii) static tiles + <strong>water/fire/timber (<code>~</code>, <code>F</code>, <code>B</code>) with $S = 1$</strong> (reduced from Planar Monotone 3-SAT). We also identify concrete cheating vectors that leave pile-free $S = 1$ Cityseam as an open problem.</li>
+<li><strong>PSPACE-complete (Theorems 1–2)</strong>: General Cityseam solvability lies in $\mathbf{PSPACE}$, and via a reduction from Nondeterministic Constraint Logic (NCL) remains <strong>PSPACE-complete</strong> using only $S = 1$ seam, $1$ commuter, pushable crates, walls, directional arrows, and foundation piles—with zero sensor pads, gates, or lethal hazards.</li>
+<li><strong>Polynomial Time $\mathbf{P}$ (Theorem 3)</strong>: With $1$ commuter and static tiles (even with unbounded seams $S$; or with metro stations <code>M</code> under either fixed seams $S = O(1)$ or a constant number of metro stations $|M| = O(1)$, including the original game's $\le 2$-station cap), solvability collapses into $\mathbf{P}$.</li>
+<li><strong>NP-complete (Theorems 4–5)</strong>: With $1$ commuter and <strong>zero crates</strong>, two distinct mechanisms independently yield exact <strong>NP-completeness</strong>: (i) static tiles + <strong>generalized unbounded-count metro stations <code>M</code> (row-major pairing, unbounded $S$)</strong> (reduced from Vertex Cover), and (ii) static tiles + <strong>water/fire/timber (<code>~</code>, <code>F</code>, <code>B</code>) with $S = 1$</strong> (reduced from Planar Monotone 3-SAT). We also list the remaining unclassified mechanic fragments and identify concrete cheating vectors that leave pile-free $S = 1$ Cityseam as an open problem.</li>
 </ol>
 <hr />
 <h2 id="en-h2-2" data-toc-label="1. Formal Model and Problem Definition">1. Formal Model and Problem Definition</h2>
-<p>To keep this paper completely self-contained, we specify the exact rules of Cityseam generalized to arbitrary $W \times H$ grids.</p>
+<p>Below we formalize the generalized rules of Cityseam on arbitrary $W \times H$ grids, providing exact cell-by-cell step semantics for all fragments analyzed in Theorems 2–5 together with a concise polynomial-time/space summary of the remaining full-game elements sufficient for Theorem 1.</p>
 <h3 id="en-h3-3" data-toc-label="1.1 Board Configuration">1.1 Board Configuration</h3>
-<p>A Cityseam instance consists of a $W \times H$ grid (columns $x \in \{0, \dots, W-1\}$, rows $y \in \{0, \dots, H-1\}$), a spool limit $S \ge 1$, a valid initial set of folds $P_0$ (satisfying the Stitch validity conditions of Section 1.2), and an initial list of entities $E_0$ placed on passable non-hazard cells.</p>
+<p>A Cityseam instance consists of a $W \times H$ grid (columns $x \in \{0, \dots, W-1\}$, rows $y \in \{0, \dots, H-1\}$), a seam limit $S \ge 1$, a valid initial set of folds $P_0$ (satisfying the Stitch validity conditions of Section 1.2), and an initial list of entities $E_0$ placed on passable non-hazard cells.</p>
 <ul>
 <li><strong>Tiles</strong>: Each cell carries a tile type (in the minimal subset: floor <code>.</code>, wall <code>#</code>, directional arrows <code>^ v &lt; &gt;</code>, and goal station <code>X</code>; the full game also includes pit <code>O</code>, water <code>~</code>, fire <code>F</code>, timber <code>B</code>, sensor pad <code>S</code>, crossing gate <code>G</code>, glide lane <code>=</code>, timed traffic signals <code>T</code>/<code>t</code>, and paired metro stations <code>M</code>), plus optional static locking annotations: a <strong>foundation pile</strong> (which locks both its column and its row from folding) or an axis-locked <strong>rail girder</strong> (locking either the $x$-axis or the $y$-axis).</li>
 <li><strong>Entities</strong>: Each entity has a type (<code>Commuter</code> or <code>Crate</code>; the full game also includes sweepers and vans), integer coordinates $(x, y)$, and facing direction $d \in \{\text{N}, \text{S}, \text{E}, \text{W}\}$.</li>
-<li><strong>Pleats (Seam Folds)</strong>: A pleat is a tuple $(\text{axis}, a, b)$ with $\text{axis} \in \{x, y\}$, $0 \le a &lt; b$ (where $b \le W$ for $\text{axis}=x$ and $b \le H$ for $\text{axis}=y$), and width $b - a \in \{1, 2\}$ (maximum pleat width is $2$). It tucks every index $i \in [a, b)$. An index not covered by any pleat on its axis is <strong>active</strong>, and a cell $(x, y)$ is active iff both $x$ and $y$ are active.</li>
+<li><strong>Seam Folds</strong>: A fold is a tuple $(\text{axis}, a, b)$ with $\text{axis} \in \{x, y\}$, $0 \le a &lt; b$ (where $b \le W$ for $\text{axis}=x$ and $b \le H$ for $\text{axis}=y$), and width $b - a \in \{1, 2\}$ (maximum fold width is $2$). It tucks every index $i \in [a, b)$. An index not covered by any fold on its axis is <strong>active</strong>, and a cell $(x, y)$ is active iff both $x$ and $y$ are active.</li>
 </ul>
 <h3 id="en-h3-4" data-toc-label="1.2 Legal Actions and Step Semantics">1.2 Legal Actions and Step Semantics</h3>
 <p>While the game status is <code>playing</code>, the player may execute any sequence of three actions:</p>
 <ol>
-<li><strong>Stitch</strong>: Add a pleat $(\text{axis}, a, b)$ provided:
+<li><strong>Stitch</strong>: Add a fold $(\text{axis}, a, b)$ provided:
 <ul>
-<li>the current number of active pleats is strictly less than $S$;</li>
-<li>$b - a \in \{1, 2\}$ (with $b \le W$ or $b \le H$), and $[a, b)$ does not overlap any existing pleat on the same axis;</li>
-<li>at least one active row/column remains on that axis after adding the pleat;</li>
+<li>the current number of active folds is strictly less than $S$;</li>
+<li>$b - a \in \{1, 2\}$ (with $b \le W$ or $b \le H$), and $[a, b)$ does not overlap any existing fold on the same axis;</li>
+<li>at least one active row/column remains on that axis after adding the fold;</li>
 <li>no cell in the tucked band carries a foundation pile or a rail girder locking that axis.</li>
 </ul>
 <p>Stitching does not move entities (in the full game, any active fire newly adjacent to active water is immediately extinguished).</p></li>
-<li><strong>Snip</strong>: Remove an existing pleat (does not move entities; in the full game, immediately resolves newly adjacent water-extinguishes-fire reactions and checks whether the win condition now holds).</li>
+<li><strong>Snip</strong>: Remove an existing fold (does not move entities; in the full game, immediately resolves newly adjacent water-extinguishes-fire reactions and checks whether the win condition now holds).</li>
 <li><strong>Step</strong>: Entities on inactive (tucked) cells remain <strong>frozen in place</strong>; all active entities advance synchronously by one step. Under the minimal subset used in Theorem 2, the step semantics are:
 <ul>
 <li>Let an active commuter stand at $(x, y)$ facing $d$, and let $p = \text{nextActive}(x, y, d)$ be the next active cell in direction $d$ (or $\bot$ at the active board boundary).</li>
@@ -610,9 +676,15 @@ $$</p>
 <li><strong>Arrow Redirection</strong>: At the end of the step, if the commuter's landing cell is a directional arrow (<code>^</code>, <code>v</code>, <code>&lt;</code>, <code>&gt;</code>)—including after a stationary bounce on an arrow cell—its facing is overwritten by that arrow's direction. Crates ignore arrows.</li>
 <li><strong>Additional Mechanics (used in Section 4, Theorems 3–5)</strong>:
 <ul>
-<li><strong>Glide Lane (<code>=</code>)</strong>: Upon stepping onto an active <code>=</code> tile, the commuter glides in the same step across all consecutive active <code>=</code> tiles in its direction of travel, stopping on the first active non-<code>=</code> tile (or on the last <code>=</code> tile if the next active tile is a wall or board boundary).</li>
+<li><strong>Glide Lane (<code>=</code>)</strong>: Upon stepping onto an active <code>=</code> tile, the commuter glides in the same step across all consecutive active <code>=</code> tiles in its direction of travel, stopping on the first active non-<code>=</code> tile (or on the last <code>=</code> tile if the next active tile is blocked—by a wall <code>#</code> or board boundary in Theorem 3, and in the full game also by timber <code>B</code>, closed gates <code>G</code>, blocking signals <code>T</code>, a locked goal <code>X</code>, a crate, or any non-lethal solid entity).</li>
 <li><strong>Metro Station (<code>M</code>)</strong>: When a commuter <strong>moves onto</strong> (strictly changes position to) an active metro tile $(x, y)$, the system scans the board in <strong>row-major order</strong> (top-to-bottom, left-to-right) for the first active metro tile $(x', y') \neq (x, y)$. If one exists and is unobstructed, the commuter warps immediately to $(x', y')$ in the same step (keeping its direction); otherwise it remains at $(x, y)$. <em>(Note: The original campaign levels and level editor cap Metro stations at $2$ paired tiles; the generalized model naturally extends to arbitrarily many <code>M</code> tiles under this exact row-major rule, and Theorems 3–4 cleanly separate the constant-station regime $|M| = O(1)$ from the unbounded-station regime.)</em></li>
 <li><strong>Water (<code>~</code>), Fire (<code>F</code>), and Timber (<code>B</code>)</strong>: Timber acts as an impassable wall; fire and water are lethal to commuters. After entity movement on each <strong>Step</strong>, every active timber cell orthogonally adjacent to an active fire cell ignites (<code>B -&gt; F</code>); immediately at the end of that <strong>same Step</strong>, every active fire cell orthogonally adjacent to an active water cell is extinguished into passable floor (<code>F -&gt; .</code>). Furthermore, every <strong>Stitch</strong> and <strong>Snip</strong> immediately resolves adjacent water-extinguishes-fire (<code>F -&gt; .</code>) without igniting timber.</li>
+</ul></li>
+<li><strong>Full-Game Mechanics Summary (making Section 2 Theorem 1 self-contained)</strong>:
+<ul>
+<li><strong>Sweeper Bots, Express Vans &amp; Full-Game Crate Blocking</strong>: Sweepers and express vans advance synchronously by $1$ cell alongside active commuters, bouncing off blocking cells (walls, timber, closed gates, blocking signals, lethal hazards [pits, water, fire], other solid entities, or active board edges) and attempting a 1-cell backward step on the same turn, redirecting on arrows, and ignoring glide lanes and metro stations; under the full rules, pushed <strong>crates</strong> obey the exact same blocking list (walls <code>#</code>, timber <code>B</code>, closed gates <code>G</code>, blocking signals <code>T</code>, lethal hazards [<code>O</code>/<code>~</code>/<code>F</code>], other entities, and active board edges). Multi-entity cell-occupation and head-on-swap conflicts resolve via deterministic fixed-point iteration (at most $O(E)$ passes of $O(E^2)$ checks, polynomial time); however, any <strong>commuter vs. express van</strong> landing collision, glide-path intersection, or head-on swap immediately sets status to <code>lost</code>.</li>
+<li><strong>Sensor Pads (<code>S</code>), Crossing Gates (<code>G</code>) &amp; Goal Locking</strong>: Define Boolean $\text{doorsOpen}$ to hold iff every sensor pad on the board is occupied by at least one entity (including entities frozen inside folds). Each Step uses two-pass post-step gate resolution: pass 1 evaluates movement under current $\text{doorsOpen}$ (<code>G</code> is passable when open, blocking when closed); if the post-move sensor state flips $\text{doorsOpen}$, pass 2 re-evaluates under the new state (reverting to pass 1 if opening gates caused a switch-pressing entity to leave its pad), and $\text{doorsOpen}$ is updated from final coordinates at step end. Additionally, a goal tile <code>X</code> defaults to locked whenever the level contains sensor pads and no crossing gates (overridable per level definition); when <code>X</code> is locked and $\text{doorsOpen}$ is false, <code>X</code> acts as an impassable blocking tile for commuters.</li>
+<li><strong>Timed Traffic Signals (<code>T</code> / <code>t</code>)</strong>: Active signals follow post-step timing—during movement, <code>T</code> blocks (about to flip red) while <code>t</code> is passable (about to flip green); after movement and fire/water updates, every <strong>active</strong> signal cell toggles <code>T &lt;-&gt; t</code> directly on its cell state (requiring no hidden global timer), whereas tucked signals remain frozen.</li>
 </ul></li>
 </ul></li>
 </ol>
@@ -626,9 +698,9 @@ $$</p>
 <p><strong>Theorem 1</strong>: $\text{CITYSEAM-SOLVABILITY} \in \mathbf{PSPACE}$.</p>
 <p><strong>Proof</strong>: Let $N$ be the encoding length of the input instance (so $W, H, E \le N$, where $E$ is the number of entities). Under the full Cityseam rules, any reachable configuration $C$ is uniquely encoded by:</p>
 <ol>
-<li><strong>Grid tiles</strong>: $W \times H$ cells over a constant-size tile alphabet, using $O(WH)$ bits.</li>
-<li><strong>Entities</strong>: $E$ entities recording type, coordinates $(x, y)$, and direction $d$, using $O(E \log(WH))$ bits.</li>
-<li><strong>Active pleats</strong>: Regardless of how large $S$ is (even given in binary), non-overlapping same-axis pleats of width $\ge 1$ number at most $W + H$ simultaneously, encoded as $(\text{axis}, a, b)$ in $O((W+H)\log(W+H))$ bits.</li>
+<li><strong>Grid tiles</strong>: $W \times H$ cells over a constant-size tile alphabet (already capturing dynamic tile mutations such as per-step <code>T</code>/<code>t</code> traffic-signal toggling and <code>B -&gt; F -&gt; .</code> fire/timber updates, with no hidden global timers), using $O(WH)$ bits.</li>
+<li><strong>Entities</strong>: $E$ entities (commuters, crates, sweepers, and express vans) recording type, coordinates $(x, y)$, and direction $d$, using $O(E \log(WH))$ bits.</li>
+<li><strong>Active folds</strong>: Regardless of how large $S$ is (even given in binary), non-overlapping same-axis folds of width $\ge 1$ number at most $W + H$ simultaneously, encoded as $(\text{axis}, a, b)$ in $O((W+H)\log(W+H))$ bits.</li>
 <li><strong>Game status</strong>: Explicit $\text{status} \in \{\text{playing}, \text{won}, \text{lost}\}$ using $O(1)$ bits (since lethal mid-step collisions such as head-on van clashes are detected during a transition); gate openness is determined directly from sensor pads and entity positions.</li>
 </ol>
 <p>Hence every configuration fits in $M(N) = \text{poly}(N)$ bits, bounding the total number of reachable configurations by $2^{M(N)}$, and each legal transition is computable in polynomial time and space.</p>
@@ -636,9 +708,9 @@ $$</p>
 <hr />
 <h2 id="en-h2-7" data-toc-label="3. PSPACE-Hardness of the Minimal Fragment">3. PSPACE-Hardness of the Minimal Fragment</h2>
 <p>In the spirit of Sokoban [Culberson 1998] and single-agent motion planning through stateful local gadgets [Demaine et al. 2018], we build writable 1-bit edge gadgets from pushable crates and drive player branching solely via single-column seam folds, reducing from Nondeterministic Constraint Logic (NCL).</p>
-<p><strong>Theorem 2</strong>: <code>CITYSEAM-SOLVABILITY</code> is <strong>PSPACE-hard</strong>, even when restricted to $S = 1$ spool, $1$ commuter, pushable crates, floor <code>.</code>, walls <code>#</code>, directional arrows <code>^ v &lt; &gt;</code>, goal station <code>X</code>, and foundation piles.</p>
+<p><strong>Theorem 2</strong>: <code>CITYSEAM-SOLVABILITY</code> is <strong>PSPACE-hard</strong>, even when restricted to $S = 1$ seam, $1$ commuter, pushable crates, floor <code>.</code>, walls <code>#</code>, directional arrows <code>^ v &lt; &gt;</code>, goal station <code>X</code>, and foundation piles.</p>
 <h3 id="en-h3-8" data-toc-label="3.1 Source Problem: Nondeterministic Constraint Logic (NCL)">3.1 Source Problem: Nondeterministic Constraint Logic (NCL)</h3>
-<p>We reduce from <strong>NCL Configuration-to-Edge Reachability</strong>, shown PSPACE-complete by Hearn and Demaine [Hearn &amp; Demaine 2005, 2009]:</p>
+<p>We reduce from <strong>NCL Configuration-to-Edge Reachability</strong>, shown PSPACE-complete even when restricted to planar, simple, 3-regular graphs containing only AND and OR vertices (<em>Planar Restricted NCL</em>) by Hearn and Demaine [Hearn &amp; Demaine 2005, §3, Theorems 5, 9, and 12; 2009, Ch. 5] <em>(note: because <code>EDGE(e)</code> wires each endpoint's <code>TEST</code>/<code>PUSH</code> checks independently, our construction also directly supports endpoint-specific weights $w(e, u), w(e, v)$ [mixed-color endpoints] or loopless multigraphs [parallel edges] without modification)</em>:</p>
 <ul>
 <li><strong>Input</strong>: A <strong>simple</strong> 3-regular undirected graph $G = (V, E)$ (no self-loops or parallel edges), a <strong>valid</strong> initial edge orientation $\sigma_0$, and a designated target edge $e^* = (u^*, v^*) \in E$ (initially oriented toward $u^*$).
 <ul>
@@ -655,7 +727,7 @@ $$</p>
 </ul>
 <hr />
 <h3 id="en-h3-9" data-toc-label="3.2 Gadget 1: Left/Right Strip Architecture and 6-Row-Band Fold Choice Junctions">3.2 Gadget 1: Left/Right Strip Architecture and 6-Row-Band Fold Choice Junctions</h3>
-<p>We fix $S = 1$ spool and $1$ commuter, partitioning the board into a <strong>Left Strip</strong> (holding all player choice junctions) and a <strong>Right Strip</strong> (holding all edge gadgets and wire routing):</p>
+<p>We fix $S = 1$ seam and $1$ commuter, partitioning the board into a <strong>Left Strip</strong> (holding all player choice junctions) and a <strong>Right Strip</strong> (holding all edge gadgets and wire routing):</p>
 <ul>
 <li><strong>Foundation Pile Locking</strong>: Suppose the construction requires $K$ binary choice junctions $J_1, \dots, J_K$. Assign each $J_i$ a dedicated column $c_i = 3i - 1$ ($i = 1, \dots, K$), separated by two locked columns between consecutive junctions.
 <ol>
@@ -670,6 +742,7 @@ $$</p>
 <li><strong>$y_i + 1$ (Entry shaft in locked column $c_i - 1$)</strong>: $(c_i - 1, y_i + 1)$ is <code>.</code>, and <code>#</code> everywhere else.</li>
 <li><strong>$y_i + 2$ (Westbound input from Right Strip)</strong>: <code>#</code> for $x &lt; c_i - 1$; $(c_i - 1, y_i + 2)$ is <code>^</code>; <code>.</code> for $x \ge c_i$.</li>
 <li><strong>$y_i + 3$ (Wall separator)</strong>: <code>#</code> across all columns.</li>
+<li><strong>Below the Left Strip ($x \le 3K + 1,\; y &gt; 6K$)</strong>: Filled completely with <code>#</code> walls, ensuring that folding any legal column $c_i$ has zero effect on all rows $y &gt; 6K$.</li>
 </ul></li>
 <li><strong>Right Strip ($x \ge 3K + 2$)</strong>: Holds all edge gadgets <code>EDGE(e)</code>, goal station <code>X</code>, and orthogonal routing wires.</li>
 </ul>
@@ -680,14 +753,14 @@ $$</p>
   </button>
   <figcaption>Figure 1: Single-Column Fold-Based Choice Junction (6-Row Band Layout)</figcaption>
 </figure>
-<p><strong>Lemma 1 (Unique Legal Pleats &amp; Zero Cross-Talk)</strong>: Under the foundation pile layout and 6-row-band Left Strip above:</p>
+<p><strong>Lemma 1 (Unique Legal Folds &amp; Zero Cross-Talk)</strong>: Under the foundation pile layout and 6-row-band Left Strip above:</p>
 <ol>
-<li>The set of all legal pleats on the board is precisely $\mathcal{P}_{\text{legal}} = \{ (x, c_i, c_i + 1) \mid 1 \le i \le K \}$ ($K$ width-$1$ vertical pleats); no row and no Right-Strip column can ever be folded.</li>
+<li>The set of all legal folds on the board is precisely $\mathcal{P}_{\text{legal}} = \{ (x, c_i, c_i + 1) \mid 1 \le i \le K \}$ ($K$ width-$1$ vertical folds); no row and no Right-Strip column can ever be folded.</li>
 <li>Folding $(x, c_i, c_i + 1)$ never tunnels through any wall, permits backward entry, or interferes with any other junction $J_j$ ($j \neq i$). Its sole non-trivial effect is selecting Branch A (unfolded, exiting East on $y_i - 2$) vs. Branch B (folded, exiting East on $y_i$) when the commuter stands at $(c_i - 1, y_i)$ facing East.</li>
 </ol>
 <p><strong>Proof</strong>:</p>
 <ol>
-<li>Any horizontal pleat covers some row $y \ge 0$ and is blocked by foundation pile $(0, y)$; any vertical pleat covering any column $x \notin \{c_1, \dots, c_K\}$ is blocked by foundation pile $(x, 0)$. Since $c_{i+1} - c_i = 3$, every width-$2$ vertical pleat covers at least one pile-locked column, leaving only width-$1$ pleats $(x, c_i, c_i + 1)$.</li>
+<li>Any horizontal fold covers some row $y \ge 0$ and is blocked by foundation pile $(0, y)$; any vertical fold covering any column $x \notin \{c_1, \dots, c_K\}$ is blocked by foundation pile $(x, 0)$. Since $c_{i+1} - c_i = 3$, every width-$2$ vertical fold covers at least one pile-locked column, leaving only width-$1$ folds $(x, c_i, c_i + 1)$.</li>
 <li>Inspect every row $y$ of column $c_i$:
 <ul>
 <li><strong>Inside $J_i$'s own 6-row band</strong>:
@@ -707,7 +780,14 @@ $$</p>
 </ol>
 <hr />
 <h3 id="en-h3-10" data-toc-label="3.3 Gadget 2: 7×6 Pit-Free Single-Crate Edge Gadget EDGE(e)">3.3 Gadget 2: $7 \times 6$ Pit-Free Single-Crate Edge Gadget <code>EDGE(e)</code></h3>
-<p>For each NCL edge $e = (u, v) \in E$, we place a $7 \times 6$ block in the fully pile-locked Right Strip containing a single crate $B_e$ (with open floor <code>.</code> on the five horizontal perimeter ports <code>(0,1)</code>, <code>(0,2)</code>, <code>(6,2)</code>, <code>(6,3)</code>, <code>(0,4)</code> and lead-out cell <code>(1,4)</code> connecting cleanly to external wires). The crate's legal resting states form an L-shaped triple:</p>
+<p>For each NCL edge $e = (u, v) \in E$, we place a $7 \times 6$ block in the fully pile-locked Right Strip containing a single crate $B_e$ (with open floor <code>.</code> on the five horizontal perimeter ports <code>(0,1)</code>, <code>(0,2)</code>, <code>(6,2)</code>, <code>(6,3)</code>, <code>(0,4)</code> and lead-out cell <code>(1,4)</code> connecting cleanly to external wires). Its normative cell-by-cell static grid (rows $y = 0 \dots 5$, columns $x = 0 \dots 6$) is:</p>
+<pre><code>y=0:  # # ^ ^ v # #
+y=1:  . &gt; v . v # #
+y=2:  . &gt; . ^ . &lt; .    ([U]=(2,2), [M]=(4,2))
+y=3:  # # # # &gt; &gt; .
+y=4:  . . &lt; &gt; . # #    ([V]=(4,4))
+y=5:  # # # ^ ^ # #</code></pre>
+<p>The crate's legal resting states form an L-shaped triple:</p>
 <ul>
 <li><strong><code>[U] = (2, 2)</code></strong>: edge $e$ points into $u$;</li>
 <li><strong><code>[M] = (4, 2)</code></strong>: in-transit state (contributes weight $0$ to both $u$ and $v$);</li>
@@ -730,7 +810,7 @@ $$</p>
 </figure>
 <p><strong>Lemma 2 (Edge-Gadget Containment &amp; 18-Transition Lemma)</strong>: Suppose the commuter enters any of the six one-way ports of <code>EDGE(e)</code> with $B_e \in \{[U], [M], [V]\}$. Because the Right Strip is 100% pile-locked:</p>
 <ol>
-<li>Traversal is completely deterministic, and upon exit $B_e$ still lies in $\{[U], [M], [V]\}$ (it can never escape the gadget or stop at <code>(3,2)</code> or <code>(4,3)</code>).</li>
+<li>Traversal is completely deterministic, and upon exit $B_e$ still lies in $\{[U], [M], [V]\}$ (it can never escape the gadget; after $B_e$ briefly occupies <code>(3,2)</code> or <code>(4,3)</code> on step 1 of a two-step push, the commuter deterministically pushes $B_e$ into <code>[U]</code>, <code>[M]</code>, or <code>[V]</code> on the very next step and exits).</li>
 <li>All $6 \times 3 = 18$ <code>(entry × crate_position)</code> transitions obey the table below:</li>
 </ol>
 <div class="table-scroll">
@@ -779,16 +859,22 @@ $$</p>
   </button>
   <figcaption>NCL Vertex Wiring &amp; Hallway Loop Architecture (Section 3.4: all non-goal lanes merge back to the Hallway Loop)</figcaption>
 </figure>
-<p><strong>Lemma 3 (Polynomial-Area Orthogonal Routing Lemma)</strong>: The entire wiring network embeds in an $O(|E|) \times O(|E|)$ grid in polynomial time with zero planarity conversion or crossover gadgets.</p>
-<p><strong>Proof</strong>: Every floor tile <code>.</code> in the Right Strip acts as a free, interference-free orthogonal crossover (eastbound in exits eastbound; southbound in exits southbound; with only $1$ commuter, collisions are impossible), and any two orthogonal one-way corridors merge cleanly on a shared arrow tile. Let $|V|$ vertices and $|E| = \frac{3}{2}|V|$ edges be given. We need $K = O(|V| + |E|) = O(|E|)$ choice junctions and $L = O(|E|)$ wires:</p>
+<p><strong>Lemma 3 (Constructive Polynomial-Area Orthogonal Routing Lemma)</strong>: The entire wiring network embeds deterministically in an $O(|E|) \times O(|E|)$ grid in polynomial time with zero planarity conversion or crossover gadgets, and satisfies global bounce-free path uniqueness.</p>
+<p><strong>Proof (Constructive Coordinate Layout)</strong>:</p>
 <ul>
-<li><strong>Left Strip</strong>: Width $3K + 2 = O(|E|)$ and height $6K + 1 = O(|E|)$ using the disjoint 6-row bands of Section 3.2; every Left↔Right interface uses only rows $y_i + 2, y_i, y_i - 2$, satisfying Lemma 1.</li>
-<li><strong>Right Strip</strong>: Place the $|E|$ blocks of size $7 \times 6$ sequentially (spaced by at least $2$ wall tiles), and assign each wire a dedicated horizontal track row and vertical track column separated by <code>#</code> walls, sharing <code>.</code> cells only at orthogonal crossings and arrow cells only at intended merges.</li>
+<li><strong>Free Crossovers &amp; One-Way Merges</strong>: Every floor tile <code>.</code> in the Right Strip acts as a free, interference-free orthogonal crossover (eastbound in exits eastbound; southbound in exits southbound; with only $1$ commuter, collisions are impossible), and two orthogonal one-way lanes entering from adjacent sides merge cleanly onto an arrow exiting through a third side along one of the two incoming travel directions (e.g., northbound and eastbound onto <code>&gt;</code>, preventing backward entry into either incoming lane).</li>
+<li><strong>Explicit Zone Partition &amp; Diagonal Gadget Strip</strong>: Let $|V|$ vertices and $|E| = \frac{3}{2}|V|$ edges be given, requiring $K = O(|V| + |E|) = O(|E|)$ choice junctions and $L = O(|E|)$ directed wires. By Lemma 1, the Left Strip occupies $x \in [0, 3K + 1]$, $y \in [0, 6K]$ (height $6K + 1$, interfacing only on rows $y_i \pm 2, y_i$). Partition the 100% pile-locked Right Strip ($x \ge 3K + 2$) into five disjoint regions:
+<ol>
+<li><strong>Diagonal Gadget Strip</strong>: Place the $|E|$ blocks of size $7 \times 6$ diagonally inside pairwise disjoint $9 \times 8$ bands (each padded by <code>#</code> perimeter walls, strictly below the Left Strip and strictly right of the west vertical channel), so every N/S/W/E port stub extends unobstructed straight into its surrounding channel without touching any other <code>EDGE(e')</code> block.</li>
+<li><strong>Four Disjoint Channel Bands</strong>: On a <code>#</code> background, reserve vertical routing channels west ($X_A$) and east ($X_B$) of the Diagonal Strip, and horizontal routing channels above ($Y_T$, between the Left Strip and Diagonal Strip) and below ($Y_B$), each with $O(L)$ tracks at stride $2$ (separated by unrouted <code>#</code> cells, leaving <code>.</code> at orthogonal crossings); place goal <code>X</code> at the intersection of an exclusive column of $X_B$ and an exclusive row of $Y_B$ traversed by no wire other than <code>TEST_V*(e^*) -&gt; X</code>.</li>
+<li><strong>Private Bends &amp; Merge Spines</strong>: By Section 3.4, every source port (including shared <code>PUSH</code> exits, which emit a single return wire to the Hallway) has out-degree $1$ on a disjoint stub line; every <code>TEST_U</code>/<code>TEST_V</code> port and free-completion port has in-degree $1$, and only the Hallway return entry and OR-vertex <code>PUSH_U_TO_M</code>/<code>PUSH_V_TO_M</code> ports have in-degree $&gt; 1$. For each destination port, carve a straight approach spine along its port line into its adjacent channel; assign each wire $w_r$ ($1 \le r \le L$) <strong>private</strong> channel column(s) and row(s) shared with no other wire, so its initial exit bend (<code>source stub ∩ first private track</code>) and every interior bend (<code>private col ∩ private row</code>) occupy coordinates traversed by no other wire, and place its merge arrow at the intersection of its private perpendicular track and the destination spine, pointing along the spine's entry direction.</li>
+</ol></li>
+<li><strong>Zero Interference &amp; Global Path Uniqueness (Three Routing Invariants)</strong>: This layout maintains three explicit invariants: (i) distinct wires $w_r \neq w_{r'}$ receive pairwise disjoint channel-column and channel-row track sets, and all source stub lines are pairwise disjoint; (ii) every exit bend and interior bend of $w_r$ lies strictly at a private coordinate traversed by no other wire, so every orthogonal <strong>crossing</strong> between distinct wires occurs strictly on plain floor <code>.</code> where neither wire turns; and (iii) along any shared destination merge spine, every merge arrow lies on <code>private perpendicular track ∩ destination spine</code> pointing along the spine's entry direction (no unrelated wire crosses it, and upstream wires on that spine pass through downstream merge arrows unchanged). Every wire is purely arrow-guided (zero wall bounces), never touches any <code>EDGE(e)</code> wall outside its designated ports, and never enters <code>X</code>'s exclusive row/column except <code>TEST_V*(e^*) -&gt; X</code>. Combined with Lemma 1 (zero legal folds in the Right Strip; Left-Strip folds only select Branch A vs. B at junctions) and Lemma 2 (one-way containment of <code>EDGE(e)</code>), every transit from a junction or gadget exit to the next gadget port, junction, or goal <code>X</code> is deterministic and unique; in particular, every global path reaching <code>EDGE(e).PUSH_U_TO_M</code> (symmetrically <code>EDGE(e).PUSH_V_TO_M</code>) must traverse an upstream <code>TEST_U</code> (resp. <code>TEST_V</code>) release corridor of vertex $u$ (resp. $v$), and goal <code>X</code> is globally reachable only via <code>TEST_V*(e^*)</code>.</li>
+<li><strong>Area Bound</strong>: Total grid dimensions are $W = (3K + 2) + 9|E| + O(L) = O(|E|)$ and $H = (6K + 1) + 8|E| + O(L) = O(|E|)$ (area $O(|E|^2)$), constructible deterministically in polynomial time <em>(an executable reference implementation is provided by <code>compileNCLToCityseam</code> in <code>cityseam/docs/verify/verify_thm2_ncl.mjs</code>; with uncompacted stride-$2$ channels, concrete $K_4$ [$|E| = 6$] instances compile to $816\text{–}987 \times 889\text{–}1087$ grids, $6$-vertex 3-regular instances [$|E| = 9$] to $1224\text{–}1281 \times 1339\text{–}1405$, and the $8$-vertex cube [$|E| = 12$] to $1689 \times 1855$, directly witnessing the polynomial constants and bounce-free routing)</em>. $\square$</li>
 </ul>
-<p>Total grid dimensions are $W = O(|E|)$ and $H = O(|E|)$ (area $O(|E|^2)$), constructible deterministically in polynomial time. $\square$</p>
 <hr />
 <h3 id="en-h3-12" data-toc-label="3.5 End-to-End Example Board">3.5 End-to-End Example Board</h3>
-<p>Figure 4 displays a complete, runnable $14 \times 11$ assembly combining a Left-Strip 6-row-band choice junction (only column $x = 2$ pile-free; commuter starts at <code>(1,5)</code> facing North so <code>(1,4)='&gt;'</code> is unobstructed), a 100% pile-locked Right Strip with <code>EDGE(e)</code>, the return Hallway Loop, and goal station <code>X</code>.</p>
+<p>Figure 4 displays a complete, runnable $14 \times 11$ showcase assembly combining a Left-Strip choice junction (only column $x = 2$ pile-free; for visual clarity its southern entry shaft <code>(1,9)→(1,5)</code> is elongated relative to Section 3.2's standard 6-row band, with the commuter starting at <code>(1,5)</code> facing North so <code>(1,4)='&gt;'</code> is unobstructed), a 100% pile-locked Right Strip with a truncated $7 \times 6$ <code>EDGE(e)</code> block (exposing <code>TEST_U</code> and <code>PUSH_U_TO_M</code>, with its other four unused ports sealed by outer walls), the return Hallway Loop, and goal station <code>X</code>.</p>
 <figure class="paper-figure">
   <button type="button" class="fig-zoom-btn" aria-label="Figure 4: Complete End-to-End Example Board (14 × 11, S = 1, Zero Pits/Gates)">
     <img src="./assets/fig4_e2e_example_en.png" alt="Figure 4: Complete End-to-End Example Board (14 × 11, S = 1, Zero Pits/Gates)" width="2320" height="1372" decoding="async" />
@@ -797,13 +883,13 @@ $$</p>
   <figcaption>Figure 4: Complete End-to-End Example Board (14 × 11, S = 1, Zero Pits/Gates)</figcaption>
 </figure>
 <ul>
-<li><strong>Solid Green Trajectory (Unfolded $x = 2$)</strong>: Steps North from <code>(1,5)</code> onto <code>(1,4)='&gt;'</code>, takes Branch A into <code>TEST_U</code>, bounces off crate $B_e$ at <code>[U]=(7,4)</code> (backed by wall <code>(7,5)</code>), and lands directly on <code>(7,2)=X</code>, winning in <strong>13 steps</strong>.</li>
-<li><strong>Dashed Orange Trajectory (Fold $x = 2$, Loop, Unfold)</strong>: After landing on <code>(1,4)='&gt;'</code>, folds column $x = 2$ to enter Branch B and <code>PUSH_U_TO_M</code>, atomically pushing $B_e$ from <code>[U]=(7,4)</code> to <code>[M]=(9,4)</code>, loops cleanly via <code>(8,1)→(12,1)→(12,9)→(1,9)</code> back to <code>(1,5)→(1,4)='&gt;'</code> facing East, and upon unfolding enters <code>TEST_U</code> only to trap permanently in <code>(7,3) ↔ (7,4)</code>.</li>
+<li><strong>Solid Green Trajectory (Unfolded $x = 2$, 13 Steps along This Path)</strong>: Steps North from <code>(1,5)</code> onto <code>(1,4)='&gt;'</code>, takes Branch A into <code>TEST_U</code>, bounces off crate $B_e$ at <code>[U]=(7,4)</code> (backed by wall <code>(7,5)</code>), and lands directly on <code>(7,2)=X</code> (folding column $x = 2$ while traversing row 2 skips <code>(2,2)</code> and yields the 12-step global minimum across all 136 reachable states).</li>
+<li><strong>Dashed Orange Trajectory (Fold $x = 2$, Loop, Unfold)</strong>: After landing on <code>(1,4)='&gt;'</code>, folds column $x = 2$ to enter Branch B and <code>PUSH_U_TO_M</code>, uninterruptibly pushing $B_e$ (in two deterministic steps) from <code>[U]=(7,4)</code> to <code>[M]=(9,4)</code>, loops cleanly via <code>(8,1)→(12,1)→(12,9)→(1,9)</code> back to <code>(1,5)→(1,4)='&gt;'</code> facing East, and upon unfolding enters <code>TEST_U</code> only to trap permanently in <code>(7,3) ↔ (7,4)</code>.</li>
 </ul>
 <hr />
 <h3 id="en-h3-13" data-toc-label="3.6 Correctness Proof (Completeness and Soundness)">3.6 Correctness Proof (Completeness and Soundness)</h3>
 <h4>Completeness (NCL Solvable $\implies$ Cityseam Solvable)</h4>
-<p>Let $e_1, e_2, \dots, e_k$ be a legal NCL reversal sequence orienting $e^*$ into $v^*$. We simulate each reversal $e_t: u \to v$ in order:</p>
+<p>Given a legal NCL reversal sequence orienting $e^*$ into $v^*$, take its <strong>shortest prefix</strong> $e_1, e_2, \dots, e_k$ on which $e^*$ first becomes oriented into $v^*$ (so prior to step $k$, $e^*$ never points into $v^*$, and the omitted release corridor of $v^*$ traversing <code>TEST_V*(e^*)</code> in Section 3.4 is never needed). We simulate each reversal $e_t: u \to v$ in order:</p>
 <ol>
 <li>Since reversing $e_t$ out of $u$ is legal, $u$'s other edges oriented into $u$ have total weight $\ge 2$, and their corresponding crates all reside at <code>[U]</code>.</li>
 <li>Using the Left-Strip choice junctions along the Hallway Loop, the player enters $u$'s release corridor for $e_t$, passes all required <code>TEST_U</code> checks, executes <code>PUSH_U_TO_M(e_t)</code> moving $B_{e_t}$ from <code>[U]</code> to <code>[M]</code>, and returns to the Hallway Loop.</li>
@@ -835,52 +921,55 @@ $$</p>
 </ul>
 <p>Finally, the sole path into <code>X</code> passes through <code>TEST_V*(e^*)</code>, so at the moment of victory $B_{e^*}$ physically rests at <code>[V*]</code>, implying $\sigma(e^*) = v^*$. Thus the source NCL instance is solvable. Combining Theorems 1 and 2 with Lemmas 1–4 establishes that <strong><code>CITYSEAM-SOLVABILITY</code> is PSPACE-complete</strong>. $\blacksquare$</p>
 <hr />
-<h2 id="en-h2-14" data-toc-label="4. Complete Complexity Trichotomy (P vs. NP-complete vs. PSPACE-complete)">4. Complete Complexity Trichotomy ($\mathbf{P}$ vs. $\mathbf{NP\text{-}complete}$ vs. $\mathbf{PSPACE\text{-}complete}$)</h2>
-<p>Theorem 2 compresses PSPACE-completeness down to $S = 1$, $1$ commuter, crates, <code>{ ., #, arrows, X, foundation piles }</code>. We now complete the complexity landscape for all crate-free fragments, obtaining a sharp three-tier trichotomy ($\mathbf{P} \to \mathbf{NP\text{-}complete} \to \mathbf{PSPACE\text{-}complete}$, echoing the stateless-vs.-stateful dichotomy of [Demaine et al. 2018]):</p>
+<h2 id="en-h2-14" data-toc-label="4. Complexity Landscape of Core Mechanic Fragments (P vs. NP-complete vs. PSPACE-complete)">4. Complexity Landscape of Core Mechanic Fragments ($\mathbf{P}$ vs. $\mathbf{NP\text{-}complete}$ vs. $\mathbf{PSPACE\text{-}complete}$)</h2>
+<p>Theorem 2 compresses PSPACE-completeness down to $S = 1$, $1$ commuter, crates, <code>{ ., #, arrows, X, foundation piles }</code>. We now chart five canonical mechanic fragments across three complexity tiers (strictly separated assuming $\mathbf{P} \neq \mathbf{NP}$ and $\mathbf{NP} \neq \mathbf{PSPACE}$, echoing the stateless-vs.-stateful phase transition of [Demaine et al. 2018]):</p>
 <div class="table-scroll">
 <table>
-<thead><tr><th>Fragment (All with $1$ Commuter, Static Base Tiles &amp; Foundation Piles)</th><th>Spools $S$</th><th>Exact Complexity</th><th>Key Mechanism &amp; Reduction</th></tr></thead>
+<thead><tr><th>Fragment (All with $1$ Commuter, Static Base Tiles &amp; Foundation Piles)</th><th>Seams $S$</th><th>Exact Complexity</th><th>Key Mechanism &amp; Reduction</th></tr></thead>
 <tbody>
 <tr><td>Static tiles (<code>.</code>, <code>#</code>, <code>O</code>, arrows, <code>=</code>, <code>X</code>, foundation piles, rail girders)</td><td>Unbounded</td><td><strong>$\mathbf{P}$</strong> (Theorem 3)</td><td>Zero inter-step memory; 1D DP + BFS</td></tr>
-<tr><td>Static tiles + Metro <code>M</code></td><td>Fixed $S = O(1)$, or fixed $\lvert M \rvert = O(1)$ (incl. original $\le 2$)</td><td><strong>$\mathbf{P}$</strong> (Theorem 3)</td><td>Poly pleat sets, or constant-station 1D DP</td></tr>
+<tr><td>Static tiles + Metro <code>M</code></td><td>Fixed $S = O(1)$, or fixed $\lvert M \rvert = O(1)$ (incl. original $\le 2$)</td><td><strong>$\mathbf{P}$</strong> (Theorem 3)</td><td>Poly fold sets, or constant-station 1D DP</td></tr>
 <tr><td>Static tiles + <strong>Metro <code>M</code></strong> (row-major multi-station)</td><td><strong>Unbounded $S$ &amp; unbounded $\lvert M \rvert$</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong> (Theorem 4)</td><td>Width-$\le 2$ strip cover (Vertex Cover)</td></tr>
-<tr><td>Static tiles + <strong>Water / Fire / Timber (<code>~</code>, <code>F</code>, <code>B</code>)</strong></td><td><strong>Fixed $S = 1$ (or $O(1)$)</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong> (Theorem 5)</td><td>Monotone memory (Planar Monotone 3-SAT)</td></tr>
+<tr><td>Static tiles + <strong>Water / Fire / Timber (<code>~</code>, <code>F</code>, <code>B</code>)</strong></td><td><strong>Fixed $S = 1$</strong></td><td><strong>$\mathbf{NP\text{-}complete}$</strong> (Theorem 5)</td><td>Monotone memory (Planar Monotone 3-SAT)</td></tr>
 <tr><td>Static tiles + <strong>Crates</strong> (zero pits/sensors/gates)</td><td><strong>Fixed $S = 1$</strong></td><td><strong>$\mathbf{PSPACE\text{-}complete}$</strong> (Theorem 2)</td><td>Reusable writable memory (NCL)</td></tr>
 </tbody>
 </table>
 </div>
+<div class="theorem-box">
+<p><strong>Scope Note</strong>: This table classifies five canonical fragments rather than establishing an exhaustive dichotomy/trichotomy over all possible Cityseam feature subsets. The exact complexity of other crate-free fragments—including sweeper bots, express vans, sensor pads with crossing gates, timed traffic signals <code>T</code>/<code>t</code> (whose frozen phases can act as persistent memory bits), multiple commuters, and the pile-free $S = 1$ variant of Remark 4.1—remains open for future work.</p>
+</div>
 <hr />
-<h3 id="en-h3-15" data-toc-label="Theorem 3 (Static Single-Commuter, Fixed-Spool Metro &amp; Constant-Station Metro ∈ P)">Theorem 3 (Static Single-Commuter, Fixed-Spool Metro &amp; Constant-Station Metro $\in \mathbf{P}$)</h3>
+<h3 id="en-h3-15" data-toc-label="Theorem 3 (Static Single-Commuter, Fixed-Seam Metro &amp; Constant-Station Metro ∈ P)">Theorem 3 (Static Single-Commuter, Fixed-Seam Metro &amp; Constant-Station Metro $\in \mathbf{P}$)</h3>
 <div class="theorem-box">
 <ol>
-<li>Consider any board with <strong>$1$ commuter</strong> and static tiles <code>{ ., #, O, arrows, glide lane '=', X, foundation piles, rail girders }</code> (no crates, other movers, traffic signals, fire/timber/water, or metro stations). Even with <strong>unbounded spools $S$</strong>, solvability is decidable in <strong>$\mathbf{P}$</strong>.</li>
-<li>If <strong>metro stations <code>M</code></strong> are also included under a <strong>fixed constant spool bound $S = O(1)$</strong> (even with arbitrarily many stations), solvability remains in <strong>$\mathbf{P}$</strong>.</li>
-<li>If <strong>at most a constant number of metro stations <code>M</code></strong> are included ($|M| = c = O(1)$, in particular the original game's $\le 2$ paired stations), solvability remains in <strong>$\mathbf{P}$</strong> even with <strong>unbounded spools $S$</strong>.</li>
+<li>Consider any board with <strong>$1$ commuter</strong> and static tiles <code>{ ., #, O, arrows, glide lane '=', X, foundation piles, rail girders }</code> (no crates, other movers, traffic signals, fire/timber/water, or metro stations). Even with <strong>unbounded seams $S$</strong>, solvability is decidable in <strong>$\mathbf{P}$</strong>.</li>
+<li>If <strong>metro stations <code>M</code></strong> are also included under a <strong>fixed constant seam bound $S = O(1)$</strong> (even with arbitrarily many stations), solvability remains in <strong>$\mathbf{P}$</strong>.</li>
+<li>If <strong>at most a constant number of metro stations <code>M</code></strong> are included ($|M| = c = O(1)$, in particular the original game's $\le 2$ paired stations), solvability remains in <strong>$\mathbf{P}$</strong> even with <strong>unbounded seams $S$</strong>.</li>
 </ol>
 </div>
-<p><strong>Proof</strong>: Because Stitch and Snip do not move the commuter and have no usage cap, the player can completely clear and rebuild any valid set of $\le S$ pleats before every Step. Consequently, <strong>pleats carry zero persistent memory across steps</strong> (tucking the commuter during a Step is merely a no-op).</p>
-<p>The cross-step state space therefore has at most $4WH$ non-lethal states $V = \{(x, y, d)\}$. Construct the directed transition graph $G_{\text{trans}} = (V, E_{\text{trans}})$ with edge $(x, y, d) \to (x', y', d')$ iff there exists a valid set of $\le S$ pleats leaving $(x, y)$ active under which one Step moves the commuter from $(x, y, d)$ to $(x', y', d')$ (with $d'$ incorporating any landing arrow override).</p>
+<p><strong>Proof</strong>: Because Stitch and Snip do not move the commuter and have no usage cap, the player can completely clear and rebuild any valid set of $\le S$ folds before every Step. Consequently, <strong>folds carry zero persistent memory across steps</strong> (tucking the commuter during a Step is merely a no-op).</p>
+<p>The cross-step state space therefore has at most $4WH$ non-lethal states $V = \{(x, y, d)\}$. Construct the directed transition graph $G_{\text{trans}} = (V, E_{\text{trans}})$ with edge $(x, y, d) \to (x', y', d')$ iff there exists a valid set of $\le S$ folds leaving $(x, y)$ active under which one Step moves the commuter from $(x, y, d)$ to $(x', y', d')$ (with $d'$ incorporating any landing arrow override).</p>
 <ul>
-<li><strong>Part 2 (with Metro <code>M</code> and fixed $S = O(1)$)</strong>: There are at most $2(W + H)$ legal width-$\le 2$ pleats on the board, hence at most $O((W + H)^S) = \text{poly}(W, H)$ valid pleat sets of size $\le S$. Enumerating all valid pleat sets for each $(x, y, d) \in V$ builds $G_{\text{trans}}$ in polynomial time, followed by a single BFS.</li>
-<li><strong>Part 1 (without Metro, unbounded $S$)</strong>: Without loss of generality, consider $(x, y, \text{E})$ (the other three directions are symmetric). One-step movement occurs strictly along row $y$, so horizontal pleats never help. For any open column interval $(a, b)$ ($a &lt; b$), define the minimum number of disjoint legal width-$\le 2$ vertical pleats covering $(a, b)$:</li>
+<li><strong>Part 2 (with Metro <code>M</code> and fixed $S = O(1)$)</strong>: There are at most $2(W + H)$ legal width-$\le 2$ folds on the board, hence at most $O((W + H)^S) = \text{poly}(W, H)$ valid fold sets of size $\le S$. Enumerating all valid fold sets for each $(x, y, d) \in V$ builds $G_{\text{trans}}$ in polynomial time, followed by a single BFS.</li>
+<li><strong>Part 1 (without Metro, unbounded $S$)</strong>: Without loss of generality, consider $(x, y, \text{E})$ (the other three directions are symmetric, using row folds and $y$-girders for vertical movement). Because one-step movement occurs strictly along row $y$, row $y$ must remain active and any horizontal folds on other rows leave row-$y$ column adjacency unchanged (hence discarding all horizontal folds never increases cost). Along the column axis, every column required to stay active during a valid 1-step transition (the start column $x$, each traversed active <code>=</code> column, the landing column $x'$, and any exposed blocking wall column $w$) cannot be folded; therefore every vertical fold in any valid fold set lies strictly inside one of the disjoint open intervals between consecutive required active columns, and any fold outside the transition span can be dropped without changing the outcome. On any open interval $(a, b)$ ($a &lt; b$) of length $L = b - a - 1$ free of $x$-axis locks, width-$\le 2$ folds require at least $\lceil L / 2 \rceil$ folds, and greedily packing width-$2$ folds (with at most one width-$1$ fold if $L$ is odd) attains this exact bound while keeping column $x$ active. Accordingly, define the minimum number of disjoint legal width-$\le 2$ vertical folds covering $(a, b)$:</li>
 </ul>
 <p class="math-display">$$
-\text{fold}(a, b) = \begin{cases} \lceil (b - a - 1) / 2 \rceil &amp; \text{if } (a, b) \text{ contains no foundation pile or } x\text{-girder} \\ +\infty &amp; \text{otherwise} \end{cases}
+\text{fold}(a, b) = \begin{cases} \lceil (b - a - 1) / 2 \rceil &amp; \text{if no column in } (a, b) \text{ contains a foundation pile or } x\text{-girder on any row} \\ +\infty &amp; \text{otherwise} \end{cases}
 $$</p>
-<p>Define the minimum pleats needed to make the next active cell immediately east (resp. west) of column $i$ a wall <code>#</code> or board edge:</p>
+<p>Define the minimum folds needed to make the next active cell immediately east (resp. west) of column $i$ a wall <code>#</code> or board edge:</p>
 <p class="math-display">$$
 \begin{aligned} \text{block}_E(i) &amp;= \min\!\Big(\text{fold}(i, W),\; \min_{\substack{w &gt; i \\ \text{tile}(w, y) = \#}} \text{fold}(i, w)\Big), \\ \text{block}_W(i) &amp;= \min\!\Big(\text{fold}(-1, i),\; \min_{\substack{w &lt; i \\ \text{tile}(w, y) = \#}} \text{fold}(w, i)\Big) \end{aligned}
 $$</p>
 <p>Every non-lethal 1-step transition from $(x, y, \text{E})$ falls into one of three exhaustive cases:</p>
 <ol>
-<li><strong>Direct East step onto a non-glide-lane tile ($x' &gt; x$, $\text{tile}(x', y) \notin \{\#, =, O\}$)</strong>: minimum pleat cost is $\text{fold}(x, x')$.</li>
-<li><strong>East glide across glide lanes <code>=</code></strong>: For every $i &gt; x$ with $\text{tile}(i, y) = \texttt{=}$, compute by 1D dynamic programming the minimum pleats in $(x, i)$ leaving $i$ active and making every active cell in $(x, i)$ a <code>=</code> tile:
+<li><strong>Direct East step onto a non-glide-lane tile ($x' &gt; x$, $\text{tile}(x', y) \notin \{\#, =, O\}$)</strong>: minimum fold cost is $\text{fold}(x, x')$.</li>
+<li><strong>East glide across glide lanes <code>=</code></strong>: For every $i &gt; x$ with $\text{tile}(i, y) = \texttt{=}$, compute by 1D dynamic programming the minimum folds in $(x, i)$ leaving $i$ active and making every active cell in $(x, i)$ a <code>=</code> tile:
 <p class="math-display">$$\text{dp}_E[i] = \min\!\Big(\text{fold}(x, i),\; \min_{\substack{x &lt; j &lt; i \\ \text{tile}(j, y) = \texttt{=}}} \big(\text{dp}_E[j] + \text{fold}(j, i)\big)\Big)$$</p>
 <ul>
 <li>Stopping <strong>on a glide-lane tile $x'$</strong> ($\text{tile}(x', y) = \texttt{=}$) requires the next active cell east of $x'$ to be <code>#</code> or the board edge; since $x'$ remains active, the intervals $(x, x')$ and $(x', W)$ are disjoint, giving minimum total cost $\text{dp}_E[x'] + \text{block}_E(x')$.</li>
 <li>Stopping <strong>on a non-glide-lane tile $x'$</strong> ($\text{tile}(x', y) \notin \{\#, =, O\}$) has minimum total cost $\min_{x &lt; j &lt; x',\, \text{tile}(j, y) = \texttt{=}} \big(\text{dp}_E[j] + \text{fold}(j, x')\big)$.</li>
 </ul></li>
-<li><strong>Bounce off an East obstacle (reversing to $\bar{d} = \text{W}$)</strong>: First pay $\text{block}_E(x)$ to expose an east obstacle. Because $(x, W)$ and $(-1, x)$ lie on strictly opposite sides of active column $x$, their pleat counts add directly:
+<li><strong>Bounce off an East obstacle (reversing to $\bar{d} = \text{W}$)</strong>: First pay $\text{block}_E(x)$ to expose an east obstacle. Because $(x, W)$ and $(-1, x)$ lie on strictly opposite sides of active column $x$, their fold counts add directly:
 <ul>
 <li><strong>Stationary bounce ($x' = x$)</strong>: when west is also blocked, the commuter stays at $(x, y)$ facing $\text{W}$ (overridden if $(x, y)$ is an arrow), at total cost $\text{block}_E(x) + \text{block}_W(x)$.</li>
 <li><strong>Backward West step or West glide-lane slide ($x' &lt; x$)</strong>: compute the symmetric west subproblem via $\text{dp}_W[i]$ and $\text{block}_W(i)$ and add $\text{block}_E(x)$.</li>
@@ -888,60 +977,106 @@ $$</p>
 </ol>
 <p>Checking cost $\le S$ builds all outgoing edges from $(x, y, d)$ in $O(\max(W, H)^2)$ time, constructing $G_{\text{trans}}$ in $O(WH \cdot \max(W, H)^2)$ total time, followed by a single BFS to test reachability of any goal state $(x_X, y_X, d)$.</p>
 <ul>
-<li><strong>Part 3 (with constant-count Metro $|M| = c = O(1)$ and unbounded $S$)</strong>: List all metro stations in row-major order as $M_1, \dots, M_c$. From any $(x, y, \text{E})$, non-metro landings and stationary bounces (zero displacement, so no warp triggers) are handled verbatim by Part 1. For any displaced landing onto a metro station $M_a = (x_a, y)$ ($x_a \neq x$) on row $y$, there are exactly $c$ possible outcomes: staying at $M_a$ (all other $c - 1$ stations folded), or warping to some partner $M_b$ ($b \neq a$, requiring $M_b$ to remain active and every station $M_j \neq M_a$ preceding $M_b$ in row-major order to be folded). For each outcome, temporarily mark column $x_b$ (if warping) as locked and forbid folding row $y_b$ as well as row $y$. For each station $M_j = (x_j, y_j)$ that must be folded, branch over the at most $6$ legal width-$\le 2$ pleats covering it (at most $3$ row pleats covering $y_j$, or at most $3$ column pleats covering $x_j$ while keeping $x$ and $x_a$ active), yielding at most $6^{c-1} = O(1)$ branches. For each valid disjoint pair $(P^*_x, P^*_y)$ of pre-selected pleats (deduplicated if two stations share a pleat), horizontal pleats $P^*_y$ are independent of row-$y$ column folds (adding $|P^*_y|$ directly), while vertical pleats $P^*_x$ pre-pay $|P^*_x|$ spools and are incorporated into Part 1's 1D DP by replacing $\text{fold}(a, b)$ with $\text{fold}_{P^*_x}(a, b)$: $+\infty$ if any $[a_t, b_t) \in P^*_x$ covers endpoint $a$ or $b$, and otherwise the sum of $\text{fold}(\cdot, \cdot)$ over the disjoint uncovered column sub-intervals left in $\{a+1, \dots, b-1\}$ after removing every $\{a_t, \dots, b_t-1\} \subseteq \{a+1, \dots, b-1\}$ for $[a_t, b_t) \in P^*_x$ (skipping columns covered by $P^*_x$ as inactive). Outgoing edges from $(x, y, d)$ take $O(c^2 \cdot 6^c \cdot \max(W, H)^2) = \text{poly}(W, H)$ time, followed by a single BFS. $\blacksquare$</li>
+<li><strong>Part 3 (with constant-count Metro $|M| = c = O(1)$ and unbounded $S$)</strong>: List all metro stations in row-major order as $M_1, \dots, M_c$. From any $(x, y, \text{E})$ (the other three directions are symmetric):
+<ol>
+<li><strong>Non-Metro Landings &amp; Stationary Bounces</strong>: Landings on non-<code>M</code> cells and stationary bounces (zero displacement, so no warp triggers) are handled verbatim by Part 1.</li>
+<li><strong>Metro Outcome Enumeration</strong>: For any displaced landing onto a metro station $M_a = (x_a, y)$ ($x_a \neq x$) on row $y$, there are exactly $c$ possible outcomes: staying at $M_a$ (all other $c - 1$ stations folded), or warping to some partner $M_b$ ($b \neq a$, requiring $M_b$ to remain active and every station $M_j \neq M_a$ preceding $M_b$ in row-major order to be folded).</li>
+<li><strong>Constant-Station Covering Branching</strong>: For each outcome, temporarily mark column $x_b$ (if warping) as locked and forbid folding row $y_b$ as well as row $y$. For each station $M_j = (x_j, y_j)$ that must be folded, branch over the at most $6$ legal width-$\le 2$ folds covering it (at most $3$ half-open row intervals containing $y_j$: $[y_j, y_j+1)$, $[y_j-1, y_j+1)$, $[y_j, y_j+2)$, or at most $3$ half-open column intervals containing $x_j$ while keeping $x$ and $x_a$ active). Deduplicating identical folds and discarding overlaps yields at most $6^{c-1} = O(1)$ valid disjoint pairs $(P^*_x, P^*_y)$.</li>
+<li><strong>Modified 1D DP under Pre-Selected Folds</strong>: Horizontal folds $P^*_y$ are independent of row-$y$ column folds (adding $|P^*_y|$ directly), while vertical folds $P^*_x$ pre-pay $|P^*_x|$ seams and are incorporated into Part 1's 1D DP by replacing $\text{fold}(a, b)$ with $\text{fold}_{P^*_x}(a, b)$: $+\infty$ if any $[a_t, b_t) \in P^*_x$ covers endpoint $a$ or $b$, and otherwise the sum of $\text{fold}(\cdot, \cdot)$ over the disjoint uncovered column sub-intervals left in $\{a+1, \dots, b-1\}$ after removing every $\{a_t, \dots, b_t-1\} \subseteq \{a+1, \dots, b-1\}$ for $[a_t, b_t) \in P^*_x$ (skipping columns covered by $P^*_x$ as inactive).</li>
+</ol>
+<p>Outgoing edges from $(x, y, d)$ take $O(c^2 \cdot 6^c \cdot \max(W, H)^2) = \text{poly}(W, H)$ time, followed by a single BFS. $\blacksquare$</p></li>
 </ul>
 <hr />
-<h3 id="en-h3-16" data-toc-label="Theorem 4 (Single Commuter + Unbounded Metro M + Unbounded Spools S is NP-complete)">Theorem 4 (Single Commuter + Unbounded Metro <code>M</code> + Unbounded Spools $S$ is $\mathbf{NP\text{-}complete}$)</h3>
+<h3 id="en-h3-16" data-toc-label="Theorem 4 (Single Commuter + Unbounded Metro M + Unbounded Seams S is NP-complete)">Theorem 4 (Single Commuter + Unbounded Metro <code>M</code> + Unbounded Seams $S$ is $\mathbf{NP\text{-}complete}$)</h3>
 <div class="theorem-box">
-<p>Even restricted to <strong>$1$ commuter</strong>, floor <code>.</code>, walls <code>#</code>, metro stations <code>M</code>, goal station <code>X</code>, and foundation piles (<strong>no</strong> crates, arrows, glide lanes, pits, water/fire/timber, sensor pads, or crossing gates), when <strong>both the spool bound $S$ and the number of metro stations $|M|$ are unbounded</strong> (under the generalized row-major pairing rule of Section 1.2), <code>CITYSEAM-SOLVABILITY</code> is <strong>$\mathbf{NP\text{-}complete}$</strong>.</p>
+<p>Even restricted to <strong>$1$ commuter</strong>, floor <code>.</code>, walls <code>#</code>, metro stations <code>M</code>, goal station <code>X</code>, and foundation piles (<strong>no</strong> crates, arrows, glide lanes, pits, water/fire/timber, sensor pads, or crossing gates), when <strong>both the seam bound $S$ and the number of metro stations $|M|$ are unbounded</strong> (under the generalized row-major pairing rule of Section 1.2), <code>CITYSEAM-SOLVABILITY</code> is <strong>$\mathbf{NP\text{-}complete}$</strong>.</p>
 </div>
 <p><strong>Proof</strong>:</p>
 <ol>
-<li><strong>Membership in $\mathbf{NP}$</strong>: Pleats carry zero inter-step memory, so any solvable instance admits a simple winning path of at most $4WH$ Steps (with at most $W + H$ Snips and $W + H$ Stitches before each Step), giving a polynomial-length witness of size $O(WH(W + H))$ verifiable in polynomial time.</li>
+<li><strong>Membership in $\mathbf{NP}$</strong>: Folds carry zero inter-step memory, so any solvable instance admits a simple winning path of at most $4WH$ Steps (with at most $W + H$ Snips and $W + H$ Stitches before each Step), giving a polynomial-length witness of size $O(WH(W + H))$ verifiable in polynomial time.</li>
 <li><strong>$\mathbf{NP\text{-}hardness}$ (Reduction from Vertex Cover [Karp 1972])</strong>:
-<p>Given a simple undirected graph $H = (V, E)$ with $n = |V|$, $m = |E|$, and integer budget $k \in \{1, \dots, n\}$, decide whether $H$ has a vertex cover $C \subseteq V$ of size $|C| \le k$. Construct a $(2n + 9) \times (4m + 3)$ board (Figure 5(a)) with spool limit <strong>$S = k + m$</strong>:</p>
+<p>Given a simple undirected graph $H = (V, E)$ with $n = |V|$, $m = |E|$, and integer budget $k \in \{1, \dots, n\}$, decide whether $H$ has a vertex cover $C \subseteq V$ of size $|C| \le k$. Construct a $(2n + 9) \times (4m + 3)$ board (Figure 5(a)) with seam limit <strong>$S = k + m$</strong>:</p>
 <ul>
-<li><strong>Columns</strong>: Assign each vertex $v_i$ ($0 \le i &lt; n$) a pile-free column $c(v_i) = 2i + 1$ (flanked by locked columns $2i$ and $2i + 2$, permitting only width-$1$ column pleats); let $c_{\text{lk}} = 2n + 2$ be a locked middle column; reserve locked columns $2n + 3 \dots 2n + 7$ for the bottom start/goal lane.</li>
+<li><strong>Columns</strong>: Assign each vertex $v_i$ ($0 \le i &lt; n$) a pile-free column $c(v_i) = 2i + 1$ (flanked by locked columns $2i$ and $2i + 2$, permitting only width-$1$ column folds); let $c_{\text{lk}} = 2n + 2$ be a locked middle column; reserve locked columns $2n + 3 \dots 2n + 7$ for the bottom start/goal lane.</li>
 <li><strong>Edge Bands (Rows $1 \dots 4m$, strictly above the bottom row in row-major order)</strong>: Each edge $e_j = (u_j, v_j)$ ($0 \le j &lt; m$) occupies three consecutive pile-free rows $r_{j,1} = 4j + 1$, $r_{j,2} = 4j + 2$, $r_{j,3} = 4j + 3$, followed by a wall separator row $4j + 4$. Place exactly three metro stations <code>M</code> at $(c(u_j), r_{j,1})$, $(c_{\text{lk}}, r_{j,2})$, and $(c(v_j), r_{j,3})$, with <code>#</code> everywhere else on these rows.</li>
 <li><strong>Bottom Commuter Row ($y_{\text{bot}} = 4m + 1$)</strong>: Place <code>.</code>, <code>M</code> ($M_{\text{in}}$), <code>#</code>, <code>M</code> ($M_{\text{out}}$), <code>X</code> across locked columns $2n + 3 \dots 2n + 7$, and <code>#</code> elsewhere. Place foundation piles on row $0$, every separator row $4j + 4$, row $y_{\text{bot}}$, and row $4m + 2$ across all <strong>non-vertex columns</strong>—locking every non-vertex column and every separator/bottom row while leaving each vertex column $c(v_i)$ (width $1$) and each edge band $\{r_{j,1}, r_{j,2}, r_{j,3}\}$ (width $1$ or $2$) foldable.</li>
 <li><strong>Initial Configuration</strong>: $P_0 = \emptyset$; $1$ commuter at $(2n + 3, y_{\text{bot}})$ facing East.</li>
 </ul>
 <p><strong>Equivalence</strong>:</p>
 <ul>
-<li><strong>1×1 Trap Isolation</strong>: Row $y_{\text{bot}}$ and all five cells on it are locked, so Step 1 necessarily moves the commuter onto $M_{\text{in}}$. Because $H$ is simple ($u_j \neq v_j$), every edge metro station above $y_{\text{bot}}$ is surrounded by <code>#</code> on all four sides, flanked by locked <code>#</code> columns and bounded above/below by locked <code>#</code> separator rows. If <em>any</em> of the $3m$ edge stations above $y_{\text{bot}}$ remains active on Step 1, row-major selection warps the commuter into that $1 \times 1$ sealed cell where it stays stationary forever (never moving onto a metro tile again and never reaching <code>X</code>). Thus <strong>the board is solvable $\iff$ there exists a valid pleat set $P$ of size $\le k + m$ covering all $3m$ edge stations</strong> (making $M_{\text{out}}$ the unique active partner of $M_{\text{in}}$, so Step 1 warps to $M_{\text{out}}$ and Step 2 lands on <code>X</code>).</li>
-<li><strong>Completeness</strong>: Given a vertex cover $C \subseteq V$ of size $|C| \le k$, fold all $|C|$ columns $\{c(v) \mid v \in C\}$. For each edge $e_j = (u_j, v_j)$, at least one of $u_j, v_j$ lies in $C$, leaving at most two adjacent rows of $\{r_{j,1}, r_{j,2}, r_{j,3}\}$ uncovered—covered by $1$ width-$\le 2$ row pleat (<code>[r_{j,2}, r_{j,3}]</code> if $u_j \in C$, or <code>[r_{j,1}, r_{j,2}]</code> if $v_j \in C$). Total pleats: $|C| + m \le k + m = S$.</li>
-<li><strong>Soundness</strong>: Given a valid pleat set $P$ ($|P| \le k + m$) covering all $3m$ edge stations, let $C = \{v \in V \mid c(v) \text{ is folded in } P\}$ and let $U \subseteq E$ be the set of edges uncovered by $C$. Every edge $e_j$ requires at least $1$ row pleat in its band (since $(c_{\text{lk}}, r_{j,2})$ lies in a locked column), and every edge $e_j \in U$ has all three rows $r_{j,1}, r_{j,2}, r_{j,3}$ uncovered by column pleats, hence requires at least $2$ width-$\le 2$ row pleats. Therefore $|P| \ge |C| + m + |U|$, which with $|P| \le k + m$ yields $|C| + |U| \le k$. Adding one arbitrary endpoint $u_e$ for each $e \in U$ produces a valid vertex cover $C' = C \cup \{u_e \mid e \in U\}$ of size $|C'| \le |C| + |U| \le k$. $\blacksquare$</li>
+<li><strong>1×1 Trap Isolation</strong>: Row $y_{\text{bot}}$ and all five cells on it are locked, so Step 1 necessarily moves the commuter onto $M_{\text{in}}$. Because $H$ is simple ($u_j \neq v_j$), every edge metro station above $y_{\text{bot}}$ is surrounded by <code>#</code> on all four sides, flanked by locked <code>#</code> columns and bounded above/below by locked <code>#</code> separator rows. If <em>any</em> of the $3m$ edge stations above $y_{\text{bot}}$ remains active on Step 1, row-major selection warps the commuter into that $1 \times 1$ sealed cell where it stays stationary forever (never moving onto a metro tile again and never reaching <code>X</code>). Thus <strong>the board is solvable $\iff$ there exists a valid fold set $P$ of size $\le k + m$ covering all $3m$ edge stations</strong> (making $M_{\text{out}}$ the unique active partner of $M_{\text{in}}$, so Step 1 warps to $M_{\text{out}}$ and Step 2 lands on <code>X</code>).</li>
+<li><strong>Completeness</strong>: Given a vertex cover $C \subseteq V$ of size $|C| \le k$, fold all $|C|$ width-$1$ column folds $\{(x, c(v), c(v) + 1) \mid v \in C\}$. For each edge $e_j = (u_j, v_j)$, at least one of $u_j, v_j$ lies in $C$, leaving at most two adjacent rows of $\{r_{j,1}, r_{j,2}, r_{j,3}\}$ uncovered—covered by $1$ width-$2$ row fold: $(y, r_{j,2}, r_{j,3} + 1)$ (covering the half-open interval $[r_{j,2}, r_{j,3} + 1) = \{r_{j,2}, r_{j,3}\}$) if $u_j \in C$, or $(y, r_{j,1}, r_{j,2} + 1)$ (covering $[r_{j,1}, r_{j,2} + 1) = \{r_{j,1}, r_{j,2}\}$) if $v_j \in C$. Total folds: $|C| + m \le k + m = S$.</li>
+<li><strong>Soundness</strong>: Given a valid fold set $P$ ($|P| \le k + m$) covering all $3m$ edge stations, let $C = \{v \in V \mid c(v) \text{ is folded in } P\}$ and let $U \subseteq E$ be the set of edges uncovered by $C$. Because every separator row $4j + 4$ is pile-locked on all non-vertex columns, no row fold can span across a separator row between distinct edge bands; moreover, every edge $e_j$ requires at least $1$ row fold in its band (since $(c_{\text{lk}}, r_{j,2})$ lies in a locked column), and every edge $e_j \in U$ has all three rows $r_{j,1}, r_{j,2}, r_{j,3}$ uncovered by column folds, hence requires at least $2$ width-$\le 2$ row folds. Therefore $|P| \ge |C| + m + |U|$, which with $|P| \le k + m$ yields $|C| + |U| \le k$. Adding one arbitrary endpoint $u_e$ for each $e \in U$ produces a valid vertex cover $C' = C \cup \{u_e \mid e \in U\}$ of size $|C'| \le |C| + |U| \le k$. $\blacksquare$</li>
 </ul></li>
 </ol>
 <hr />
-<h3 id="en-h3-17" data-toc-label="Theorem 5 (Single Commuter + Water/Fire/Timber + Fixed Spools S = 1 is NP-complete)">Theorem 5 (Single Commuter + Water/Fire/Timber + Fixed Spools $S = 1$ is $\mathbf{NP\text{-}complete}$)</h3>
+<h3 id="en-h3-17" data-toc-label="Theorem 5 (Single Commuter + Water/Fire/Timber + Single Seam S = 1 is NP-complete)">Theorem 5 (Single Commuter + Water/Fire/Timber + Single Seam $S = 1$ is $\mathbf{NP\text{-}complete}$)</h3>
 <div class="theorem-box">
-<p>Even restricted to <strong>$S = 1$ spool</strong>, <strong>$1$ commuter</strong>, floor <code>.</code>, walls <code>#</code>, arrows, water <code>~</code>, fire <code>F</code>, timber <code>B</code>, goal station <code>X</code>, and foundation piles (<strong>no</strong> crates, metro stations, sensor pads, crossing gates, or pits), <code>CITYSEAM-SOLVABILITY</code> is <strong>$\mathbf{NP\text{-}complete}$</strong> (likewise for any fixed constant $S = O(1)$).</p>
+<p>Even restricted to <strong>$S = 1$ seam</strong>, <strong>$1$ commuter</strong>, floor <code>.</code>, walls <code>#</code>, arrows, water <code>~</code>, fire <code>F</code>, timber <code>B</code>, goal station <code>X</code>, and foundation piles (<strong>no</strong> crates, metro stations, sensor pads, crossing gates, or pits), <code>CITYSEAM-SOLVABILITY</code> is <strong>$\mathbf{NP\text{-}complete}$</strong> (membership in $\mathbf{NP}$ also holds for any fixed constant $S = O(1)$).</p>
 </div>
 <p><strong>Proof</strong>:</p>
 <ol>
-<li><strong>Membership in $\mathbf{NP}$</strong>: Tile mutations are strictly monotone (<code>Timber B -&gt; Fire F -&gt; Floor .</code>, at most $2$ changes per cell), allowing at most $2WH$ tile-change events in any execution. Between consecutive tile changes, the number of <code>(commuter_state, pleat_set)</code> configurations is $O(WH \cdot (W + H)^S)$ (even though water-quenches-fire can trigger immediately on Stitch or Snip, a shortest unchanged segment never repeats a configuration). Hence any solvable instance has a winning witness of polynomial length $O((WH)^2 (W + H)^S)$.</li>
-<li><strong>$\mathbf{NP\text{-}hardness}$ (Reduction from Planar Monotone 3-SAT [de Berg &amp; Khosravi 2010, 2012])</strong>:
-<p>A Planar Monotone 3-SAT instance consists of variables $x_1, \dots, x_n$ and clauses $C_1, \dots, C_m$ where every clause is purely positive ($C^+$) or purely negative ($C^-$), equipped with a crossing-free rectilinear comb embedding: variables lie horizontally along a central band, positive clauses form nested non-crossing combs in the upper half (vertical legs descending to variables), and negative clauses form nested non-crossing combs in the lower half (vertical legs ascending to variables). We build a polynomial-size board with $S = 1$ (core gadgets shown in Figure 5(b)), placing foundation piles along column $0$ on all rows (<strong>locking every row</strong>) and opening only <strong>pairwise non-adjacent (spaced by at least $1$ locked column)</strong> width-$1$ vertical fold columns:</p>
+<li><strong>Membership in $\mathbf{NP}$</strong>: Tile mutations are strictly monotone (<code>Timber B -&gt; Fire F -&gt; Floor .</code>, at most $2$ changes per cell), allowing at most $2WH$ tile-change events in any execution. Between consecutive tile changes, the number of <code>(commuter_state, fold_set)</code> configurations is $O(WH \cdot (W + H)^S)$ (even though water-quenches-fire can trigger immediately on Stitch or Snip, a shortest unchanged segment never repeats a configuration). Hence any solvable instance has a winning witness of polynomial length $O((WH)^2 (W + H)^S)$ for any fixed constant $S = O(1)$.</li>
+<li><strong>$\mathbf{NP\text{-}hardness}$ (Reduction from Planar Monotone 3-SAT [de Berg &amp; Khosravi 2010, 2012], $S = 1$)</strong>:
+<p>A Planar Monotone 3-SAT instance consists of variables $x_1, \dots, x_n$ and clauses $C_1, \dots, C_m$ where every clause is purely positive ($C^+$) or purely negative ($C^-$) with at most $3$ literals (any clause with fewer than $3$ literals may duplicate a literal to size $3$ without violating monotonicity or planarity), given with a crossing-free rectilinear comb embedding: variables lie horizontally along a central band, positive clauses form nested non-crossing combs in the upper half (vertical legs descending to variables), and negative clauses form nested non-crossing combs in the lower half (vertical legs ascending to variables) <em>(remark: because the layout below assigns every literal occurrence its own disjoint $6$-column slice and dedicated vertical fuse column, planarity is not strictly required by our reduction—general Monotone 3-SAT compiles under the exact same coordinate formula; Planar Monotone 3-SAT is used here for its clean comb organization)</em>. We give an explicit $S = 1$ grid coordinate construction (core gadgets shown in Figure 5(b)), placing foundation piles along column $0$ on all rows and row $0$ on all non-foldable columns (<strong>locking every row</strong>, with every foldable column flanked on both sides by locked columns so only width-$1$ vertical folds are legal):</p>
 <ul>
-<li><strong>Global Margin Shafts &amp; Waiting Loop</strong>: Outside all variable column intervals $I_1, \dots, I_n$, reserve a locked vertical left margin shaft (strictly left of $I_1$) and right margin shaft (strictly right of $I_n$). The commuter begins inside a 2-tile sealed horizontal <strong>Waiting Loop</strong> <code>#..#.</code> in the left margin, bouncing harmlessly for arbitrarily many steps while the player assigns variables and lets fuses burn, until the player folds a single launch-wall column $c_{\text{launch}}$ for $1$ step to release the commuter into the serial clause sequence $C_1 \to C_2 \to \dots \to C_m \to X$. The right margin routes each clause's East exit downward (including past the central variable band from the upper positive half to the lower negative half) into dedicated Westbound return rows (bounded above and below by locked <code>#</code> separator rows) leading back to the left margin for the next clause.</li>
-<li><strong>Variable Mutex &amp; Trunk Isolation (one disjoint column interval $I_i$ per variable $x_i$)</strong>: Partition each interval $I_i$ strictly left-to-right into three sub-regions separated from adjacent intervals $I_{i \pm 1}$ by locked <code>#</code> columns: <code>[positive literal columns + upper B trunk strictly left of c_T(i)] | [5-col Variable Mutex] | [negative literal columns + lower B trunk strictly right of c_F(i)]</code>. The $3 \times 5$ mutex core in the central variable band leaves only columns $c_T(i)$ and $c_F(i)$ pile-free (separated by the locked fire column):
+<li><strong>Global Coordinate Partition &amp; Normative Row-by-Row Specification (default grid filled with <code>#</code>; only non-<code>#</code> cells are listed below; executable reference compiler: <code>compileMonotone3SAT</code> in <code>cityseam/docs/verify/verify_thm5_3sat.mjs</code>)</strong>:
+<ul>
+<li><strong>Columns (left to right)</strong>:
+<ol>
+<li><strong>Left Margin (cols $0 \dots 7$)</strong>: cols $0, 2, 7$ locked separator columns (defaulting to <code>#</code>); <code>x_L = 1</code> locked vertical return shaft; cols $3, 4$ locked Waiting Loop floor cells; <code>c_launch = 5</code> foldable launch column (<code>#</code> on all rows); col $6$ locked launch-out column. On the first clause's entry row, cols $0 \dots 7$ read <code>###..#&gt;.</code> (unfolded, the commuter oscillates <code>(3, r_{1,\text{in}}) &lt;-&gt; (4, r_{1,\text{in}})</code>; folding <code>c_launch</code> for 1 step releases it onto <code>(6, r_{1,\text{in}})='&gt;'</code> and through <code>.</code> at col $7$ into Clause 1); on every subsequent clause's entry row, <code>(x_L, r0+1) = '&gt;'</code> and cols $2 \dots 7$ are <code>.</code>.</li>
+<li><strong>Variable Intervals $I_1, \dots, I_n$ (separated by $1$ locked <code>#</code> column)</strong>: Each $I_i$ is strictly partitioned left-to-right into <code>[positive literal 6-col slices (strictly left of c_T(i))] | [1 locked '#' separator] | [5-col Variable Mutex: x_BT, c_T(i), x_F, c_F(i), x_BF] | [negative literal 6-col slices (strictly right of c_F(i))]</code>. Each literal occurrence occupies a disjoint <strong>6-column slice</strong> (offset <code>base</code>): <code>[base: # (locked)] [c_pk = base+1 (locked for the clause's rightmost literal; foldable for all earlier literals)] [x_water = base+2 (locked)] [x_gate = base+3 (locked)] [x_buf = base+4 (locked)] [c_fs = base+5 (foldable)]</code>. Because every slice starts with locked <code>#</code> and is followed by locked <code>#</code>, every fuse column $c_{\text{fs}}$ is separated from any neighboring literal's <code>x_buf</code> by $4$ columns (<code>#</code>, <code>c_pk</code>, <code>~</code>, <code>B_gate</code>—three locked), making static cross-ignition impossible.</li>
+<li><strong>Right Margin (3 cols)</strong>: Immediately right of $I_n$'s trailing locked <code>#</code> separator (at <code>W - 4</code>) sit <code>[W - 3: locked '#' buffer, W - 2: locked vertical shaft x_R, W - 1: '#' border]</code>.</li>
+</ol></li>
+<li><strong>Rows (top to bottom) &amp; Exact Cell Template</strong>: Rows $0$ and $H - 1$ are <code>#</code> borders. The upper half stacks $m_+$ disjoint <strong>6-row full-width bands</strong> for positive clauses (starting at <code>r0</code>); the center holds a <strong>7-row variable trunk &amp; mutex band</strong> (starting at <code>y_CB</code>); the lower half stacks $m_-$ disjoint 6-row bands for negative clauses in the <strong>exact same top-to-bottom row order</strong> (<code>r0+1</code> entry through <code>r0+5</code> return, <em>not</em> vertically mirrored). For clause $j$, sort its literals by <code>c_pk</code> ascending and let <code>minGate</code> and <code>maxPk</code> be the leftmost <code>x_gate</code> and rightmost <code>c_pk</code>:
+<ul>
+<li><strong>6-Row Clause Band (<code>r0 .. r0+5</code>)</strong>:
+<ul>
+<li><code>r0</code> (locked separator): <code>#</code> across the row (except <code>(x_L, r0) = '.'</code> connecting the previous non-final clause downward);</li>
+<li><code>r0+1</code> (entry row): <code>.</code> from col $7$ to <code>maxPk</code> on the first clause (from <code>x_L+1</code> to <code>maxPk</code> on subsequent clauses); for each literal of clause $j$, set <code>(c_pk) = 'v'</code> and <code>(x_water) = (x_gate) = '.'</code> (forming the unburned gate bounce ceiling);</li>
+<li><code>r0+2</code> (turn row): for each literal, set <code>(c_pk) = '&gt;'</code>, <code>(x_water) = '.'</code>, <code>(x_gate) = 'v'</code>;</li>
+<li><code>r0+3</code> (gate row): for each literal, set <code>(x_water) = '~'</code>, <code>(x_gate) = 'B'</code>, <code>(x_buf) = 'B'</code>, <code>(c_fs) = 'B'</code>;</li>
+<li><code>r0+4</code> (Eastbound exit row): <code>.</code> on <code>minGate .. x_R - 1</code>, <code>&gt;</code> at each literal's <code>x_gate</code>; on the final clause set <code>(x_R, r0+4) = 'X'</code>, otherwise <code>'v'</code>;</li>
+<li><code>r0+5</code> (Westbound return row, non-final clauses only): <code>(x_R) = '&lt;'</code>, <code>.</code> on <code>x_L+1 .. x_R-1</code>, <code>(x_L) = 'v'</code>, with <code>.</code> extending straight down column <code>x_L</code> through <code>r0+6</code> (and across <code>y_CB .. y_CB+6</code> when crossing the central band) into the next clause's entry row <code>r0'+1</code>.</li>
+</ul></li>
+<li><strong>7-Row Central Band (<code>y_CB .. y_CB+6</code>) &amp; Vertical Fuses</strong>: <code>y_CB</code>, <code>y_CB+3</code>, <code>y_CB+6</code> are <code>#</code> separators; <code>y_top = y_CB+2</code> and <code>y_bot = y_CB+4</code> hold each variable's $3 \times 5$ mutex core (below); <code>y_trunk+ = y_CB+1</code> fills <code>B</code> across <code>minPosFs(i) .. x_BT(i)</code> for each $x_i$ with positive occurrences and extends <code>B</code> vertically up each positive literal's <code>c_fs</code> from <code>y_trunk+</code> to its gate row <code>r0+3</code>; <code>y_trunk- = y_CB+5</code> fills <code>B</code> across <code>x_BF(i) .. maxNegFs(i)</code> for each $x_i$ with negative occurrences and extends <code>B</code> vertically down each negative literal's <code>c_fs</code> from <code>y_trunk-</code> to its gate row <code>r0+3</code>.</li>
+</ul></li>
+</ul></li>
+<li><strong>Variable Mutex &amp; Trunk Isolation</strong>: The $3 \times 5$ mutex core in the central band leaves only columns $c_T(i)$ and $c_F(i)$ pile-free (separated by locked fire column <code>x_F(i)</code>):
 <pre><code>Top row (TRUE):   B_T(i)  .[c_T]  F_T(i)  .[c_F]   ~
 Mid row (wall):     #       #       #       #      #
 Bot row (FALSE):    ~     .[c_T]  F_F(i)  .[c_F]  B_F(i)</code></pre>
-<p>Because the upper timber trunk lies strictly left of $c_T(i)$ and the lower timber trunk lies strictly right of $c_F(i)$, neither trunk ever vertically contacts $F_T(i)$ or $F_F(i)$ (preventing premature self-ignition), and positive/negative literal columns never collide:</p>
+<p>Both <code>y_trunk+</code> and <code>y_trunk-</code> hold <code>#</code> at <code>c_T(i)</code>, <code>x_F(i)</code>, and <code>c_F(i)</code>, so neither trunk statically contacts <code>F_T(i)</code> or <code>F_F(i)</code>:</p>
 <ul>
-<li>Folding $c_T(i)$ first: on the <strong>Stitch</strong> itself, bottom-row water <code>~</code> becomes adjacent to $F_F(i)$ and <strong>immediately quenches $F_F(i)$ into floor forever</strong>; on the next <strong>Step</strong>, top-row $F_T(i)$ ignites $B_T(i)$, spreading fire along $x_i$'s upper timber trunk and up all its disjoint positive vertical fuses into the upper half (zero fuse crossings). Later folding $c_F(i)$ cannot ignite $B_F(i)$ because $F_F(i)$ is already dead.</li>
-<li>Folding $c_F(i)$ first is completely symmetric: it permanently quenches $F_T(i)$ and ignites only $B_F(i)$ along the lower trunk downward into the lower half.</li>
+<li>Folding $c_T(i)$ first: on the <strong>Stitch</strong> itself, bottom-row water <code>~</code> becomes adjacent to $F_F(i)$ and <strong>immediately quenches $F_F(i)$ into floor forever</strong>; on the next <strong>Step</strong>, top-row $F_T(i)$ ignites $B_T(i)$, spreading fire along $x_i$'s upper trunk into all its positive fuses. Later folding $c_F(i)$ cannot ignite $B_F(i)$.</li>
+<li>Folding $c_F(i)$ first is completely symmetric: it permanently quenches $F_T(i)$ and ignites only $B_F(i)$ along the lower trunk into all negative fuses.</li>
 </ul></li>
-<li><strong>Auto-Quenching Clause Gates, Trap Sealing &amp; Fuse Crossings</strong>: Each monotone clause $C_j = (\ell_{j,1} \lor \ell_{j,2} \lor \ell_{j,3})$ occupies a disjoint 5-row horizontal band whose top row is a locked <code>#</code> separator wall above the entry row. On the entry row, two single-column fold choice junctions ($c_{\text{pk}}$ containing <code>v</code>, followed by plain floor <code>.</code> across the gate column so folding $c_{\text{pk}}$ skips cleanly East to the next literal) let the commuter drop South into Literal 1, Literal 2, or (forced) Literal 3. Each literal gate spans $4$ columns <code>[~ (locked)] [B_gate (locked)] [B (locked)] [c_fs (foldable)]</code>:
+<li><strong>Auto-Quenching Clause Gates, Gate Oscillation &amp; Positive/Negative Fuse Crossing Asymmetry</strong>:
 <ul>
-<li>The literal's dedicated vertical timber fuse runs along foldable column $c_{\text{fs}}$ (<strong>climbing upward</strong> from the upper trunk for positive clauses, and <strong>descending downward</strong> from the lower trunk for negative clauses) and jogs horizontally through the locked <code>B</code> buffer tile into locked $B_{\text{gate}}$. On the exact step fire reaches $B_{\text{gate}}$, it ignites (<code>B -&gt; F</code>) and is <strong>immediately extinguished at the end of that same step by adjacent locked water <code>~</code> into passable floor <code>.</code></strong>.</li>
-<li>If $B_{\text{gate}}$ is unburned, the commuter arriving South from <code>(x_g, r+1)='v'</code> bounces North off <code>B</code> onto the entry-row <code>.</code> cell <code>(x_g, r)</code>, hits the locked <code>#</code> separator wall directly above at <code>(x_g, r-1)</code>, and is permanently sealed in an inescapable 2-tile vertical oscillation <code>(x_g, r) &lt;-&gt; (x_g, r+1)</code> inside locked column $x_g$. Because $B_{\text{gate}}$ and every row are pile-locked, the commuter traversing $B_{\text{gate}}$ vertically <strong>can never fold past an unburned gate</strong>.</li>
-<li>Whenever any horizontal corridor row (a clause's entry row, exit row, or Westbound return row) crosses a vertical fuse column $c_{\text{fs}}$, the player folds $c_{\text{fs}}$ for $1$ step to bridge safely across the fuse (fire never spreads onto floor <code>.</code>, and folding $c_{\text{fs}}$ cannot skip any locked gate or jump walls).</li>
-<li>All vertical fuse columns $c_{\text{fs}}$, choice columns $c_{\text{pk}}$, launch column $c_{\text{launch}}$, and variable columns $c_T(i), c_F(i)$ are assigned <strong>pairwise disjoint, non-adjacent columns</strong> (separated by at least $1$ locked column), guaranteeing zero cross-talk.</li>
+<li>On the exact step fire reaches a literal's locked $B_{\text{gate}}$, it ignites (<code>B -&gt; F</code>) and is <strong>immediately extinguished at the end of that same step by adjacent locked water <code>(x_water, r0+3)='~'</code> into passable floor <code>.</code></strong>. While $B_{\text{gate}}$ remains unburned, the commuter drops via <code>(c_pk, r0+1)='v'</code> → <code>(c_pk, r0+2)='&gt;'</code> → <code>(x_gate, r0+2)='v'</code>, bounces North off <code>B</code> onto <code>(x_gate, r0+1)='.'</code>, hits locked <code>#</code> at <code>(x_gate, r0)</code>, and oscillates inside locked column <code>x_gate</code> (<code>(x_gate, r0+1) &lt;-&gt; (x_gate, r0+2)</code>), trapped permanently if never ignited.</li>
+<li><strong>Positive vs. Negative Fuse Crossings &amp; Unfolded Bounce Analysis</strong>: Because both halves use the same top-to-bottom clause row order, a <strong>positive</strong> clause's own vertical fuses descend from <code>r0+3</code> through its own <strong>exit (<code>r0+4</code>) and return (<code>r0+5</code>) rows</strong> (and through inner positive bands below), whereas a <strong>negative</strong> clause's own vertical fuses ascend from <code>r0+3</code> through its own <strong>turn (<code>r0+2</code>) and entry (<code>r0+1</code>) rows</strong> (and through inner negative bands above). Note that each literal's <code>c_fs = base+5</code> lies strictly east of its turn cells <code>c_pk(base+1) -&gt; x_water(base+2) -&gt; x_gate(base+3)</code>, so a negative fuse never blocks its own literal's turn row. Whenever any horizontal corridor (entry, exit, or return) crosses a vertical fuse column $c_{\text{fs}}$, folding $c_{\text{fs}}$ for $1$ step bridges safely across it (whether <code>B</code> or <code>F</code>). If left <strong>unfolded</strong>, bouncing off unburned <code>B</code> on an exit row lands back on <code>(x_gate, r0+4)='&gt;'</code> (turning East); on a return row lands back on <code>(x_R, r0+5)='&lt;'</code> (turning West); and on an entry row returns at most to the left-margin <code>&gt;</code> (turning East) or drops into an earlier literal <code>c_pk</code> of the <em>same</em> clause (still requiring a burned locked $B_{\text{gate}}$ of that clause)—never skipping a clause or escaping to another band.</li>
 </ul></li>
-<li><strong>Equivalence</strong>: If the formula is satisfiable, the player folds $c_T(i)$ or $c_F(i)$ per the satisfying assignment while the commuter waits, lets all chosen fuses burn and auto-quench their gates to <code>.</code>, releases the commuter via $c_{\text{launch}}$, routes each clause through a satisfied literal gate (folding crossed outer fuse columns along the way), and reaches <code>X</code>. Conversely, given any winning run, set $x_i = \text{TRUE}$ iff $B_T(i)$ ever ignited; by the variable mutex at most one of $B_T(i), B_F(i)$ ever burns, and disjoint non-crossing fuses prevent cross-literal ignition, so passing at least one locked $B_{\text{gate}}$ per clause certifies that every clause has a true literal. $\blacksquare$</li>
+<li><strong>Global Static Connectivity &amp; Arbitrary-Timing Fold Safety Invariants</strong>:
+<ul>
+<li><strong>Invariant A (Fire &amp; Timber Isolation)</strong>: On the initial grid, every 4-connected <code>B</code> component contains exactly $1$ mutex anchor (<code>B_T(i)</code> or <code>B_F(i)</code>) and touches <code>~</code> solely at its own literal gates, with zero static cross-variable or cross-polarity timber adjacency. Moreover, because $S = 1$ and every foldable column $c$ is flanked by locked columns (only width-$1$ vertical folds are legal), inspecting every adjacent pair $(c - 1, c + 1)$ across every row $y$ (conservatively treating every <code>B</code> as potentially burning <code>F</code>):
+<ol>
+<li><strong>$c_T(i)$ and $c_F(i)$</strong>: touch <code>(B_T, F_T)</code> / <code>(~, F_F)</code> (or symmetric pairs) <em>solely</em> on <code>y_top</code>/<code>y_bot</code>; on every other row, <code>x_F(i)</code> holds <code>#</code> or <code>.</code>, causing zero unintended contact.</li>
+<li><strong>$c_{\text{fs}}$</strong>: flanked by <code>(B_buf, #)</code> on <code>r0+3</code>, by same-variable same-polarity <code>(B, B)</code> or <code>(#, B)</code> on its trunk row, and by <code>#</code>, <code>.</code>, or arrows on all other rows—never creating any cross-component <code>(B/F, B/F)</code> or unintended <code>(B/F, ~)</code> pair.</li>
+<li><strong>$c_{\text{pk}}$</strong>: flanked by <code>(#, ~)</code> on gate rows, strictly internal to its own variable/polarity trunk on the trunk row, and by <code>#</code>/<code>.</code> elsewhere—zero fire/timber or fire/water contact.</li>
+<li><strong>$c_{\text{launch}}$</strong>: inside the locked left margin strictly left of $I_1$, flanked solely by <code>#</code>, <code>.</code>, or <code>&gt;</code> on every row.</li>
+</ol></li>
+<li><strong>Invariant B (Locked-Row Vertical Partition &amp; Monotone Band Progression under Arbitrary-Timing Folds)</strong>: Because <strong>every row is pile-locked</strong>, no vertical fold at any time can ever bridge across a horizontal <code>#</code> separator row or skip a locked gate column <code>x_gate</code>. Partitioning the board along separator rows <code>r0</code> and the central 7-row band:
+<ul>
+<li>The <strong>only passable (survivable)</strong> vertical connection from clause band $j$'s upper corridor (<code>r0+1</code>, <code>r0+2</code>) to its lower corridor (<code>r0+4</code>, <code>r0+5</code>) passes through clause $j$'s locked gate cells <code>(x_gate, r0+3)</code> (all other non-<code>#</code> cells on <code>r0+3</code> are lethal <code>~</code>, <code>x_buf</code>, or vertical fuse cells <code>c_fs</code>; by Invariant A, neither <code>x_buf</code> nor any <code>c_fs</code> cell ever touches <code>~</code>, so they remain permanently impassable <code>B</code> or lethal <code>F</code> and never become <code>.</code>);</li>
+<li>The <strong>only passable (survivable)</strong> vertical connection from clause band $j$ to band $j+1$ is the single <code>.</code> shaft in locked column <code>x_L</code> (entered solely via <code>(x_L, r0+5)='v'</code>; all other non-<code>#</code> cells on separator row <code>r0</code> are crossing vertical fuse cells <code>c_fs</code>, which by Invariant A likewise remain permanently impassable <code>B</code> or lethal <code>F</code>).</li>
+</ul>
+<p>No legal vertical fold at any timing breaks this vertical partition: <code>c_launch</code> only releases from the Waiting Loop onto <code>(6, r_{1,\text{in}})='&gt;'</code>; <code>c_T</code>/<code>c_F</code> only shorten open <code>.</code>↔<code>.</code> corridors without touching <code>x_L</code> or any <code>x_gate</code>; <code>c_fs</code> only bridges horizontally across one vertical fuse; <code>c_pk</code> on <code>r0+1</code> only skips a non-rightmost literal's <code>v</code> within the <em>same</em> clause (the rightmost literal's <code>c_pk</code> is locked, so no fold can bypass the entire entry row), and on <code>r0+4</code>/<code>r0+5</code> only shortens the same horizontal corridor; tucking the commuter itself merely freezes it in place.</p></li>
+</ul></li>
+<li><strong>Completeness and Soundness</strong>:
+<ul>
+<li><strong>Completeness</strong>: Given a satisfying assignment, the player assigns every variable via $c_T(i)$ or $c_F(i)$ while the commuter oscillates in the Waiting Loop, waits until all chosen fuses burn and auto-quench their gates to <code>.</code> (decoupling completeness from fuse burn lengths), releases the commuter via $c_{\text{launch}}$, routes each clause through an open literal gate (folding each crossed $c_{\text{fs}}$ for 1 step), and reaches <code>(x_R, r_{m,\text{out}}) = X</code>.</li>
+<li><strong>Soundness</strong>: Given any legal winning run (allowing arbitrary-timing Stitch/Snip/Step), set $x_i = \text{TRUE}$ iff $B_T(i)$ ever ignited. By <strong>Invariant A</strong>, at most one of $B_T(i), B_F(i)$ ever burns and any gate <code>(x_gate, r0+3)</code> becomes <code>.</code> iff its literal's variable polarity ignited. By <strong>Invariant B</strong>, reaching <code>(x_R, r_{m,\text{out}}) = X</code> from <code>(3, r_{1,\text{in}})</code> must descend sequentially through every clause band $j = 1, \dots, m$, traversing at least one open (<code>.</code>) locked gate <code>(x_gate, r0+3)</code> per band, certifying that every clause has a true literal. $\blacksquare$</li>
+</ul></li>
 </ul></li>
 </ol>
 <figure class="paper-figure">
@@ -965,7 +1100,7 @@ Bot row (FALSE):    ~     .[c_T]  F_F(i)  .[c_F]  B_F(i)</code></pre>
 <ul>
 <li><strong>AI System Used</strong>: <strong>Antigravity</strong>, an agentic AI assistant developed by Google DeepMind.</li>
 <li><strong>Human Author Contributions</strong>: Design of the original puzzle game <em>Cityseam</em> and its mechanics, formulation of the complexity questions, identification and scrutiny of key model boundaries (including separating the original game's $\le 2$-station Metro cap from the unbounded row-major generalization), and final review of the manuscript.</li>
-<li><strong>Scope of AI Assistance</strong>: Assisting with exploring reduction gadgets (NCL, Vertex Cover, Planar Monotone 3-SAT) and polynomial-time dynamic programming algorithms (Theorem 3), writing automated exhaustive state-space verification scripts against the game rules, generating deterministic programmatic vector schematics (all figures are scripted SVG diagrams rather than generative/diffusion imagery), conducting multi-round adversarial proof audits, and drafting/polishing both the Traditional Chinese and English versions of the text.</li>
+<li><strong>Scope of AI Assistance</strong>: Assisting with exploring reduction gadgets (NCL, Vertex Cover, Planar Monotone 3-SAT) and polynomial-time dynamic programming algorithms (Theorem 3), writing a public, reproducible automated verification suite (published in the repository at <code>cityseam/docs/verify/</code>, runnable via <code>node cityseam/docs/verify/run_all.mjs</code>; covering gadget enumeration, DP and Vertex Cover differential checks, routing and choice-level differential BFS on compiled NCL boards [with arbitrary mid-wire fold safety established analytically by Lemma 1], and Theorem 5 static timber-component audits plus full adversarial BFS on multi-literal clauses), generating deterministic programmatic vector schematics (all figures are scripted SVG diagrams rather than generative/diffusion imagery), conducting multi-round adversarial proof audits, and drafting/polishing both the Traditional Chinese and English versions of the text.</li>
 <li><strong>Author Accountability</strong>: All proofs, boundary conditions, programmatic verifications, and bibliographic references have been verified and reviewed; the human author bears full responsibility for the accuracy and scholarly integrity of this work.</li>
 </ul>
 <hr />
@@ -976,7 +1111,7 @@ Bot row (FALSE):    ~     .[c_T]  F_F(i)  .[c_F]  B_F(i)</code></pre>
 <li><strong>J. C. Culberson</strong> (1998). <em>Sokoban is PSPACE-complete</em>. In Proceedings of the International Conference on Fun with Algorithms (FUN 1998), pages 65–76, Elba, Italy. (Technical Report TR 97-02, University of Alberta, 1997.)</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2005). <em>PSPACE-completeness of sliding-block puzzles and other problems through the nondeterministic constraint logic model of computation</em>. Theoretical Computer Science (TCS), 343(1–2): 72–96.</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2009). <em>Games, Puzzles, and Computation</em>. A K Peters / CRC Press, ISBN 978-1-56881-322-6.</li>
-<li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–206. (Preliminary version in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
+<li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–205. DOI: <code>10.1142/S0218195912500045</code>. (Preliminary version: <em>Optimal binary space partitions in the plane</em>, in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
 <li><strong>E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy</strong> (2018). <em>Computational complexity of motion planning of a robot through simple gadgets</em>. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: <code>10.4230/LIPIcs.FUN.2018.18</code>.</li>
 <li><strong>Cityseam</strong> — Original 3D Miniature City Folding Puzzle Game. Play online: <a href="https://tatsujin.moe/games/cityseam/" target="_blank" rel="noopener noreferrer">https://tatsujin.moe/games/cityseam/</a> ; Open-source repository: <a href="https://github.com/c910335/games/tree/main/cityseam" target="_blank" rel="noopener noreferrer">https://github.com/c910335/games/tree/main/cityseam</a> .</li>
 </ol>

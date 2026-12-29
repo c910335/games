@@ -14,7 +14,7 @@ const UI = {
     skipText: '跳至正文',
   },
   en: {
-    pageTitle: 'Cityseam — PSPACE-Completeness & Complexity Trichotomy Proof',
+    pageTitle: 'Cityseam — PSPACE-Completeness & Complexity Landscape Proof',
     backGame: 'Play Cityseam',
     printPdf: 'Print / PDF',
     githubMd: 'GitHub Markdown',

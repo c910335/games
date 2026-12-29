@@ -367,7 +367,7 @@ function generateHtml() {
     <title>城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明</title>
     <meta
       name="description"
-      content="《城市縫合 Cityseam》推廣至任意 W × H 盤面的完整計算複雜度三分圖譜證明（P / NP-complete / PSPACE-complete），含中英雙語全文、原創化約圖解與引擎驗證。"
+      content="《城市縫合 Cityseam》推廣至任意 W × H 盤面的五個核心機制片段計算複雜度分層證明（P / NP-complete / PSPACE-complete），含中英雙語全文、原創化約圖解與公開重現驗證套件。"
     />
     <meta name="theme-color" content="#d99a32" />
     <link
@@ -382,18 +382,18 @@ function generateHtml() {
     <meta property="og:title" content="城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明" />
     <meta
       property="og:description"
-      content="完整刻畫《城市縫合 Cityseam》一般化盤面的計算複雜度三分圖譜：單縫線推箱 PSPACE-complete（NCL）、多站捷運與水火木障 NP-complete、純靜態與固定站數捷運屬於 P。"
+      content="刻畫《城市縫合 Cityseam》一般化盤面五個核心機制片段之計算複雜度分層（P / NP-complete / PSPACE-complete）：單縫線推箱 PSPACE-complete（NCL）、多站捷運與水火木障 NP-complete、純靜態與固定站數捷運屬於 P。"
     />
     <meta property="og:image" content="./assets/og-cityseam-proof.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="城市縫合 Cityseam 盤面可解性之 PSPACE-Completeness 與三分複雜度圖譜證明" />
+    <meta property="og:image:alt" content="城市縫合 Cityseam 盤面可解性之 PSPACE-Completeness 與核心機制複雜度分層證明" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="城市縫合 Cityseam — 盤面可解性之 PSPACE-Completeness 證明" />
     <meta
       name="twitter:description"
-      content="完整刻畫《城市縫合 Cityseam》一般化盤面的 P / NP-complete / PSPACE-complete 計算複雜度三分圖譜（中英雙語論文與向量圖解）。"
+      content="刻畫《城市縫合 Cityseam》一般化盤面五個核心機制片段之 P / NP-complete / PSPACE-complete 計算複雜度分層（中英雙語論文、向量圖解與重現驗證套件）。"
     />
     <meta name="twitter:image" content="./assets/og-cityseam-proof.png" />
 
