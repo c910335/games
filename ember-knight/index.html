@@ -6,7 +6,7 @@
     <title>餘燼騎士 Ember Knight — Low Poly 3D 類魂 Boss 戰</title>
     <meta
       name="description"
-      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵幀、盾牌彈反、致命一擊與十王連戰，支援鍵鼠與手把。"
+      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵時間、盾牌格擋、致命一擊與十王連戰，支援鍵鼠與手把。"
     />
     <meta name="theme-color" content="#d6b26f" />
     <link rel="canonical" href="https://tatsujin.moe/games/ember-knight/" />
@@ -23,7 +23,7 @@
     <meta property="og:title" content="餘燼騎士 Ember Knight — Low Poly 3D 類魂 Boss 戰" />
     <meta
       property="og:description"
-      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵幀、盾牌彈反、致命一擊與十王連戰，支援鍵鼠與手把。"
+      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵時間、盾牌格擋、致命一擊與十王連戰，支援鍵鼠與手把。"
     />
     <meta property="og:image" content="https://tatsujin.moe/games/assets/og-ember-knight.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -35,7 +35,7 @@
     <meta name="twitter:title" content="餘燼騎士 Ember Knight — Low Poly 3D 類魂 Boss 戰" />
     <meta
       name="twitter:description"
-      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵幀、盾牌彈反、致命一擊與十王連戰，支援鍵鼠與手把。"
+      content="在瀏覽器即開即玩的 Low Poly 3D 硬派類魂 Boss 戰！挑戰十王殿堂 10 隻獨立造型、場地與配樂的首領，體驗翻滾無敵時間、盾牌格擋、致命一擊與十王連戰，支援鍵鼠與手把。"
     />
     <meta name="twitter:image" content="https://tatsujin.moe/games/assets/og-ember-knight.jpg" />
     <link rel="stylesheet" href="/src/style.css" />
@@ -104,7 +104,7 @@
 
         <!-- Top-Right: Quick Help Button -->
         <div class="top-right-controls">
-          <button type="button" id="sparring-toggle-btn" class="hud-btn hidden" title="循環切換演武人偶練習模式">人偶：彈反練習 (T)</button>
+          <button type="button" id="sparring-toggle-btn" class="hud-btn hidden" title="循環切換演武人偶練習模式">人偶：格擋練習 (T)</button>
           <button type="button" id="enter-boss-btn" class="hud-btn gold-btn hidden">踏入霧門 (B)</button>
           <button
             type="button"
@@ -151,7 +151,7 @@
           <div class="training-header">
             <div class="boss-title-group">
               <span id="training-title-name" class="boss-name">演武場・實戰對練</span>
-              <span id="training-title-subtitle" class="boss-subtitle">TRAINING GROUNDS — 靠近演武人偶練習防禦、彈反、閃避抓技與致命一擊（無傷害）</span>
+              <span id="training-title-subtitle" class="boss-subtitle">TRAINING GROUNDS — 靠近演武人偶練習防禦、格擋、閃避抓技與致命一擊（無傷害）</span>
             </div>
             <span id="training-damage-counter" class="boss-damage-counter"></span>
           </div>
@@ -175,7 +175,7 @@
           <span><kbd>左鍵/J</kbd> 輕擊</span>
           <span><kbd>E/K</kbd> 蓄力重擊</span>
           <span><kbd>右鍵/L</kbd> 防禦</span>
-          <span><kbd>F/Q</kbd> 彈反</span>
+          <span><kbd>F/Q</kbd> 格擋</span>
           <span><kbd>R</kbd> 喝水</span>
         </aside>
       </div>
@@ -195,10 +195,10 @@
               <button type="button" id="difficulty-toggle-btn" class="difficulty-btn" title="切換難度：簡單 ／ 標準 ／ 困難（各難度獨立保存進度；標準或困難十王全破解鎖惡夢）">難度：標準</button>
               <button type="button" id="title-menu-btn" class="difficulty-btn" command="show-modal" commandfor="controls-dialog">設定 / 說明</button>
               <span id="pantheon-progress" class="pantheon-progress">已討伐 0 / 10</span>
-              <button type="button" id="reset-progress-btn" class="reset-progress-btn hidden">重置進度</button>
+              <button type="button" id="reset-progress-btn" class="reset-progress-btn hidden">重設進度</button>
             </div>
           </div>
-          <div id="boss-roster-list" class="boss-roster-grid" role="listbox" aria-label="Boss 選擇列表"></div>
+          <div id="boss-roster-list" class="boss-roster-grid" role="listbox" aria-label="Boss 選擇清單"></div>
 
           <div class="title-btn-row">
             <button type="button" id="start-btn" class="souls-btn" autofocus>
@@ -212,7 +212,7 @@
             </button>
           </div>
           <p id="touch-device-notice" class="touch-notice hidden" role="note"></p>
-          <p id="title-hint-line" class="hint-line">WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 彈反・R 喝水（支援手把）</p>
+          <p id="title-hint-line" class="hint-line">WASD 移動・Space 翻滾・左鍵輕擊・E 蓄力重擊・右鍵防禦・F 格擋・R 喝水（支援手把）</p>
         </div>
       </div>
 
@@ -342,7 +342,7 @@
             <div class="dialog-section dialog-section--full">
               <h2 id="guide-boss-title">Boss 攻略要點</h2>
               <ul id="guide-boss-list">
-                <li><strong>彈反與紅光辨識</strong></li>
+                <li><strong>格擋與紅光辨識</strong></li>
               </ul>
             </div>
           </div>
