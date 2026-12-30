@@ -614,13 +614,12 @@ function computeStepPreviewPass(state, doorsOpen) {
   };
 
   let previews = [];
-  const maxIters = Math.max(4, ents.length * 2 + 2);
+  const maxIters = Math.max(8, ents.length * (state.width + state.height + 2) + 4);
 
   for (let iter = 0; iter < maxIters; iter++) {
     previews = [];
     const pushedCrates = new Map(); // crateId -> { toX, toY }
     const claimedCrateDest = new Set();
-    const solidStationary = new Map(); // intKey -> type (only for non-crate movers already resolved stationary)
 
     const tryPushCrate = (crate, dir) => {
       if (pushedCrates.has(crate.id)) return false;
@@ -703,8 +702,6 @@ function computeStepPreviewPass(state, doorsOpen) {
           }
           return false;
         }
-        const statType = solidStationary.get(coordKey);
-        if (statType && isSolidCollisionPair(e.type, statType)) return false;
         return true;
       };
 
@@ -738,8 +735,6 @@ function computeStepPreviewPass(state, doorsOpen) {
           const aheadTile = state.tiles[ahead.y][ahead.x].type;
           if (isTileBlockingFor(state, 'commuter', aheadTile, doorsOpen)) break;
           if (activeCrates.has(aheadKey) || claimedCrateDest.has(aheadKey)) break;
-          const statType = solidStationary.get(aheadKey);
-          if (statType && isSolidCollisionPair('commuter', statType)) break;
           cur = ahead;
           glided = true;
           if (aheadTile !== 'glide') break;
@@ -757,21 +752,11 @@ function computeStepPreviewPass(state, doorsOpen) {
         const partner = findActivePartnerMetro(state, nextCoord.x, nextCoord.y);
         if (partner) {
           const pKey = (partner.y << 5) | partner.x;
-          const statType = solidStationary.get(pKey);
-          if (
-            !isBlockedFor(e.id, pKey) &&
-            !activeCrates.has(pKey) &&
-            !claimedCrateDest.has(pKey) &&
-            !(statType && isSolidCollisionPair('commuter', statType))
-          ) {
+          if (!isBlockedFor(e.id, pKey) && !activeCrates.has(pKey) && !claimedCrateDest.has(pKey)) {
             metroFrom = { x: nextCoord.x, y: nextCoord.y };
             nextCoord = { x: partner.x, y: partner.y };
           }
         }
-      }
-
-      if (nextCoord.x === e.x && nextCoord.y === e.y) {
-        solidStationary.set((e.y << 5) | e.x, e.type);
       }
 
       // Full deduplicated surface path (from -> walkway intermediates -> entry/dest) for accurate Van collision
@@ -825,8 +810,8 @@ function computeStepPreviewPass(state, doorsOpen) {
         const b = activePrev[j];
         if (!isSolidCollisionPair(a.type, b.type)) continue;
 
-        const aMoved = a.toX !== a.fromX || a.toY !== a.fromY;
-        const bMoved = b.toX !== b.fromX || b.toY !== b.fromY;
+        const aMoved = Boolean(a.metroFrom) || a.toX !== a.fromX || a.toY !== a.fromY;
+        const bMoved = Boolean(b.metroFrom) || b.toX !== b.fromX || b.toY !== b.fromY;
 
         // 1. Same destination tile
         if (a.toX === b.toX && a.toY === b.toY) {
@@ -849,33 +834,101 @@ function computeStepPreviewPass(state, doorsOpen) {
           continue;
         }
 
-        // 2. Head-on swap (passing through each other on adjacent tiles)
+        // 2. Head-on swap (passing through each other on adjacent surface tiles; dual-glider swaps are resolved at midpoint below)
+        const aSurfX = a.metroFrom ? a.metroFrom.x : a.toX;
+        const aSurfY = a.metroFrom ? a.metroFrom.y : a.toY;
+        const bSurfX = b.metroFrom ? b.metroFrom.x : b.toX;
+        const bSurfY = b.metroFrom ? b.metroFrom.y : b.toY;
         if (
+          !(a.glided && b.glided) &&
           aMoved &&
           bMoved &&
-          a.toX === b.fromX &&
-          a.toY === b.fromY &&
-          b.toX === a.fromX &&
-          b.toY === a.fromY
+          aSurfX === b.fromX &&
+          aSurfY === b.fromY &&
+          bSurfX === a.fromX &&
+          bSurfY === a.fromY
         ) {
-          if (addBlockFor(a.id, (a.toY << 5) | a.toX)) changed = true;
-          if (addBlockFor(b.id, (b.toY << 5) | b.toX)) changed = true;
+          if (addBlockFor(a.id, (aSurfY << 5) | aSurfX)) changed = true;
+          if (addBlockFor(b.id, (bSurfY << 5) | bSurfX)) changed = true;
           continue;
         }
 
-        // 3. Prevent gliding straight through a solid entity on a Moving Walkway (stationary or head-on)
+        // 3. Prevent gliding straight through a solid entity on a Moving Walkway (stationary, head-on, or dual-glider)
+        let dualGlideHit = false;
+        if (a.glided && b.glided) {
+          const pA = a.traversedPath || [];
+          const pB = b.traversedPath || [];
+          const minLen = Math.min(pA.length, pB.length);
+          for (let t = 1; t < minLen; t++) {
+            const [ax, ay] = pA[t];
+            const [bx, by] = pB[t];
+            if (ax === bx && ay === by) {
+              // Simultaneous arrival on the same tile mid-glide -> block both symmetrically
+              if (addBlockFor(a.id, (ay << 5) | ax)) changed = true;
+              if (addBlockFor(b.id, (by << 5) | bx)) changed = true;
+              dualGlideHit = true;
+              break;
+            }
+            const [pax, pay] = pA[t - 1];
+            const [pbx, pby] = pB[t - 1];
+            if (pax === bx && pay === by && ax === pbx && ay === pby) {
+              // Simultaneous head-on edge swap mid-glide -> block each from entering the other's tile
+              if (addBlockFor(a.id, (ay << 5) | ax)) changed = true;
+              if (addBlockFor(b.id, (by << 5) | bx)) changed = true;
+              dualGlideHit = true;
+              break;
+            }
+          }
+          if (!dualGlideHit) {
+            // Asynchronous opposite-direction segment overlap or mid-glide trail intersection
+            // Pick matches symmetrically by minimal (max(k, m), k + m) so entity order never affects outcome.
+            let bestMax = Infinity;
+            let bestSum = Infinity;
+            let bestMatches = [];
+            for (let k = 1; k < pA.length; k++) {
+              const [pax, pay] = pA[k - 1];
+              const [ax, ay] = pA[k];
+              const aMid = k < pA.length - 1;
+              for (let m = 1; m < pB.length; m++) {
+                const [pbx, pby] = pB[m - 1];
+                const [bx, by] = pB[m];
+                const bMid = m < pB.length - 1;
+                const revSeg = pax === bx && pay === by && ax === pbx && ay === pby;
+                const midCross = aMid && bMid && ax === bx && ay === by;
+                if (!revSeg && !midCross) continue;
+                const maxKM = k > m ? k : m;
+                const sumKM = k + m;
+                if (maxKM < bestMax || (maxKM === bestMax && sumKM < bestSum)) {
+                  bestMax = maxKM;
+                  bestSum = sumKM;
+                  bestMatches = [[ax, ay, bx, by]];
+                } else if (maxKM === bestMax && sumKM === bestSum) {
+                  bestMatches.push([ax, ay, bx, by]);
+                }
+              }
+            }
+            for (let bi = 0; bi < bestMatches.length; bi++) {
+              const [ax, ay, bx, by] = bestMatches[bi];
+              if (addBlockFor(a.id, (ay << 5) | ax)) changed = true;
+              if (addBlockFor(b.id, (by << 5) | bx)) changed = true;
+              dualGlideHit = true;
+            }
+          }
+        }
         const checkGlideConflict = (glider, other, otherMoved) => {
           const path = glider.traversedPath || [];
+          const oSurfX = other.metroFrom ? other.metroFrom.x : other.toX;
+          const oSurfY = other.metroFrom ? other.metroFrom.y : other.toY;
           for (let k = 1; k < path.length; k++) {
             const [px, py] = path[k - 1];
             const [cx, cy] = path[k];
             const isMid = k < path.length - 1;
-            const hitMidStationary = isMid && !otherMoved && other.toX === cx && other.toY === cy;
-            const hitMidMoving = isMid && otherMoved && other.toX === cx && other.toY === cy;
+            const hitMidStationary = isMid && !otherMoved && oSurfX === cx && oSurfY === cy;
+            const hitMidMoving = isMid && otherMoved && oSurfX === cx && oSurfY === cy;
             const headOnSeg =
               otherMoved &&
-              other.toX === px &&
-              other.toY === py &&
+              oSurfX === px &&
+              oSurfY === py &&
               other.fromX === cx &&
               other.fromY === cy;
             if (hitMidStationary || hitMidMoving || headOnSeg) {
@@ -885,8 +938,10 @@ function computeStepPreviewPass(state, doorsOpen) {
             }
           }
         };
-        if (a.glided) checkGlideConflict(a, b, bMoved);
-        if (b.glided) checkGlideConflict(b, a, aMoved);
+        if (!dualGlideHit) {
+          if (a.glided) checkGlideConflict(a, b, bMoved);
+          if (b.glided) checkGlideConflict(b, a, aMoved);
+        }
 
         // 4. Prevent entering a Metro station tile occupied/claimed by another non-warping solid entity
         if (a.metroFrom && b.toX === a.metroFrom.x && b.toY === a.metroFrom.y) {

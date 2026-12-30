@@ -352,6 +352,7 @@ function setLang(lang, updateUrl = false) {
       const url = new URL(window.location.href);
       const langPrefix = currentLang === 'en' ? 'en' : 'zh';
       url.searchParams.set('lang', langPrefix);
+      let targetMappedId = null;
       if (url.hash && url.hash.length > 1) {
         const rawHash = decodeURIComponent(url.hash.slice(1));
         const match = /^(?:zh|en)-(.+)$/.exec(rawHash);
@@ -359,7 +360,14 @@ function setLang(lang, updateUrl = false) {
         if (match) {
           const mappedId = `${langPrefix}-${match[1]}`;
           const mappedEl = document.getElementById(mappedId);
-          url.hash = mappedEl && article && article.contains(mappedEl) ? `#${mappedId}` : '';
+          if (mappedEl && article && article.contains(mappedEl)) {
+            if (mappedId !== rawHash) {
+              targetMappedId = mappedId;
+              url.hash = '';
+            }
+          } else {
+            url.hash = '';
+          }
         } else {
           const existingEl = document.getElementById(rawHash);
           if (!existingEl || !article || !article.contains(existingEl)) {
@@ -368,6 +376,10 @@ function setLang(lang, updateUrl = false) {
         }
       }
       window.history.replaceState(null, '', url.toString());
+      if (targetMappedId) {
+        window.location.replace(`#${encodeURIComponent(targetMappedId)}`);
+        scrollToHashTarget();
+      }
     } catch {
       // ignore
     }

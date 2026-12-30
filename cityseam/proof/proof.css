@@ -399,6 +399,79 @@ summary:focus-visible {
   margin: 2rem 0;
 }
 
+/* Footnotes */
+.paper-article .fn-ref {
+  font-size: 0.75em;
+  line-height: 0;
+  vertical-align: super;
+  margin-left: 1px;
+}
+
+.paper-article .fn-ref a {
+  display: inline-block;
+  line-height: 1.25;
+  padding: 1px 2px;
+  font-weight: 700;
+  color: var(--brass-dark);
+  text-decoration: none;
+  scroll-margin-top: 78px;
+}
+
+.paper-article .fn-ref a:hover,
+.paper-article .fn-ref a:focus-visible {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.paper-article .footnotes {
+  margin-top: 2.2rem;
+  padding-top: 1.15rem;
+  border-top: 1.5px dashed var(--paper-border);
+  font-size: 0.89rem;
+  line-height: 1.68;
+  color: var(--ink-soft);
+}
+
+.paper-article .footnotes-heading {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0 0 0.65rem;
+  letter-spacing: 0.02em;
+}
+
+.paper-article .footnotes ol {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.paper-article .footnotes li {
+  margin-bottom: 0.55rem;
+  padding: 3px 6px;
+  border-radius: 6px;
+  scroll-margin-top: 78px;
+  transition: background-color 0.2s ease;
+}
+
+.paper-article .footnotes li:target {
+  background: var(--brass-tint);
+  color: var(--ink);
+}
+
+.paper-article .fn-backref {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 0.85em;
+  color: var(--brass-dark);
+  text-decoration: none;
+}
+
+.paper-article .fn-backref:hover,
+.paper-article .fn-backref:focus-visible {
+  color: var(--blue);
+}
+
 /* Callout / Theorem Box */
 .callout-important {
   background: var(--brass-tint);
@@ -724,7 +797,9 @@ dialog::backdrop {
   }
 
   .paper-article h2,
-  .paper-article h3 {
+  .paper-article h3,
+  .paper-article .fn-ref a,
+  .paper-article .footnotes li {
     scroll-margin-top: 16px;
   }
 
@@ -802,6 +877,7 @@ dialog::backdrop {
   .toc-sidebar,
   .toc-mobile,
   .fig-zoom-hint,
+  .fn-backref,
   .paper-footer,
   dialog.lightbox-dialog {
     display: none !important;

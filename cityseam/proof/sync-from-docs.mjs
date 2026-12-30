@@ -33,7 +33,7 @@ function pngDims(fname) {
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
 
-function inlineMd(text) {
+function inlineMd(text, fnCtx = null) {
   const tokens = [];
   const store = (rendered) => {
     const idx = tokens.length;
@@ -58,7 +58,7 @@ function inlineMd(text) {
   // 4. Markdown links [label](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
     const attrs = url.startsWith('http') ? ' target="_blank" rel="noopener noreferrer"' : '';
-    return store(`<a href="${escAttr(url)}"${attrs}>${inlineMd(label)}</a>`);
+    return store(`<a href="${escAttr(url)}"${attrs}>${inlineMd(label, fnCtx)}</a>`);
   });
 
   // 5. Bare https:// URLs
@@ -71,6 +71,26 @@ function inlineMd(text) {
     }
     return store(`<a href="${escAttr(url)}" target="_blank" rel="noopener noreferrer">${escHtml(url)}</a>`) + trail;
   });
+
+  // 5.5. GFM footnote references [^id] (after math/code/links protection)
+  if (fnCtx && fnCtx.defs.size > 0) {
+    text = text.replace(/\[\^([A-Za-z0-9_-]+)\]/g, (m, id) => {
+      if (!fnCtx.defs.has(id)) return m;
+      let num = fnCtx.nums.get(id);
+      if (!num) {
+        num = fnCtx.order.length + 1;
+        fnCtx.nums.set(id, num);
+        fnCtx.order.push(id);
+      }
+      const seen = (fnCtx.refCounts.get(id) || 0) + 1;
+      fnCtx.refCounts.set(id, seen);
+      const refId = seen === 1 ? `${fnCtx.prefix}-fnref-${id}` : `${fnCtx.prefix}-fnref-${id}-${seen}`;
+      const ariaLbl = fnCtx.isZh ? `註腳 ${num}` : `Footnote ${num}`;
+      return store(
+        `<sup class="fn-ref"><a id="${escAttr(refId)}" href="#${escAttr(fnCtx.prefix)}-fn-${escAttr(id)}" aria-label="${escAttr(ariaLbl)}">${num}</a></sup>`
+      );
+    });
+  }
 
   // 6. Escape remaining raw HTML
   text = escHtml(text);
@@ -104,9 +124,48 @@ function cleanTocLabel(raw) {
   return s.replaceAll('`', '').replaceAll('$', '');
 }
 
-function mdToArticleHtml(mdText, langPrefix) {
-  const isZh = langPrefix === 'zh';
-  const lines = mdText.replace(/\r\n/g, '\n').split('\n');
+function mdToArticleHtml(mdText, langPrefix, parentFnCtx = null) {
+  const isZh = langPrefix === 'zh' || langPrefix.startsWith('zh_');
+  const rawLines = mdText.replace(/\r\n/g, '\n').split('\n');
+  let fnCtx = parentFnCtx;
+  let lines = rawLines;
+
+  if (!fnCtx) {
+    const defs = new Map();
+    const kept = [];
+    let inFence = false;
+    for (let k = 0; k < rawLines.length; k++) {
+      const ln = rawLines[k];
+      if (ln.trim().startsWith('```')) {
+        inFence = !inFence;
+        kept.push(ln);
+        continue;
+      }
+      if (!inFence) {
+        const fm = ln.match(/^\[\^([A-Za-z0-9_-]+)\]:\s*(.*)$/);
+        if (fm) {
+          const id = fm[1];
+          const parts = [fm[2].trim()];
+          while (k + 1 < rawLines.length && /^(?: {2,}|\t)\S/.test(rawLines[k + 1])) {
+            parts.push(rawLines[++k].trim());
+          }
+          defs.set(id, parts.join(' '));
+          continue;
+        }
+      }
+      kept.push(ln);
+    }
+    lines = kept;
+    fnCtx = {
+      defs,
+      order: [],
+      nums: new Map(),
+      refCounts: new Map(),
+      prefix: langPrefix,
+      isZh,
+    };
+  }
+
   const out = [];
   let i = 0;
   const n = lines.length;
@@ -119,9 +178,9 @@ function mdToArticleHtml(mdText, langPrefix) {
     const splitRow = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
     const headers = splitRow(tLines[0]);
     const rows = tLines.slice(2).map(splitRow);
-    const thead = headers.map((h) => `<th>${inlineMd(h)}</th>`).join('');
+    const thead = headers.map((h) => `<th>${inlineMd(h, fnCtx)}</th>`).join('');
     const tbody = rows
-      .map((row) => `<tr>${row.map((c) => `<td>${inlineMd(c)}</td>`).join('')}</tr>`)
+      .map((row) => `<tr>${row.map((c) => `<td>${inlineMd(c, fnCtx)}</td>`).join('')}</tr>`)
       .join('\n');
     return (
       `<div class="table-scroll">\n<table>\n<thead><tr>${thead}</tr></thead>\n<tbody>\n${tbody}\n</tbody>\n</table>\n</div>`
@@ -157,7 +216,7 @@ function mdToArticleHtml(mdText, langPrefix) {
                 items[items.length - 1] += `\n<pre><code>${escHtml(code.join('\n'))}</code></pre>`;
                 continue;
               }
-              items[items.length - 1] += `\n<p>${inlineMd(lines[idx].trim())}</p>`;
+              items[items.length - 1] += `\n<p>${inlineMd(lines[idx].trim(), fnCtx)}</p>`;
               idx++;
               continue;
             }
@@ -168,7 +227,7 @@ function mdToArticleHtml(mdText, langPrefix) {
 
       const m = line.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
       if (m && m[1].length === baseIndent && /^\d+\.$/.test(m[2]) === isOl) {
-        let buf = inlineMd(m[3].trim());
+        let buf = inlineMd(m[3].trim(), fnCtx);
         idx++;
         while (idx < n) {
           if (!lines[idx].trim()) {
@@ -197,7 +256,7 @@ function mdToArticleHtml(mdText, langPrefix) {
               buf += `\n<pre><code>${escHtml(dedented)}</code></pre>`;
             }
           } else if (lines[idx].trim().startsWith('$$')) {
-            buf += `\n<p class="math-display">${inlineMd(lines[idx].trim())}</p>`;
+            buf += `\n<p class="math-display">${inlineMd(lines[idx].trim(), fnCtx)}</p>`;
             idx++;
           } else if (/^\$`\\displaystyle\s+([^`\n]+)`\$$/.test(lines[idx].trim())) {
             const mDisp = lines[idx].trim().match(/^\$`\\displaystyle\s+([^`\n]+)`\$$/);
@@ -214,7 +273,7 @@ function mdToArticleHtml(mdText, langPrefix) {
               buf += '\n' + renderTable(tLines);
             }
           } else {
-            buf += `\n<p>${inlineMd(lines[idx].trim())}</p>`;
+            buf += `\n<p>${inlineMd(lines[idx].trim(), fnCtx)}</p>`;
             idx++;
           }
         }
@@ -248,19 +307,19 @@ function mdToArticleHtml(mdText, langPrefix) {
       const lvl = hm[1].length;
       const rawH = hm[2].trim();
       if (lvl === 1) {
-        out.push(`<h1>${inlineMd(rawH)}</h1>`);
+        out.push(`<h1>${inlineMd(rawH, fnCtx)}</h1>`);
       } else if (lvl === 2 || lvl === 3) {
         const hid = nextId(`h${lvl}`);
-        out.push(`<h${lvl} id="${hid}" data-toc-label="${escAttr(cleanTocLabel(rawH))}">${inlineMd(rawH)}</h${lvl}>`);
+        out.push(`<h${lvl} id="${hid}" data-toc-label="${escAttr(cleanTocLabel(rawH))}">${inlineMd(rawH, fnCtx)}</h${lvl}>`);
       } else {
-        out.push(`<h${lvl}>${inlineMd(rawH)}</h${lvl}>`);
+        out.push(`<h${lvl}>${inlineMd(rawH, fnCtx)}</h${lvl}>`);
       }
       i++;
       continue;
     }
 
     if (stripped.startsWith('**作者**：') || stripped.startsWith('**Author**:')) {
-      out.push(`<p class="paper-author">${inlineMd(stripped)}</p>`);
+      out.push(`<p class="paper-author">${inlineMd(stripped, fnCtx)}</p>`);
       i++;
       continue;
     }
@@ -274,7 +333,7 @@ function mdToArticleHtml(mdText, langPrefix) {
       const isImportant = bq.length > 0 && bq[0].trim() === '[!IMPORTANT]';
       const body = isImportant ? bq.slice(1) : bq;
       const cls = isImportant ? 'callout-important' : 'theorem-box';
-      out.push(`<div class="${cls}">\n${mdToArticleHtml(body.join('\n'), `${langPrefix}_bq`)}\n</div>`);
+      out.push(`<div class="${cls}">\n${mdToArticleHtml(body.join('\n'), `${langPrefix}_bq`, fnCtx)}\n</div>`);
       continue;
     }
 
@@ -337,7 +396,7 @@ function mdToArticleHtml(mdText, langPrefix) {
     }
 
     if (stripped.startsWith('$$')) {
-      out.push(`<p class="math-display">${inlineMd(stripped)}</p>`);
+      out.push(`<p class="math-display">${inlineMd(stripped, fnCtx)}</p>`);
       i++;
       continue;
     }
@@ -357,7 +416,29 @@ function mdToArticleHtml(mdText, langPrefix) {
       pLines.push(s);
       i++;
     }
-    out.push(`<p>${inlineMd(pLines.join(' '))}</p>`);
+    out.push(`<p>${inlineMd(pLines.join(' '), fnCtx)}</p>`);
+  }
+
+  if (!parentFnCtx && fnCtx.order.length > 0) {
+    const fnHeading = isZh ? '註腳' : 'Footnotes';
+    const backLbl = isZh ? '返回正文' : 'Back to content';
+    const itemsHtml = fnCtx.order
+      .map((id) => {
+        const bodyHtml = inlineMd(fnCtx.defs.get(id), null);
+        return (
+          `<li id="${escAttr(langPrefix)}-fn-${escAttr(id)}">` +
+          `${bodyHtml} ` +
+          `<a class="fn-backref" href="#${escAttr(langPrefix)}-fnref-${escAttr(id)}" aria-label="${escAttr(backLbl)}" title="${escAttr(backLbl)}">↩</a>` +
+          `</li>`
+        );
+      })
+      .join('\n');
+    out.push(
+      `<section class="footnotes" aria-labelledby="${escAttr(langPrefix)}-fn-label">\n` +
+        `<p class="footnotes-heading" id="${escAttr(langPrefix)}-fn-label">${escHtml(fnHeading)}</p>\n` +
+        `<ol>\n${itemsHtml}\n</ol>\n` +
+        `</section>`
+    );
   }
 
   return out.join('\n');
