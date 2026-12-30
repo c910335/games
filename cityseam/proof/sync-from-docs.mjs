@@ -115,6 +115,19 @@ function mdToArticleHtml(mdText, langPrefix) {
   const nextId = (tag) => `${langPrefix}-${tag}-${++hCounter}`;
   const indentOf = (ln) => ln.length - ln.trimStart().length;
 
+  function renderTable(tLines) {
+    const splitRow = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const headers = splitRow(tLines[0]);
+    const rows = tLines.slice(2).map(splitRow);
+    const thead = headers.map((h) => `<th>${inlineMd(h)}</th>`).join('');
+    const tbody = rows
+      .map((row) => `<tr>${row.map((c) => `<td>${inlineMd(c)}</td>`).join('')}</tr>`)
+      .join('\n');
+    return (
+      `<div class="table-scroll">\n<table>\n<thead><tr>${thead}</tr></thead>\n<tbody>\n${tbody}\n</tbody>\n</table>\n</div>`
+    );
+  }
+
   function parseList(startIdx, baseIndent) {
     let idx = startIdx;
     const m0 = lines[idx].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
@@ -194,6 +207,12 @@ function mdToArticleHtml(mdText, langPrefix) {
             const sub = parseList(idx, subInd);
             buf += '\n' + sub.html;
             idx = sub.nextIdx;
+          } else if (lines[idx].trim().startsWith('|')) {
+            const tLines = [];
+            while (idx < n && lines[idx].trim().startsWith('|')) tLines.push(lines[idx++].trim());
+            if (tLines.length >= 2) {
+              buf += '\n' + renderTable(tLines);
+            }
           } else {
             buf += `\n<p>${inlineMd(lines[idx].trim())}</p>`;
             idx++;
@@ -312,16 +331,7 @@ function mdToArticleHtml(mdText, langPrefix) {
       const tLines = [];
       while (i < n && lines[i].trim().startsWith('|')) tLines.push(lines[i++].trim());
       if (tLines.length >= 2) {
-        const splitRow = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
-        const headers = splitRow(tLines[0]);
-        const rows = tLines.slice(2).map(splitRow);
-        const thead = headers.map((h) => `<th>${inlineMd(h)}</th>`).join('');
-        const tbody = rows
-          .map((row) => `<tr>${row.map((c) => `<td>${inlineMd(c)}</td>`).join('')}</tr>`)
-          .join('\n');
-        out.push(
-          `<div class="table-scroll">\n<table>\n<thead><tr>${thead}</tr></thead>\n<tbody>\n${tbody}\n</tbody>\n</table>\n</div>`
-        );
+        out.push(renderTable(tLines));
       }
       continue;
     }

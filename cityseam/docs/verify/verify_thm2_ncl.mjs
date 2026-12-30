@@ -358,13 +358,17 @@ function compileNCLToCityseam(ncl) {
     }
   }
 
+  const edgeWeightAt = (eIdx, vId) => {
+    const e = edges[eIdx];
+    return (e.u === vId ? e.wu : e.wv) ?? e.w;
+  };
   for (let w = 0; w < numV; w++) {
     const vtype = vertices[w];
     const inc = [];
     for (let eIdx = 0; eIdx < numE; eIdx++) if (edges[eIdx].u === w || edges[eIdx].v === w) inc.push(eIdx);
     if (vtype === 'AND') {
-      const [r1, r2] = inc.filter((i) => edges[i].w === 1);
-      const b = inc.find((i) => edges[i].w === 2);
+      const [r1, r2] = inc.filter((i) => edgeWeightAt(i, w) === 1);
+      const b = inc.find((i) => edgeWeightAt(i, w) === 2);
       if (!(w === targetDstV && (r1 === targetEdgeIdx || r2 === targetEdgeIdx))) {
         const t1 = portOf(r1, w, 'TEST'), t2 = portOf(r2, w, 'TEST'), pb = portOf(b, w, 'PUSH_OUT');
         actionEntries.push({ kind: 'EDGE_IN', eIdx: r1, port: t1.inPort, label: `AND_w${w}_rel_b` });
@@ -470,11 +474,6 @@ function compileNCLToCityseam(ncl) {
     }
   }
 
-  // Exclusive column of X_B and exclusive row of Y_B for goal X
-  const goalCol = allocXB();
-  const goalRow = allocYB();
-  grid[goalRow][goalCol] = 'X';
-
   const arrowSet = new Set(['^', 'v', '<', '>']);
   const setCell = (x, y, ch, allowMergeArrow = false) => {
     const cur = grid[y][x];
@@ -506,6 +505,8 @@ function compileNCLToCityseam(ncl) {
   };
   const canonicalDestKey = (node) =>
     node.kind === 'HALLWAY_RETURN' ? JSON.stringify({ kind: 'J_IN', id: 'H_0' }) : JSON.stringify(node);
+  let goalCol = -1;
+  let goalRow = -1;
   const getInPort = (dk) => {
     const node = JSON.parse(dk);
     if (node.kind === 'J_IN') return jMeta.get(node.id).inCoord;
@@ -522,8 +523,20 @@ function compileNCLToCityseam(ncl) {
     byDest.get(dk).push(w);
   }
 
+  // Route all non-GOAL_X wires first so goal X takes the outermost column of X_B and outermost row of Y_B
+  const orderedDests = [...byDest.entries()].sort(([dkA], [dkB]) => {
+    const aGoal = JSON.parse(dkA).kind === 'GOAL_X' ? 1 : 0;
+    const bGoal = JSON.parse(dkB).kind === 'GOAL_X' ? 1 : 0;
+    return aGoal - bGoal;
+  });
+
   const routedWires = [];
-  for (const [dk, wires] of byDest.entries()) {
+  for (const [dk, wires] of orderedDests) {
+    if (JSON.parse(dk).kind === 'GOAL_X') {
+      goalCol = allocXB();
+      goalRow = allocYB();
+      grid[goalRow][goalCol] = 'X';
+    }
     const dst = getInPort(dk);
     const mPts = wires.map(() => {
       if (dst.dir === 'W') return { x: dst.x < diagX0 ? allocXA() : allocXB(), y: dst.y };
@@ -594,7 +607,7 @@ function compileNCLToCityseam(ncl) {
     return { x: gx + (atV ? 4 : 2), y: gy + (atV ? 4 : 2) };
   });
 
-  return { grid: grid.map((r) => r.join('')), piles, W, H, K, L, jMeta, edgePos, initComm, initCrates, routedWires, foldableCols };
+  return { grid: grid.map((r) => r.join('')), piles, W, H, K, L, jMeta, edgePos, initComm, initCrates, routedWires, foldableCols, goalCol, goalRow };
 }
 
 function verifyInstance(name, ncl) {
@@ -605,26 +618,37 @@ function verifyInstance(name, ncl) {
   const expected = [...c.foldableCols].sort((a, b) => a - b).map((col) => `x:${col}-${col + 1}`);
   assert.deepEqual(sim.allLegalSingleFolds(), expected);
 
+  // 1b. Outermost goal X column/row exclusivity: no other wire touches goalRow or goalCol
+  for (let x = 0; x < c.W; x++) {
+    if (x !== c.goalCol) assert.equal(c.grid[c.goalRow][x], '#', `Non-X tile on goalRow at (${x},${c.goalRow})`);
+  }
+
   // 2. Global Routing Verifier: every wire strictly bounce-free from src to dst
   for (const rw of c.routedWires) {
+    const isGoalWire = rw.w.to.kind === 'GOAL_X';
     let cur = { x: rw.src.x, y: rw.src.y, dir: rw.src.dir };
     let arrived = false;
     for (let t = 0; t < c.W + c.H + 20; t++) {
       const r = sim.step(cur, [], []);
       assert.equal(r.bounced, false, `Unexpected bounce on wire ${rw.w.label}`);
       cur = r.comm;
+      if (!isGoalWire) {
+        assert.notEqual(cur.x, c.goalCol, `Non-goal wire ${rw.w.label} entered goalCol`);
+        assert.notEqual(cur.y, c.goalRow, `Non-goal wire ${rw.w.label} entered goalRow`);
+      }
       if (cur.x === rw.dst.x && cur.y === rw.dst.y) { arrived = true; break; }
     }
     assert.equal(arrived, true, `Wire ${rw.w.label} failed to reach destination`);
   }
 
-  // 3. Exact NCL oracle
+  // 3. Exact NCL oracle (supports both scalar w and endpoint-specific wu/wv weights)
   const { vertices, edges, initMask, targetEdgeIdx, targetTowardV } = ncl;
+  const edgeWeightAt = (i, vId) => (edges[i].u === vId ? edges[i].wu : edges[i].wv) ?? edges[i].w;
   const isNclValid = (mask) => {
     const inw = Array(vertices.length).fill(0);
     for (let i = 0; i < edges.length; i++) {
       const dst = ((mask >> i) & 1) ? edges[i].v : edges[i].u;
-      inw[dst] += edges[i].w;
+      inw[dst] += edgeWeightAt(i, dst);
     }
     return inw.every((x) => x >= 2);
   };
@@ -653,8 +677,8 @@ function verifyInstance(name, ncl) {
   const checkWPhys = (ck) => {
     const inw = Array(vertices.length).fill(0);
     for (let i = 0; i < edges.length; i++) {
-      if (ck[i] === 'U') inw[edges[i].u] += edges[i].w;
-      else if (ck[i] === 'V') inw[edges[i].v] += edges[i].w;
+      if (ck[i] === 'U') inw[edges[i].u] += edgeWeightAt(i, edges[i].u);
+      else if (ck[i] === 'V') inw[edges[i].v] += edgeWeightAt(i, edges[i].v);
     }
     return inw.every((x) => x >= 2);
   };
@@ -826,3 +850,123 @@ for (const rw of cubeComp.routedWires) {
   assert.equal(arrived, true, `Cube8 wire ${rw.w.label} failed to reach destination`);
 }
 console.log(`[PASS] Cube8_4AND_4OR_routing: ${cubeComp.W}x${cubeComp.H}, ${cubeComp.routedWires.length} wires verified (0 bounces, 100% arrival)`);
+
+// Unrestricted Full-Action-Level Micro-State BFS on compiled 2-vertex 3-regular multigraph Theta_3 boards
+// (allows arbitrary Stitch / Snip on ANY legal foldable column at EVERY micro-step, including mid-wire & mid-push,
+//  and directly exercises both parallel edges and mixed-color endpoint weights w(e, u) != w(e, v)!)
+function verifyFullActionBFS(name, ncl) {
+  const c = compileNCLToCityseam(ncl);
+  const sim = new MinimalFragmentSim(c.grid, c.piles, 1);
+  const { vertices, edges, initMask, targetEdgeIdx, targetTowardV } = ncl;
+  const edgeWeightAt = (i, vId) => (edges[i].u === vId ? edges[i].wu : edges[i].wv) ?? edges[i].w;
+
+  // Exact NCL oracle
+  const isNclValid = (mask) => {
+    const inw = Array(vertices.length).fill(0);
+    for (let i = 0; i < edges.length; i++) {
+      const dst = ((mask >> i) & 1) ? edges[i].v : edges[i].u;
+      inw[dst] += edgeWeightAt(i, dst);
+    }
+    return inw.every((x) => x >= 2);
+  };
+  const nclSeen = new Set([initMask]);
+  const nclQ = [initMask];
+  let nclSolvable = false;
+  for (let h = 0; h < nclQ.length; h++) {
+    const cur = nclQ[h];
+    if (Boolean((cur >> targetEdgeIdx) & 1) === targetTowardV) { nclSolvable = true; break; }
+    for (let i = 0; i < edges.length; i++) {
+      const nxt = cur ^ (1 << i);
+      if (isNclValid(nxt) && !nclSeen.has(nxt)) { nclSeen.add(nxt); nclQ.push(nxt); }
+    }
+  }
+
+  // Unrestricted micro-step BFS over (comm, crates, foldCol) allowing Stitch/Snip/Step at EVERY state
+  const legalCols = [...c.foldableCols].sort((a, b) => a - b);
+  const checkStepWPhys = (crates) => {
+    const inw = Array(vertices.length).fill(0);
+    for (let i = 0; i < edges.length; i++) {
+      const dx = crates[i].x - c.edgePos[i].gx, dy = crates[i].y - c.edgePos[i].gy;
+      assert.ok(
+        (dx === 2 && dy === 2) || (dx === 3 && dy === 2) || (dx === 4 && dy === 2) ||
+        (dx === 4 && dy === 3) || (dx === 4 && dy === 4),
+        `Crate ${i} left legal/mid-push slots: (${dx},${dy})`
+      );
+      if (dx === 2 && dy === 2) inw[edges[i].u] += edgeWeightAt(i, edges[i].u);
+      else if (dx === 4 && dy === 4) inw[edges[i].v] += edgeWeightAt(i, edges[i].v);
+    }
+    return inw.every((x) => x >= 2);
+  };
+
+  const keyOf = (comm, crates, foldCol) =>
+    `${comm.x},${comm.y},${comm.dir},${foldCol}|${crates.map((b) => `${b.x},${b.y}`).join(';')}`;
+  const seen = new Set([keyOf(c.initComm, c.initCrates, -1)]);
+  const q = [{ comm: c.initComm, crates: c.initCrates, foldCol: -1 }];
+  let won = false;
+  let wPhysViolations = 0;
+
+  for (let head = 0; head < q.length; head++) {
+    const cur = q[head];
+    if (!checkStepWPhys(cur.crates)) wPhysViolations++;
+    // 1. Step under current foldCol
+    const folds = cur.foldCol !== -1 ? [{ axis: 'x', start: cur.foldCol, end: cur.foldCol + 1 }] : [];
+    const r = sim.step(cur.comm, cur.crates, folds);
+    if (r.won) {
+      won = true;
+      if (!nclSolvable) break;
+    } else {
+      const kStep = keyOf(r.comm, r.crates, cur.foldCol);
+      if (!seen.has(kStep)) {
+        seen.add(kStep);
+        q.push({ comm: r.comm, crates: r.crates, foldCol: cur.foldCol });
+      }
+    }
+    // 2. Snip or Stitch ANY legal foldable column at ANY timing
+    if (cur.foldCol !== -1) {
+      const kSnip = keyOf(cur.comm, cur.crates, -1);
+      if (!seen.has(kSnip)) {
+        seen.add(kSnip);
+        q.push({ comm: cur.comm, crates: cur.crates, foldCol: -1 });
+      }
+    } else {
+      for (const col of legalCols) {
+        const kSt = keyOf(cur.comm, cur.crates, col);
+        if (!seen.has(kSt)) {
+          seen.add(kSt);
+          q.push({ comm: cur.comm, crates: cur.crates, foldCol: col });
+        }
+      }
+    }
+  }
+  assert.equal(won, nclSolvable, `Full-action BFS mismatch on ${name}`);
+  assert.equal(wPhysViolations, 0, `Lemma 4 W_phys violation during unrestricted BFS on ${name}`);
+  console.log(`[PASS] ${name} (UNRESTRICTED full-action BFS): ${c.W}x${c.H}, ${seen.size} micro-states, NCL=${nclSolvable} == FullBFS=${won}, 0 W_phys violations`);
+}
+
+// Theta_3 (2 AND vertices, parallel edges + mixed-color endpoint weights: e0 red@0/blue@1, e1 red@0/red@1, e2 blue@0/red@1)
+// initMask = 0b010: e0->0 (w=1), e1->1 (w=1), e2->0 (w=2) => inw(0)=3, inw(1)=1? Wait: make both >= 2!
+// e0(wu=1,wv=2)->1 (inw1+=2), e1(wu=1,wv=1)->0 (inw0+=1), e2(wu=2,wv=1)->0 (inw0+=2) => inw(0)=3, inw(1)=2 (valid, UNSAT for flipping e0->0!)
+verifyFullActionBFS('Theta3_2AND_mixed_endpoints_UNSAT', {
+  vertices: ['AND', 'AND'],
+  edges: [
+    { u: 0, v: 1, wu: 1, wv: 2 },
+    { u: 0, v: 1, wu: 1, wv: 1 },
+    { u: 0, v: 1, wu: 2, wv: 1 },
+  ],
+  initMask: 0b001,
+  targetEdgeIdx: 0,
+  targetTowardV: false,
+});
+
+// Theta_3 (2 OR vertices, 3 blue parallel edges): e0->0, e1->0, e2->1 => inw(0)=4, inw(1)=2; target e2->0 is SAT (flip e0->1 first, then e2->0)
+verifyFullActionBFS('Theta3_2OR_parallel_SAT', {
+  vertices: ['OR', 'OR'],
+  edges: [
+    { u: 0, v: 1, w: 2 },
+    { u: 0, v: 1, w: 2 },
+    { u: 0, v: 1, w: 2 },
+  ],
+  initMask: 0b100,
+  targetEdgeIdx: 2,
+  targetTowardV: false,
+});

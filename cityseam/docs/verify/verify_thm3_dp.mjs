@@ -4,7 +4,7 @@
  * against brute-force enumeration and multi-step BFS on cityseam/src/engine.js.
  */
 import assert from 'node:assert/strict';
-import { createLevelState, applyStep } from '../../src/engine.js';
+import { createLevelState, applyStep, applyStitch, applySnip } from '../../src/engine.js';
 
 const INF = Infinity;
 const ARROW = { '^': 'N', 'v': 'S', '<': 'W', '>': 'E' };
@@ -435,5 +435,135 @@ function verifyPart3() {
   console.log(`[PASS] Theorem 3 Part 3 (constant-Metro |M|<=3): 60 random multi-step boards (${yesCnt} YES / ${noCnt} NO) vs real engine.js BFS, 0 mismatches`);
 }
 
+function verifyPart2() {
+  // Theorem 3 Part 2: fixed constant S = O(1) with many Metro stations (|M| up to 5)
+  // Enumerate all valid fold sets of size <= S on each state (x, y, d) and BFS the transition graph.
+  let seed = 20261230;
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const TILES = ['.', '.', '.', '#', '#', 'O', '^', 'v', '<', '>', '='];
+
+  let yesCnt = 0, noCnt = 0;
+  for (let b = 0; b < 40; b++) {
+    const W = 5, H = 4;
+    const gridArr = Array.from({ length: H }, () => Array.from({ length: W }, () => pick(TILES)));
+    const sx = Math.floor(rand() * W), sy = Math.floor(rand() * H);
+    let gx = Math.floor(rand() * W), gy = Math.floor(rand() * H);
+    while (gx === sx && gy === sy) { gx = Math.floor(rand() * W); gy = Math.floor(rand() * H); }
+    gridArr[sy][sx] = '.';
+    gridArr[gy][gx] = 'X';
+    // Place 4..5 Metro stations (testing multi-station regime beyond Part 3's |M|<=3)
+    const mTarget = 4 + (b % 2);
+    let placed = 0;
+    for (let tries = 0; tries < 40 && placed < mTarget; tries++) {
+      const mx = Math.floor(rand() * W), my = Math.floor(rand() * H);
+      if ((mx !== sx || my !== sy) && (mx !== gx || my !== gy) && gridArr[my][mx] !== 'M') {
+        gridArr[my][mx] = 'M';
+        placed++;
+      }
+    }
+    const grid = gridArr.map((r) => r.join(''));
+    const piles = [], girders = [];
+    if (rand() < 0.6) piles.push([Math.floor(rand() * W), Math.floor(rand() * H)]);
+    if (rand() < 0.6) girders.push([rand() < 0.5 ? 'x' : 'y', Math.floor(rand() * W), Math.floor(rand() * H)]);
+    const S = 1 + (b % 2); // Fixed constant S in {1, 2}
+    const sDir = pick(['N', 'S', 'E', 'W']);
+
+    // Build all legal single width-<=2 folds on the board
+    const base = createLevelState({ grid, piles, girders, spools: S, entities: [] });
+    const colLocked = Array(W).fill(false), rowLocked = Array(H).fill(false);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const c = base.tiles[y][x];
+        if (c.pile || c.girder === 'x') colLocked[x] = true;
+        if (c.pile || c.girder === 'y') rowLocked[y] = true;
+      }
+    }
+    const singleFolds = [];
+    for (let a = 0; a < W; a++) {
+      for (let len = 1; len <= 2 && a + len <= W; len++) {
+        if (W - len < 1) continue;
+        let ok = true;
+        for (let k = a; k < a + len; k++) if (colLocked[k]) ok = false;
+        if (ok) singleFolds.push({ axis: 'x', start: a, end: a + len });
+      }
+    }
+    for (let a = 0; a < H; a++) {
+      for (let len = 1; len <= 2 && a + len <= H; len++) {
+        if (H - len < 1) continue;
+        let ok = true;
+        for (let k = a; k < a + len; k++) if (rowLocked[k]) ok = false;
+        if (ok) singleFolds.push({ axis: 'y', start: a, end: a + len });
+      }
+    }
+    // Theorem 3 Part 2 polynomial-size fold-set enumeration (size <= S)
+    const foldSets = [[]];
+    for (let i = 0; i < singleFolds.length; i++) {
+      foldSets.push([{ id: 1, ...singleFolds[i] }]);
+      if (S >= 2) {
+        for (let j = i + 1; j < singleFolds.length; j++) {
+          const f1 = singleFolds[i], f2 = singleFolds[j];
+          if (f1.axis === f2.axis) {
+            if (Math.max(f1.start, f2.start) < Math.min(f1.end, f2.end)) continue;
+            const totalLen = (f1.end - f1.start) + (f2.end - f2.start);
+            if ((f1.axis === 'x' ? W : H) - totalLen < 1) continue;
+          }
+          foldSets.push([{ id: 1, ...f1 }, { id: 2, ...f2 }]);
+        }
+      }
+    }
+
+    // Part 2 algorithm: build 4WH transition graph via foldSets and BFS
+    const seen = new Set([`${sx},${sy},${sDir}`]);
+    const q = [{ x: sx, y: sy, dir: sDir }];
+    let part2Won = false;
+    for (let h = 0; h < q.length && !part2Won; h++) {
+      const e = q[h];
+      for (const P of foldSets) {
+        const st = createLevelState({ grid, piles, girders, spools: S, entities: [{ type: 'commuter', ...e }] });
+        st.pleats = P;
+        const nxt = applyStep(st);
+        if (nxt.status === 'won') { part2Won = true; break; }
+        if (nxt.status !== 'playing') continue;
+        const ne = nxt.entities[0];
+        const nk = `${ne.x},${ne.y},${ne.dir}`;
+        if (!seen.has(nk)) { seen.add(nk); q.push({ x: ne.x, y: ne.y, dir: ne.dir }); }
+      }
+    }
+
+    // Independent oracle: full action-level BFS over Stitch/Snip/Step on real engine.js!
+    const sInit = createLevelState({ grid, piles, girders, spools: S, entities: [{ type: 'commuter', x: sx, y: sy, dir: sDir }] });
+    const canonP = (pl) => pl.map((p) => `${p.axis}:${p.start}-${p.end}`).sort().join(';');
+    const engKey = (st) => `${st.entities[0].x},${st.entities[0].y},${st.entities[0].dir}|${canonP(st.pleats)}`;
+    const eSeen = new Set([engKey(sInit)]);
+    const eQ = [sInit];
+    let engWon = false;
+    for (let h = 0; h < eQ.length && !engWon; h++) {
+      const cur = eQ[h];
+      const nexts = [applyStep(cur)];
+      for (const p of cur.pleats) {
+        const r = applySnip(cur, p.id);
+        if (r.ok) nexts.push(r.state);
+      }
+      if (cur.pleats.length < S) {
+        for (const f of singleFolds) {
+          const r = applyStitch(cur, f.axis, f.start, f.end);
+          if (r.ok) nexts.push(r.state);
+        }
+      }
+      for (const ns of nexts) {
+        if (ns.status === 'won') { engWon = true; break; }
+        if (ns.status !== 'playing') continue;
+        const k = engKey(ns);
+        if (!eSeen.has(k)) { eSeen.add(k); eQ.push(ns); }
+      }
+    }
+    assert.equal(part2Won, engWon, `Part 2 mismatch on board ${b} (S=${S}, |M|=${placed})`);
+    if (part2Won) yesCnt++; else noCnt++;
+  }
+  console.log(`[PASS] Theorem 3 Part 2 (fixed S in {1,2}, |M| in {4,5}): 40 random multi-step boards (${yesCnt} YES / ${noCnt} NO) vs full Stitch/Snip/Step engine.js BFS, 0 mismatches`);
+}
+
 verifyPart1();
+verifyPart2();
 verifyPart3();

@@ -290,6 +290,10 @@ function crossCheckElementalSim() {
  */
 function compileMonotone3SAT(inst) {
   const { n, posClauses, negClauses } = inst;
+  assert.ok(posClauses.length + negClauses.length >= 1, 'Monotone 3-SAT instance requires m >= 1 clauses');
+  for (const cl of [...posClauses, ...negClauses]) {
+    assert.ok(cl.length >= 1 && cl.length <= 3, `Clause length must be in [1, 3], got ${cl.length}`);
+  }
   // Pad clauses with fewer than 3 literals by duplicating a literal if desired, or keep exact k <= 3 literals.
   // Each literal occurrence gets its own disjoint 6-col slice inside its variable's positive or negative sub-region:
   //   [+0: '#' (locked)] [+1: c_pk] [+2: '~'] [+3: B_gate] [+4: B_buf] [+5: c_fs (foldable)]
@@ -644,8 +648,8 @@ function verify3SATInstance(name, inst, fullBFS = true) {
     let won = false;
     let bothBurned = 0;
 
-    while (q.length && !won) {
-      const s = q.shift();
+    for (let head = 0; head < q.length && !won; head++) {
+      const s = q[head];
       for (const vm of compiled.varMeta) {
         if (s.grid[compiled.yTop][vm.xBT] !== 'B' && s.grid[compiled.yBot][vm.xBF] !== 'B') {
           bothBurned++;
@@ -704,8 +708,8 @@ function verify3SATInstance(name, inst, fullBFS = true) {
     const q = [st];
     let won = false;
     let bothBurned = 0;
-    while (q.length && !won) {
-      const s = q.shift();
+    for (let head = 0; head < q.length && !won; head++) {
+      const s = q[head];
       for (const vm of compiled.varMeta) {
         if (s.grid[compiled.yTop][vm.xBT] !== 'B' && s.grid[compiled.yBot][vm.xBF] !== 'B') {
           bothBurned++;
@@ -829,3 +833,22 @@ verify3SATInstance('3SAT_SAT_unsorted_3lit_clauses', {
   posClauses: [[2, 0, 1]],
   negClauses: [[1, 0]],
 }, false);
+
+// 7. Boundary tests: all-positive (mNeg=0), all-negative (mPos=0), duplicate literal, and nested outer-fuse UNSAT full BFS
+verify3SATInstance('3SAT_SAT_all_positive_dup_lit', {
+  n: 1,
+  posClauses: [[0, 0]],
+  negClauses: [],
+}, true);
+
+verify3SATInstance('3SAT_SAT_all_negative', {
+  n: 1,
+  posClauses: [],
+  negClauses: [[0]],
+}, true);
+
+verify3SATInstance('3SAT_UNSAT_nested_outer_fuse', {
+  n: 1,
+  posClauses: [[0], [0]],
+  negClauses: [[0]],
+}, true);

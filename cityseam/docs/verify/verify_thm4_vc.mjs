@@ -111,13 +111,19 @@ for (let trial = 0; trial < 14; trial++) {
   const m = Math.min(all.length, 2 + Math.floor(rand() * 2));
   const edges = all.sort(() => rand() - 0.5).slice(0, m).map(([u, v]) => (rand() < 0.5 ? [u, v] : [v, u]));
   const tau = minVC(n, edges);
-  for (let k = 1; k <= n; k++) {
+  for (let k = 0; k <= n; k++) {
     const got = solvableByEngine(buildVC(n, edges, k));
     assert.equal(got, tau <= k, `Theorem 4 mismatch on trial ${trial} k=${k} tau=${tau}`);
     tests++;
   }
 }
-console.log(`[PASS] Theorem 4 (Vertex Cover -> Metro, exhaustive BFS): ${tests} (graph, k) instances verified vs real engine.js, 0 mismatches`);
+// Isolated-vertex simple graph boundary check (n=4, single edge (0,2), isolated vertices 1 & 3, k in {0,1,2})
+for (const k of [0, 1, 2]) {
+  const got = solvableByEngine(buildVC(4, [[0, 2]], k));
+  assert.equal(got, 1 <= k, `Theorem 4 isolated-vertex mismatch for k=${k}`);
+  tests++;
+}
+console.log(`[PASS] Theorem 4 (Vertex Cover -> Metro, exhaustive BFS): ${tests} (graph, k) instances verified vs real engine.js (incl. k=0 & isolated vertices), 0 mismatches`);
 
 // Larger random simple graphs (n = 5..6, m = 4..6; width <= 21 <= 32):
 // verify 2-step completeness witness at k = tau and 1x1 trap isolation on uncovered edges!
