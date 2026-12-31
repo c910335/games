@@ -121,8 +121,8 @@ export const CHANGELOG_ENTRIES = [
         '結算畫面新增 Boss 名稱與難度標籤。',
         '遊戲設定分頁新增目前難度顯示。',
         '改為依難度獨立保存最佳時間，簡單模式不再覆蓋標準／困難紀錄。',
-        '困難模式通關與十王連戰新增 ❖ 榮譽標記。',
-        '首訪改依瀏覽器語系自動偵測，不再預設寫死繁體中文。',
+        '困難模式討伐與十王連戰新增 ❖ 榮譽標記。',
+        '首訪改依瀏覽器語系自動偵測，不再預設寫死正體中文。',
         '修正英文版 Boss 血條副標重複顯示名稱的問題。',
         '修正英文版十王全破後標題頂部工具列換行破版的問題。',
         '版本紀錄分頁新增「返回遊戲倉庫」連結。',
@@ -1067,8 +1067,9 @@ export function applyStaticI18n() {
       }
 
       if (entry.date) {
-        const dateEl = document.createElement('span');
+        const dateEl = document.createElement('time');
         dateEl.className = 'changelog-date';
+        dateEl.dateTime = entry.date;
         dateEl.textContent = entry.date;
         header.appendChild(dateEl);
       }

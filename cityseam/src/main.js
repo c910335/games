@@ -79,6 +79,16 @@ function resolvePreferredLang() {
   return fallbackLang;
 }
 
+function clampPercent(v, fallback) {
+  if (typeof v !== 'number' && (typeof v !== 'string' || v.trim() === '')) return fallback;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+}
+
+function sanitizeNonNegInt(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+}
+
 function loadSettings() {
   const lang = resolvePreferredLang();
   const defaults = {
@@ -91,7 +101,17 @@ function loadSettings() {
   };
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (isPlainObject(raw)) return { ...defaults, ...raw, lang };
+    if (isPlainObject(raw)) {
+      return {
+        lang,
+        bgm: typeof raw.bgm === 'boolean' ? raw.bgm : defaults.bgm,
+        bgmVol: clampPercent(raw.bgmVol, defaults.bgmVol),
+        sfx: typeof raw.sfx === 'boolean' ? raw.sfx : defaults.sfx,
+        sfxVol: clampPercent(raw.sfxVol, defaults.sfxVol),
+        reducedMotion:
+          typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : defaults.reducedMotion,
+      };
+    }
   } catch {
     // ignore
   }
@@ -116,7 +136,22 @@ function saveSettings(s, { persistLang = false } = {}) {
 function loadProgress() {
   try {
     const raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || 'null');
-    if (raw && typeof raw === 'object') return raw;
+    if (!isPlainObject(raw)) return {};
+    const out = {};
+    for (const [key, val] of Object.entries(raw)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      if (!isPlainObject(val)) continue;
+      const bestActions = sanitizeNonNegInt(val.bestActions);
+      const bestSteps = sanitizeNonNegInt(val.bestSteps);
+      const bestStitches = sanitizeNonNegInt(val.bestStitches);
+      if (bestActions === null && bestSteps === null) continue;
+      const rec = { par: val.par === true };
+      if (bestActions !== null) rec.bestActions = bestActions;
+      if (bestSteps !== null) rec.bestSteps = bestSteps;
+      if (bestStitches !== null) rec.bestStitches = bestStitches;
+      out[key] = rec;
+    }
+    return out;
   } catch {
     // ignore
   }
@@ -1034,6 +1069,7 @@ function startStepHold() {
 }
 
 function stopStepHold() {
+  gpStepHoldAcc = 0;
   if (stepHoldTimer) {
     window.clearTimeout(stepHoldTimer);
     stepHoldTimer = null;
@@ -1919,9 +1955,9 @@ function showResultCardNow() {
       const prev = progress[dKey];
       progress[dKey] = {
         bestActions: prev?.bestActions != null ? Math.min(prev.bestActions, totalActions) : totalActions,
-        bestSteps: prev ? Math.min(prev.bestSteps, gameState.steps) : gameState.steps,
+        bestSteps: prev?.bestSteps != null ? Math.min(prev.bestSteps, gameState.steps) : gameState.steps,
         bestStitches: prev?.bestStitches != null ? Math.min(prev.bestStitches, gameState.stitches) : gameState.stitches,
-        par: (prev?.par || false) || metPar,
+        par: prev?.par === true || metPar,
       };
       saveProgress(progress);
     } else if (!customLevelDef) {
@@ -1929,9 +1965,9 @@ function showResultCardNow() {
       const prev = progress[def.id];
       progress[def.id] = {
         bestActions: prev?.bestActions != null ? Math.min(prev.bestActions, totalActions) : totalActions,
-        bestSteps: prev ? Math.min(prev.bestSteps, gameState.steps) : gameState.steps,
+        bestSteps: prev?.bestSteps != null ? Math.min(prev.bestSteps, gameState.steps) : gameState.steps,
         bestStitches: prev?.bestStitches != null ? Math.min(prev.bestStitches, gameState.stitches) : gameState.stitches,
-        par: (prev?.par || false) || metPar,
+        par: prev?.par === true || metPar,
       };
       saveProgress(progress);
 
@@ -2865,42 +2901,102 @@ window.addEventListener('keydown', (e) => {
 // ==================== GAMEPAD POLLING ====================
 
 const gpPrevButtons = new Map();
+let gpLastIndex = -1;
 let gpStickCooldown = 0;
 let gpStepHoldAcc = 0;
 let gpSuppressSnipUntilRelease = false;
 let gpSuppressConfirmUntilRelease = false;
 
+function resetGamepadEdgeState() {
+  gpPrevButtons.clear();
+  gpStickCooldown = 0;
+  gpStepHoldAcc = 0;
+  gpSuppressSnipUntilRelease = false;
+  gpSuppressConfirmUntilRelease = false;
+}
+
 function getActiveGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let sticky = null;
+  let firstActive = null;
   let fallback = null;
   for (const p of pads) {
     if (!p || !p.connected) continue;
     if (!fallback) fallback = p;
-    const hasBtn = p.buttons?.some((b) => b && b.pressed);
-    const hasAxis = p.axes?.some((a) => Math.abs(a || 0) > 0.35);
-    if (hasBtn || hasAxis) return p;
+    if (p.index === gpLastIndex) sticky = p;
+    const pBtns = p.buttons || [];
+    const pAxes = p.axes || [];
+    let hasBtn = false;
+    for (let i = 0; i < pBtns.length; i++) {
+      if (pBtns[i]?.pressed) {
+        hasBtn = true;
+        break;
+      }
+    }
+    let hasAxis = false;
+    if (!hasBtn) {
+      for (let i = 0; i < pAxes.length; i++) {
+        if (Math.abs(pAxes[i] || 0) > 0.35) {
+          hasAxis = true;
+          break;
+        }
+      }
+    }
+    if (hasBtn || hasAxis) {
+      if (p.index === gpLastIndex) return p;
+      if (!firstActive) firstActive = p;
+    }
   }
-  return fallback;
+  return firstActive || sticky || fallback;
 }
 
 function pollGamepad(dt) {
+  if (document.hidden) {
+    if (gpLastIndex !== -1 || gpPrevButtons.size > 0 || gpStepHoldAcc > 0) {
+      gpLastIndex = -1;
+      resetGamepadEdgeState();
+    }
+    return;
+  }
   const pad = getActiveGamepad();
-  if (!pad) return;
+  if (!pad) {
+    if (gpLastIndex !== -1 || gpPrevButtons.size > 0) {
+      gpLastIndex = -1;
+      resetGamepadEdgeState();
+    }
+    return;
+  }
+  const buttons = pad.buttons || [];
+  const axes = pad.axes || [];
+  if (pad.index !== gpLastIndex) {
+    gpLastIndex = pad.index;
+    resetGamepadEdgeState();
+    for (let i = 0; i < buttons.length; i++) gpPrevButtons.set(i, Boolean(buttons[i]?.pressed));
+    return;
+  }
 
   gpStickCooldown = Math.max(0, gpStickCooldown - dt);
 
-  const isHeld = (idx) => Boolean(pad.buttons[idx]?.pressed);
+  const isHeld = (idx) => Boolean(buttons[idx]?.pressed);
   const justPressed = (idx) => isHeld(idx) && !Boolean(gpPrevButtons.get(idx));
 
-  const lx = pad.axes[0] || 0;
-  const ly = pad.axes[1] || 0;
-  const rx = pad.axes[2] || 0;
-  const ry = pad.axes[3] || 0;
-  const hx = pad.axes[6] || 0;
-  const hy = pad.axes[7] || 0;
+  const lx = axes[0] || 0;
+  const ly = axes[1] || 0;
+  const rx = axes[2] || 0;
+  const ry = axes[3] || 0;
+  const hx = axes[6] || 0;
+  const hy = axes[7] || 0;
+
+  let anyBtnPressed = false;
+  for (let i = 0; i < buttons.length; i++) {
+    if (buttons[i]?.pressed) {
+      anyBtnPressed = true;
+      break;
+    }
+  }
 
   if (
-    pad.buttons?.some((b) => b?.pressed) ||
+    anyBtnPressed ||
     Math.abs(lx) > 0.45 ||
     Math.abs(ly) > 0.45 ||
     Math.abs(rx) > 0.45 ||
@@ -2924,7 +3020,7 @@ function pollGamepad(dt) {
   if (navLeft || navRight || navUp || navDown) gpStickCooldown = 0.20;
 
   const commitPrev = () => {
-    pad.buttons.forEach((b, i) => gpPrevButtons.set(i, Boolean(b?.pressed)));
+    for (let i = 0; i < buttons.length; i++) gpPrevButtons.set(i, Boolean(buttons[i]?.pressed));
   };
 
   if (gpSuppressSnipUntilRelease && !isHeld(1)) gpSuppressSnipUntilRelease = false;
@@ -3005,8 +3101,8 @@ function pollGamepad(dt) {
   // 1. MENU DIALOG
   if (menuDialog.open) {
     const dialogBody = menuDialog.querySelector('.dialog-body');
-    const ry = pad.axes[3] || 0;
-    if (Math.abs(ry) > 0.25 && dialogBody) dialogBody.scrollTop += ry * 420 * dt;
+    const dialogRy = axes[3] || 0;
+    if (Math.abs(dialogRy) > 0.25 && dialogBody) dialogBody.scrollTop += dialogRy * 420 * dt;
 
     const tabNames = ['rules', 'settings', 'changelog'];
     const tabBtns = [tabRules, tabSettings, tabChangelog].filter(Boolean);
@@ -3398,7 +3494,11 @@ window.addEventListener('hashchange', () => {
 // ==================== MAIN LOOP ====================
 
 window.addEventListener('resize', () => stage.resize());
-document.addEventListener('visibilitychange', () => audio.handleVisibilityChange(document.hidden));
+window.addEventListener('blur', () => stopStepHold());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopStepHold();
+  audio.handleVisibilityChange(document.hidden);
+});
 
 const syncPreferredLang = () => {
   const next = resolvePreferredLang();

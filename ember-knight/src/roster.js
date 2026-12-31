@@ -485,14 +485,24 @@ export function resolvePreferredLang() {
   return fallbackLang;
 }
 
+function detectReducedMotion() {
+  try {
+    return Boolean(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch {
+    return false;
+  }
+}
+
 export function loadSettings() {
   const lang = resolvePreferredLang();
+  const defaultReducedShake = detectReducedMotion();
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) {
       return {
         ...DEFAULT_SETTINGS,
         lang,
+        reducedShake: defaultReducedShake,
       };
     }
     const parsed = JSON.parse(raw);
@@ -500,6 +510,7 @@ export function loadSettings() {
       return {
         ...DEFAULT_SETTINGS,
         lang,
+        reducedShake: defaultReducedShake,
       };
     }
     return {
@@ -513,12 +524,12 @@ export function loadSettings() {
       mouseSensitivity: Math.max(0.5, Math.min(2.0, Number(parsed.mouseSensitivity ?? DEFAULT_SETTINGS.mouseSensitivity))),
       pointerLock: Boolean(parsed.pointerLock ?? DEFAULT_SETTINGS.pointerLock),
       bloom: Boolean(parsed.bloom ?? DEFAULT_SETTINGS.bloom),
-      reducedShake: Boolean(parsed.reducedShake ?? DEFAULT_SETTINGS.reducedShake),
+      reducedShake: Boolean(parsed.reducedShake ?? defaultReducedShake),
       gamepadRumble: Boolean(parsed.gamepadRumble ?? DEFAULT_SETTINGS.gamepadRumble),
       difficulty: DIFFICULTIES.includes(parsed.difficulty) ? parsed.difficulty : 'normal',
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, lang };
+    return { ...DEFAULT_SETTINGS, lang, reducedShake: defaultReducedShake };
   }
 }
 

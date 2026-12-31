@@ -11,7 +11,7 @@ A personal collection of browser-playable web games, automatically built and dep
 
 | Game | Genre | Tech Stack | Highlights | Links |
 | --- | --- | --- | --- | --- |
-| **Ember Knight** (`餘燼騎士`) | Low Poly 3D Souls-like Action | Three.js + Vite + Web Audio MIDI | Ten Lords Pantheon (10 distinct bosses including Iron Colossus, 1v2 Twins, multi-bar & 3-phase lords), roll i-frames, shield parry & critical riposte, 4-mode Training Grounds, Ten Lords Boss Rush, Easy / Standard / Hard Mode, full gamepad support, and ZH-Hant / EN / JA localization | [Play Now](https://tatsujin.moe/games/ember-knight/) · [Source](./ember-knight/) |
+| **Ember Knight** (`餘燼騎士`) | Low Poly 3D Souls-like Action | Three.js + Vite + Web Audio MIDI | Ten Lords Pantheon (10 distinct bosses including Iron Colossus, 1v2 Twins, multi-bar & 3-phase lords), roll i-frames, shield parry & critical riposte, 4-mode Training Grounds, Ten Lords Boss Rush, 4 independent difficulty save slots (Easy / Standard / Hard / unlockable Nightmare), keyboard-only, KB+M & full gamepad support, and ZH-Hant / EN / JA localization | [Play Now](https://tatsujin.moe/games/ember-knight/) · [Source](./ember-knight/) |
 | **Cityseam** (`城市縫合` / `街縫い`) | 3D Miniature City Folding Puzzle | Three.js + Vite + Web Audio | Zero-reflex original spatial puzzle on an architect's paper-and-wood miniature city diorama: fold 1–2 city blocks into stitched seams to bridge broken roads while freezing time inside; 5 architectural city districts (30 Dual-Par verified levels up to 9×6 featuring Timed Traffic Signals, Paired Metro Stations with fold-to-bypass, Moving Walkways, pushable Cargo Crates, Elevated Rail Girders, Twin Commuters, 2-thread cross-folds & Ch.5 pre-folded legacy blueprints), seeded Daily District mode, 2× Victory Replay, 3-tier de-spoilered smart hints, live 3D WYSIWYG City Studio (up to 10×8, 1–3 threads, non-destructive resize, Undo/Redo, Web Worker verifier, pre-folded seams & URL sharing), lookahead 5-district BGM + mobile haptics, KB+M / Gamepad / Mobile pinch-zoom support, and ZH-Hant / EN / JA localization | [Play Now](https://tatsujin.moe/games/cityseam/) · [Source](./cityseam/) · [Complexity Proof](https://tatsujin.moe/games/cityseam/proof/) ([ZH](./cityseam/docs/PSPACE_PROOF.md) / [EN](./cityseam/docs/PSPACE_PROOF_EN.md)) |
 
 *(Additional web games added to this repository will automatically appear on the arcade hub and deploy to GitHub Pages.)*
@@ -42,6 +42,8 @@ Open `http://127.0.0.1:8080/` to preview the hub and `./ember-knight/`.
 ---
 
 ## Adding a New Game
+
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full set of repository conventions (Vite/OG setup, tri-lingual one-way language fallback, `zh-TW` terminology, `<dialog>`/changelog/feedback links, input/lifecycle/RWD QA, and Hub registration).
 
 1. Create a new directory at the repository root (e.g., `my-new-game/`):
    - **Node / Vite project**: Include `package.json`, set `base: './'` in `vite.config.js`, and output production files to `dist/`.

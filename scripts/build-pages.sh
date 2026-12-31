@@ -102,6 +102,7 @@ if [ -n "${SITE_ORIGIN:-}" ]; then
       fs.writeFileSync(file, html);
     };
     rewrite("index.html", "");
+    rewrite("ember-knight/index.html", "ember-knight");
     rewrite("cityseam/index.html", "cityseam");
     rewrite("cityseam/proof/index.html", "cityseam/proof");
   ' "${OUT_DIR}" "${BASE_URL}"
@@ -110,6 +111,7 @@ fi
 # 4. Sanity-check generated output
 test -f "${OUT_DIR}/index.html"
 test -f "${OUT_DIR}/ember-knight/index.html"
+test -f "${OUT_DIR}/ember-knight/og-ember-knight.jpg"
 test -f "${OUT_DIR}/cityseam/index.html"
 test -f "${OUT_DIR}/cityseam/og-cityseam.jpg"
 test -f "${OUT_DIR}/cityseam/proof/index.html"
