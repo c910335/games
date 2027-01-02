@@ -151,7 +151,7 @@
 <h2 id="zh-h2-2" data-toc-label="1. 形式化模型與問題定義">1. 形式化模型與問題定義</h2>
 <p>以下給出 Cityseam 推廣至任意 $W \times H$ 網格的形式化規則定義（包含定理 2–5 所涉片段之逐格精確語意，以及足以支撐定理 1 多項式空間上界之完整遊戲其餘元素摘要）：</p>
 <h3 id="zh-h3-3" data-toc-label="1.1 盤面組態（Configuration）">1.1 盤面組態（Configuration）</h3>
-<p>一個 Cityseam 實例採<strong>明確（稠密）的 $W \times H$ 地形與鎖定矩陣編碼</strong>（欄 $x \in \{0, \dots, W-1\}$、列 $y \in \{0, \dots, H-1\}$），連同縫線上限 $S \ge 1$（以二進位或一進位給定，代表同時存在的摺痕數上限）、合法初始摺痕集合 $P_0$（滿足 $|P_0| \le S$ 以及第 1.2 節之寬度 $1\text{–}2$、互不重疊、至少保留一條活躍列與欄與所有鎖定條件）、以及位於可通行非致死格上之初始實體清單 $E_0$ 組成。在此明確矩陣編碼下，若輸入編碼長度為 $N$，則滿足 $W, H, WH, |E_0| \le N$。</p>
+<p>一個 Cityseam 實例採<strong>明確（稠密）的 $W \times H$ 地形與鎖定矩陣編碼</strong>（欄 $x \in \{0, \dots, W-1\}$、列 $y \in \{0, \dots, H-1\}$），連同縫線上限 $S \ge 1$（以二進位或一進位給定，代表同時存在的摺痕數上限）、合法初始摺痕集合 $P_0$（滿足 $|P_0| \le S$ 以及第 1.2 節之寬度 $1\text{–}2$、互不重疊、至少保留一條活躍列與欄與所有鎖定條件；載入 $P_0$ 本身不於操作 $0$ 觸發預先水滅火，首次水滅火發生於第 $1$ 次 <code>Stitch</code>、<code>Snip</code> 或 <code>Step</code> 階段 (4)）、以及位於<strong>兩兩相異</strong>可通行非致死格上之初始實體清單 $E_0$ 組成。在此明確矩陣編碼下，若輸入編碼長度為 $N$，則滿足 $W, H, WH, |E_0| \le N$。</p>
 <ul>
 <li><strong>地形集合</strong>：每格具有一個地形類型（極簡子集含平地 <code>.</code>、牆壁 <code>#</code>、四向箭頭 <code>^ v &lt; &gt;</code>、終點 <code>X</code>；完整規則另含斷橋坑 <code>O</code>、運河水池 <code>~</code>、街區火場 <code>F</code>、木障 <code>B</code>、感應墊 <code>S</code>、平交道柵欄 <code>G</code>、滑行道 <code>=</code>、紅綠燈 <code>T</code>/<code>t</code>、捷運 <code>M</code>），以及可選的靜態鎖定標記：<strong>地基鋼樁（Foundation Pile）</strong>（同時鎖死該格所屬之直欄與橫列）或<strong>高架鋼樑（Rail Girder）</strong>（僅鎖死直向或橫向之一軸）。</li>
 <li><strong>實體</strong>：每個實體具類型（<code>Commuter</code> 行人、<code>Crate</code> 貨箱，完整規則另有自動掃街車與宅配車）、整數座標 $(x, y)$ 及朝向 $d \in \{\text{N}, \text{S}, \text{E}, \text{W}\}$。</li>
@@ -420,7 +420,7 @@ y=5:  # # # ^ ^ # #</code></pre>
 <p class="math-display">$$
 W_{\text{phys}}(w) = \sum_{\substack{e \ni w \\ B_e \text{ 物理停於 } \text{slot}(e, w)}} w(e)
 $$</p>
-<p>（特別注意：停在過渡格 <code>[M]</code> 或推箱中途過渡格 <code>(3,2)</code>／<code>(4,3)</code> 的貨箱對兩端頂點皆貢獻權重 $0$。）</p>
+<p>（特別注意：停在過渡格 <code>[M]</code> 或推箱中途過渡格 <code>(3,2)</code>／<code>(4,3)</code> 的貨箱對兩端頂點皆貢獻權重 $0$；此三態中繼設計與文獻中允許邊翻轉歷經無向過渡態之<strong>非同步 NCL（Asynchronous NCL）</strong>[Viglietta 2013] 相呼應，而下述引理 4 與影子定向 $\sigma$ 直接給出自足於標準同步 NCL 之完整可靠性證明。）</p>
 <p><strong>引理 4（物理入權重不變量）</strong>：在勝利路徑的任意時刻，對所有頂點 $w \in V$ 恆有 $W_{\text{phys}}(w) \ge 2$。</p>
 <p><strong>證明（對完整穿越次數歸納，並於兩步推箱間逐格保持）</strong>：</p>
 <ul>
@@ -645,6 +645,7 @@ $$</p>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2005). <em>PSPACE-completeness of sliding-block puzzles and other problems through the nondeterministic constraint logic model of computation</em>. Theoretical Computer Science (TCS), 343(1–2): 72–96.</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2009). <em>Games, Puzzles, and Computation</em>. A K Peters / CRC Press, ISBN 978-1-56881-322-6.</li>
 <li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–205. DOI: <code>10.1142/S0218195912500045</code>. (Preliminary version: <em>Optimal binary space partitions in the plane</em>, in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
+<li><strong>G. Viglietta</strong> (2013). <em>Partial searchlight scheduling is strongly PSPACE-complete</em>. In Proceedings of the 25th Canadian Conference on Computational Geometry (CCCG 2013), Waterloo, Canada. (<code>arXiv:1201.2097</code>.)</li>
 <li><strong>E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy</strong> (2018). <em>Computational complexity of motion planning of a robot through simple gadgets</em>. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: <code>10.4230/LIPIcs.FUN.2018.18</code>.</li>
 <li><strong>Cityseam（城市縫合）</strong> — 原創 3D 微縮城市摺疊解謎網頁遊戲。線上遊玩：<a href="https://tatsujin.moe/games/cityseam/" target="_blank" rel="noopener noreferrer">https://tatsujin.moe/games/cityseam/</a> ；公開原始碼：<a href="https://github.com/c910335/games/tree/main/cityseam" target="_blank" rel="noopener noreferrer">https://github.com/c910335/games/tree/main/cityseam</a> 。</li>
 </ol>
@@ -685,7 +686,7 @@ $$</p>
 <h2 id="en-h2-2" data-toc-label="1. Formal Model and Problem Definition">1. Formal Model and Problem Definition</h2>
 <p>Below we formalize the generalized rules of Cityseam on arbitrary $W \times H$ grids, providing exact cell-by-cell step semantics for all fragments analyzed in Theorems 2–5 together with a concise polynomial-time/space summary of the remaining full-game elements sufficient for Theorem 1.</p>
 <h3 id="en-h3-3" data-toc-label="1.1 Board Configuration">1.1 Board Configuration</h3>
-<p>A Cityseam instance is encoded <strong>explicitly (densely)</strong> as a $W \times H$ tile-and-lock matrix (columns $x \in \{0, \dots, W-1\}$, rows $y \in \{0, \dots, H-1\}$), together with a seam upper bound $S \ge 1$ (given in binary or unary, bounding the maximum number of simultaneous folds), a valid initial set of folds $P_0$ (satisfying $|P_0| \le S$, width $1\text{–}2$, non-overlap, at least one active row and column remaining, and all lock constraints of Section 1.2), and an initial list of entities $E_0$ placed on passable non-hazard cells. Under this explicit matrix encoding, if $N$ denotes the input encoding length, then $W, H, WH, |E_0| \le N$.</p>
+<p>A Cityseam instance is encoded <strong>explicitly (densely)</strong> as a $W \times H$ tile-and-lock matrix (columns $x \in \{0, \dots, W-1\}$, rows $y \in \{0, \dots, H-1\}$), together with a seam upper bound $S \ge 1$ (given in binary or unary, bounding the maximum number of simultaneous folds), a valid initial set of folds $P_0$ (satisfying $|P_0| \le S$, width $1\text{–}2$, non-overlap, at least one active row and column remaining, and all lock constraints of Section 1.2; loading $P_0$ does not trigger a pre-action water quench at action count $0$, with quenching first evaluated on the first <code>Stitch</code>, <code>Snip</code>, or <code>Step</code> phase 4), and an initial list of entities $E_0$ placed on <strong>pairwise distinct</strong> passable non-hazard cells. Under this explicit matrix encoding, if $N$ denotes the input encoding length, then $W, H, WH, |E_0| \le N$.</p>
 <ul>
 <li><strong>Tiles</strong>: Each cell carries a tile type (in the minimal subset: floor <code>.</code>, wall <code>#</code>, directional arrows <code>^ v &lt; &gt;</code>, and goal station <code>X</code>; the full game also includes pit <code>O</code>, water <code>~</code>, fire <code>F</code>, timber <code>B</code>, sensor pad <code>S</code>, crossing gate <code>G</code>, glide lane <code>=</code>, timed traffic signals <code>T</code>/<code>t</code>, and paired metro stations <code>M</code>), plus optional static locking annotations: a <strong>foundation pile</strong> (which locks both its column and its row from folding) or an axis-locked <strong>rail girder</strong> (locking either the $x$-axis or the $y$-axis).</li>
 <li><strong>Entities</strong>: Each entity has a type (<code>Commuter</code> or <code>Crate</code>; the full game also includes sweepers and vans), integer coordinates $(x, y)$, and facing direction $d \in \{\text{N}, \text{S}, \text{E}, \text{W}\}$.</li>
@@ -948,7 +949,7 @@ y=5:  # # # ^ ^ # #</code></pre>
 <p class="math-display">$$
 W_{\text{phys}}(w) = \sum_{\substack{e \ni w \\ B_e \text{ physically at } \text{slot}(e, w)}} w(e)
 $$</p>
-<p>(Note that any crate resting in <code>[M]</code> or in a mid-push intermediate cell <code>(3,2)</code>/<code>(4,3)</code> contributes weight $0$ to both endpoints.)</p>
+<p>(Note that any crate resting in <code>[M]</code> or in a mid-push intermediate cell <code>(3,2)</code>/<code>(4,3)</code> contributes weight $0$ to both endpoints; this three-state intermediate representation parallels <strong>Asynchronous NCL</strong> [Viglietta 2013], where edge reversals pass through unoriented intermediate states, while Lemma 4 and the shadow orientation $\sigma$ below provide a self-contained soundness reduction back to standard synchronous NCL.)</p>
 <p><strong>Lemma 4 (Physical-Weight Invariant)</strong>: At every step along any winning execution, $W_{\text{phys}}(w) \ge 2$ holds for all $w \in V$.</p>
 <p><strong>Proof (by induction on completed crate traversals, and step-by-step during pushes)</strong>:</p>
 <ul>
@@ -1173,6 +1174,7 @@ Bot row (FALSE):    ~     .[c_T]  F_F(i)  .[c_F]  B_F(i)</code></pre>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2005). <em>PSPACE-completeness of sliding-block puzzles and other problems through the nondeterministic constraint logic model of computation</em>. Theoretical Computer Science (TCS), 343(1–2): 72–96.</li>
 <li><strong>R. A. Hearn and E. D. Demaine</strong> (2009). <em>Games, Puzzles, and Computation</em>. A K Peters / CRC Press, ISBN 978-1-56881-322-6.</li>
 <li><strong>M. de Berg and A. Khosravi</strong> (2012). <em>Optimal binary space partitions for segments in the plane</em>. International Journal of Computational Geometry &amp; Applications (IJCGA), 22(3): 187–205. DOI: <code>10.1142/S0218195912500045</code>. (Preliminary version: <em>Optimal binary space partitions in the plane</em>, in <em>COCOON 2010</em>, LNCS 6196, pages 216–225, Springer, 2010.)</li>
+<li><strong>G. Viglietta</strong> (2013). <em>Partial searchlight scheduling is strongly PSPACE-complete</em>. In Proceedings of the 25th Canadian Conference on Computational Geometry (CCCG 2013), Waterloo, Canada. (<code>arXiv:1201.2097</code>.)</li>
 <li><strong>E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy</strong> (2018). <em>Computational complexity of motion planning of a robot through simple gadgets</em>. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: <code>10.4230/LIPIcs.FUN.2018.18</code>.</li>
 <li><strong>Cityseam</strong> — Original 3D Miniature City Folding Puzzle Game. Play online: <a href="https://tatsujin.moe/games/cityseam/" target="_blank" rel="noopener noreferrer">https://tatsujin.moe/games/cityseam/</a> ; Open-source repository: <a href="https://github.com/c910335/games/tree/main/cityseam" target="_blank" rel="noopener noreferrer">https://github.com/c910335/games/tree/main/cityseam</a> .</li>
 </ol>

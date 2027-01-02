@@ -103,13 +103,20 @@ function minVC(n, edges) {
 
 let rng = 12345;
 const rand = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 let tests = 0;
 for (let trial = 0; trial < 14; trial++) {
   const n = 3 + Math.floor(rand() * 2);
   const all = [];
   for (let u = 0; u < n; u++) for (let v = u + 1; v < n; v++) all.push([u, v]);
   const m = Math.min(all.length, 2 + Math.floor(rand() * 2));
-  const edges = all.sort(() => rand() - 0.5).slice(0, m).map(([u, v]) => (rand() < 0.5 ? [u, v] : [v, u]));
+  const edges = shuffle(all).slice(0, m).map(([u, v]) => (rand() < 0.5 ? [u, v] : [v, u]));
   const tau = minVC(n, edges);
   for (let k = 0; k <= n; k++) {
     const got = solvableByEngine(buildVC(n, edges, k));
@@ -146,7 +153,7 @@ for (let trial = 0; trial < 25; trial++) {
   const all = [];
   for (let u = 0; u < n; u++) for (let v = u + 1; v < n; v++) all.push([u, v]);
   const m = 4 + Math.floor(rand() * 3);
-  const edges = all.sort(() => rand() - 0.5).slice(0, m).map(([u, v]) => (rand() < 0.5 ? [u, v] : [v, u]));
+  const edges = shuffle(all).slice(0, m).map(([u, v]) => (rand() < 0.5 ? [u, v] : [v, u]));
   const { tau, mask } = findOptVC(n, edges);
   const def = buildVC(n, edges, tau);
 

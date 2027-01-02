@@ -852,3 +852,10 @@ verify3SATInstance('3SAT_UNSAT_nested_outer_fuse', {
   posClauses: [[0], [0]],
   negClauses: [[0]],
 }, true);
+
+// 8. True 3-literal UNSAT exhaustive full-state adversarial BFS (two foldable c_pk columns in one band):
+verify3SATInstance('3SAT_UNSAT_3lit_(x0|x0|x0)&(~x0)', {
+  n: 1,
+  posClauses: [[0, 0, 0]],
+  negClauses: [[0]],
+}, true);

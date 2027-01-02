@@ -30,7 +30,7 @@
 
 ### 1.1 盤面組態（Configuration）
 
-一個 Cityseam 實例採**明確（稠密）的 $`W \times H`$ 地形與鎖定矩陣編碼**（欄 $`x \in \{0, \dots, W-1\}`$、列 $`y \in \{0, \dots, H-1\}`$），連同縫線上限 $`S \ge 1`$（以二進位或一進位給定，代表同時存在的摺痕數上限）、合法初始摺痕集合 $`P_0`$（滿足 $`|P_0| \le S`$ 以及第 1.2 節之寬度 $`1\text{–}2`$、互不重疊、至少保留一條活躍列與欄與所有鎖定條件）、以及位於可通行非致死格上之初始實體清單 $`E_0`$ 組成。在此明確矩陣編碼下，若輸入編碼長度為 $`N`$，則滿足 $`W, H, WH, |E_0| \le N`$。
+一個 Cityseam 實例採**明確（稠密）的 $`W \times H`$ 地形與鎖定矩陣編碼**（欄 $`x \in \{0, \dots, W-1\}`$、列 $`y \in \{0, \dots, H-1\}`$），連同縫線上限 $`S \ge 1`$（以二進位或一進位給定，代表同時存在的摺痕數上限）、合法初始摺痕集合 $`P_0`$（滿足 $`|P_0| \le S`$ 以及第 1.2 節之寬度 $`1\text{–}2`$、互不重疊、至少保留一條活躍列與欄與所有鎖定條件；載入 $`P_0`$ 本身不於操作 $`0`$ 觸發預先水滅火，首次水滅火發生於第 $`1`$ 次 `Stitch`、`Snip` 或 `Step` 階段 (4)）、以及位於**兩兩相異**可通行非致死格上之初始實體清單 $`E_0`$ 組成。在此明確矩陣編碼下，若輸入編碼長度為 $`N`$，則滿足 $`W, H, WH, |E_0| \le N`$。
 - **地形集合**：每格具有一個地形類型（極簡子集含平地 `.`、牆壁 `#`、四向箭頭 `^ v < >`、終點 `X`；完整規則另含斷橋坑 `O`、運河水池 `~`、街區火場 `F`、木障 `B`、感應墊 `S`、平交道柵欄 `G`、滑行道 `=`、紅綠燈 `T`/`t`、捷運 `M`），以及可選的靜態鎖定標記：**地基鋼樁（Foundation Pile）**（同時鎖死該格所屬之直欄與橫列）或**高架鋼樑（Rail Girder）**（僅鎖死直向或橫向之一軸）。
 - **實體**：每個實體具類型（`Commuter` 行人、`Crate` 貨箱，完整規則另有自動掃街車與宅配車）、整數座標 $`(x, y)`$ 及朝向 $`d \in \{\text{N}, \text{S}, \text{E}, \text{W}\}`$。
 - **摺痕（Seam Folds）**：一條摺痕記為 $`(\text{axis}, a, b)`$，其中 $`\text{axis} \in \{x, y\}`$、$`0 \le a < b`$（且當 $`\text{axis}=x`$ 時 $`b \le W`$，當 $`\text{axis}=y`$ 時 $`b \le H`$），寬度 $`b - a \in \{1, 2\}`$（最大摺疊寬度固定為 $`2`$）。摺痕涵蓋所有索引 $`i \in [a, b)`$；未被任何同軸摺痕涵蓋的索引稱為**活躍（active）**索引。一格 $`(x, y)`$ 為活躍格，若且唯若 $`x`$ 與 $`y`$ 皆為活躍索引。
@@ -302,7 +302,7 @@ flowchart LR
 W_{\text{phys}}(w) = \sum_{\substack{e \ni w \\ B_e \text{ 物理停於 } \text{slot}(e, w)}} w(e)
 ```
 
-（特別注意：停在過渡格 `[M]` 或推箱中途過渡格 `(3,2)`／`(4,3)` 的貨箱對兩端頂點皆貢獻權重 $`0`$。）
+（特別注意：停在過渡格 `[M]` 或推箱中途過渡格 `(3,2)`／`(4,3)` 的貨箱對兩端頂點皆貢獻權重 $`0`$；此三態中繼設計與文獻中允許邊翻轉歷經無向過渡態之**非同步 NCL（Asynchronous NCL）**[Viglietta 2013] 相呼應，而下述引理 4 與影子定向 $`\sigma`$ 直接給出自足於標準同步 NCL 之完整可靠性證明。）
 
 **引理 4（物理入權重不變量）**：在勝利路徑的任意時刻，對所有頂點 $`w \in V`$ 恆有 $`W_{\text{phys}}(w) \ge 2`$。
 
@@ -499,8 +499,9 @@ W_{\text{phys}}(w) = \sum_{\substack{e \ni w \\ B_e \text{ 物理停於 } \text{
 6. **R. A. Hearn and E. D. Demaine** (2005). *PSPACE-completeness of sliding-block puzzles and other problems through the nondeterministic constraint logic model of computation*. Theoretical Computer Science (TCS), 343(1–2): 72–96.
 7. **R. A. Hearn and E. D. Demaine** (2009). *Games, Puzzles, and Computation*. A K Peters / CRC Press, ISBN 978-1-56881-322-6.
 8. **M. de Berg and A. Khosravi** (2012). *Optimal binary space partitions for segments in the plane*. International Journal of Computational Geometry & Applications (IJCGA), 22(3): 187–205. DOI: `10.1142/S0218195912500045`. (Preliminary version: *Optimal binary space partitions in the plane*, in *COCOON 2010*, LNCS 6196, pages 216–225, Springer, 2010.)
-9. **E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy** (2018). *Computational complexity of motion planning of a robot through simple gadgets*. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: `10.4230/LIPIcs.FUN.2018.18`.
-10. **Cityseam（城市縫合）** — 原創 3D 微縮城市摺疊解謎網頁遊戲。線上遊玩：https://tatsujin.moe/games/cityseam/ ；公開原始碼：https://github.com/c910335/games/tree/main/cityseam 。
+9. **G. Viglietta** (2013). *Partial searchlight scheduling is strongly PSPACE-complete*. In Proceedings of the 25th Canadian Conference on Computational Geometry (CCCG 2013), Waterloo, Canada. (`arXiv:1201.2097`.)
+10. **E. D. Demaine, I. Grosof, J. Lynch, and M. Rudoy** (2018). *Computational complexity of motion planning of a robot through simple gadgets*. In Proceedings of the 9th International Conference on Fun with Algorithms (FUN 2018), LIPIcs, Vol. 100, pages 18:1–18:21, Schloss Dagstuhl. DOI: `10.4230/LIPIcs.FUN.2018.18`.
+11. **Cityseam（城市縫合）** — 原創 3D 微縮城市摺疊解謎網頁遊戲。線上遊玩：https://tatsujin.moe/games/cityseam/ ；公開原始碼：https://github.com/c910335/games/tree/main/cityseam 。
 
 [^1]: 線上互動版遊戲之參考引擎（`cityseam/src/engine.js`）預設所有關卡於載入時皆尚未獲勝，並僅於執行 `Step` 與 `Snip` 後檢查勝利條件；本文之形式化決策問題則依標準複雜度定義，於執行任何操作前（步數 0）即先檢驗初始組態 `C_0` 是否已滿足勝利條件。
 [^2]: 全部 18 種入口與貨箱狀態組合之完整逐步軌跡亦已收錄於公開輔助驗證套件（`cityseam/docs/verify/verify_lemmas_and_fig4.mjs`），並與遊戲參考引擎（`cityseam/src/engine.js`）獨立交叉核對一致；此自動化核對僅作輔助佐證，引理 2 之數學證明本身完全自足於第 1.2 節形式規則。

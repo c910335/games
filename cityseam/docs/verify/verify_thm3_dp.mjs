@@ -10,32 +10,41 @@ const INF = Infinity;
 const ARROW = { '^': 'N', 'v': 'S', '<': 'W', '>': 'E' };
 const OPP = { N: 'S', S: 'N', E: 'W', W: 'E' };
 
-function foldWithPreselected(locked, preFolds, a, b) {
-  // Check endpoint coverage by pre-selected folds [s, e)
-  for (const [s, e] of preFolds) {
-    if ((a >= 0 && a >= s && a < e) || (b < locked.length && b >= s && b < e)) return INF;
+function makeLineFolder(locked, preFolds) {
+  const n = locked.length;
+  const lockPref = new Int32Array(n + 1);
+  for (let t = 0; t < n; t++) lockPref[t + 1] = lockPref[t] + (locked[t] ? 1 : 0);
+  const covArr = new Uint8Array(n);
+  const sortedPre = [...preFolds].sort((p, q) => p[0] - q[0]);
+  for (const [s, e] of sortedPre) {
+    for (let t = Math.max(0, s); t < Math.min(n, e); t++) covArr[t] = 1;
   }
-  const inside = preFolds
-    .filter(([s, e]) => s >= a + 1 && e <= b)
-    .sort((p, q) => p[0] - q[0]);
-  let cost = 0;
-  let cur = a + 1;
-  for (const [s, e] of inside) {
-    for (let t = cur; t < s; t++) if (locked[t]) return INF;
-    cost += Math.ceil((s - cur) / 2);
-    cur = e;
-  }
-  for (let t = cur; t < b; t++) if (locked[t]) return INF;
-  cost += Math.ceil((b - cur) / 2);
-  return cost;
+  const isCov = (i) => i >= 0 && i < n && covArr[i] === 1;
+  const fold = (a, b) => {
+    if (isCov(a) || isCov(b)) return INF;
+    let cost = 0;
+    let cur = a + 1;
+    for (let idx = 0; idx < sortedPre.length; idx++) {
+      const [s, e] = sortedPre[idx];
+      if (e <= a + 1) continue;
+      if (s >= b) break;
+      if (s < a + 1 || e > b) return INF;
+      if (lockPref[s] - lockPref[cur] > 0) return INF;
+      cost += Math.ceil((s - cur) / 2);
+      cur = e;
+    }
+    if (lockPref[b] - lockPref[cur] > 0) return INF;
+    cost += Math.ceil((b - cur) / 2);
+    return cost;
+  };
+  return { isCov, fold };
 }
 
 function lineMovesWithPre(L, locked, p, preFolds) {
   const n = L.length;
-  const isCov = (i) => preFolds.some(([s, e]) => i >= s && i < e);
+  const { isCov, fold } = makeLineFolder(locked, preFolds);
   if (isCov(p)) return { forward: new Map(), bounceStay: INF, bounceBack: new Map() };
 
-  const fold = (a, b) => foldWithPreselected(locked, preFolds, a, b);
   const blockF = (i) => {
     let v = fold(i, n);
     for (let w = i + 1; w < n; w++) if (!isCov(w) && L[w] === '#') v = Math.min(v, fold(i, w));
@@ -48,11 +57,9 @@ function lineMovesWithPre(L, locked, p, preFolds) {
   };
   const bad = (c) => c === '#' || c === '=' || c === 'O';
 
-  const fwd = (Ln, lockArr, preArr, i, blockFn) => {
+  const fwd = (Ln, cov, f, i, blockFn) => {
     const res = new Map();
     const upd = (q, c) => { if (c < (res.get(q) ?? INF)) res.set(q, c); };
-    const cov = (t) => preArr.some(([s, e]) => t >= s && t < e);
-    const f = (a, b) => foldWithPreselected(lockArr, preArr, a, b);
     const N = Ln.length;
     const dp = new Array(N).fill(INF);
     for (let j = i + 1; j < N; j++) {
@@ -74,18 +81,18 @@ function lineMovesWithPre(L, locked, p, preFolds) {
     return res;
   };
 
-  const forward = fwd(L, locked, preFolds, p, blockF);
+  const forward = fwd(L, isCov, fold, p, blockF);
 
   const R = [...L].reverse();
   const lockedR = [...locked].reverse();
   const preR = preFolds.map(([s, e]) => [n - e, n - s]);
-  const isCovR = (i) => preR.some(([s, e]) => i >= s && i < e);
+  const { isCov: isCovR, fold: foldR } = makeLineFolder(lockedR, preR);
   const blockFR = (i) => {
-    let v = foldWithPreselected(lockedR, preR, i, n);
-    for (let w = i + 1; w < n; w++) if (!isCovR(w) && R[w] === '#') v = Math.min(v, foldWithPreselected(lockedR, preR, i, w));
+    let v = foldR(i, n);
+    for (let w = i + 1; w < n; w++) if (!isCovR(w) && R[w] === '#') v = Math.min(v, foldR(i, w));
     return v;
   };
-  const backRaw = fwd(R, lockedR, preR, n - 1 - p, blockFR);
+  const backRaw = fwd(R, isCovR, foldR, n - 1 - p, blockFR);
   const backward = new Map([...backRaw].map(([q, c]) => [n - 1 - q, c]));
   const bF = blockF(p);
   return {
