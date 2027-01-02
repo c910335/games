@@ -101,6 +101,7 @@ body {
   padding: 8px 15px;
   font-family: var(--font-serif);
   font-size: 0.82rem;
+  line-height: inherit;
   letter-spacing: 0.08em;
   color: var(--text-main);
   text-decoration: none;

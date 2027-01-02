@@ -6,6 +6,7 @@ const COPY = {
   'zh-Hant': {
     pageTitle: 'GAMES ARCHIVE — 網頁遊戲倉庫',
     langBtn: '◈ 正體中文',
+    homeLinkAria: '返回 tatsujin.moe 首頁',
     navAria: '倉庫導覽與語言切換',
     featuresAria: '遊戲特色',
     eyebrow: 'WEB ARCADE • BROWSER GAMES COLLECTION',
@@ -43,6 +44,7 @@ const COPY = {
   en: {
     pageTitle: 'GAMES ARCHIVE — Browser Mini-Game Collection',
     langBtn: '◈ English',
+    homeLinkAria: 'Back to tatsujin.moe',
     navAria: 'Repository navigation and language switcher',
     featuresAria: 'Game features',
     eyebrow: 'WEB ARCADE • BROWSER GAMES COLLECTION',
@@ -80,6 +82,7 @@ const COPY = {
   ja: {
     pageTitle: 'GAMES ARCHIVE — ブラウザゲーム倉庫',
     langBtn: '◈ 日本語',
+    homeLinkAria: 'tatsujin.moe ホームへ戻る',
     navAria: 'リポジトリナビゲーションと言語切替',
     featuresAria: 'ゲームの特徴',
     eyebrow: 'WEB ARCADE • BROWSER GAMES COLLECTION',
@@ -168,6 +171,10 @@ function applyLang(lang, persist = false) {
     const key = el.dataset.i18nAria;
     if (key && dict[key]) el.setAttribute('aria-label', dict[key]);
   }
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    const key = el.dataset.i18nTitle;
+    if (key && dict[key]) el.setAttribute('title', dict[key]);
+  }
   const coverImg = document.querySelector('[data-game="ember-knight"] > img');
   if (coverImg && dict.ekCoverAlt) coverImg.alt = dict.ekCoverAlt;
   const csCoverImg = document.querySelector('[data-game="cityseam"] > img');
@@ -209,3 +216,9 @@ window.addEventListener('storage', (event) => {
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) syncLangFromStorage();
 });
+
+const copyrightYearEl = document.getElementById('hub-copyright-year');
+if (copyrightYearEl) {
+  const year = new Date().getFullYear();
+  if (year > 2026) copyrightYearEl.textContent = `2026–${year}`;
+}
