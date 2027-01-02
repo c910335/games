@@ -1,14 +1,15 @@
 /**
- * Cityseam (城市縫合) — 5-District Procedural Web Audio Soundtrack & Key-Locked Foley (v4.0)
+ * Cityseam (城市縫合) — 6-District Procedural Web Audio Soundtrack & Key-Locked Foley (v4.1)
  *
  * Architectural Highlights:
- * - 5 distinct, 16-bar long-form compositions (A -> A2 -> B Chorus -> C Breathing Interlude)
- *   with real rhythmic phrasing (dotted notes, syncopation, 3/4 waltz, jazz swing, held singing lines):
+ * - 6 distinct, 16-bar long-form compositions (A -> A2 -> B Chorus -> C Breathing Interlude)
+ *   with real rhythmic phrasing (dotted notes, syncopation, 3/4 waltz, jazz swing, midnight nocturne pulse):
  *   1. Ch.1 Morning Old Town   (C Major, 4/4, 86 BPM)  — Felt Piano + Karplus-Strong Acoustic Guitar
  *   2. Ch.2 Blue Canal Quarter (D Dorian, 3/4, 92 BPM) — 3/4 Canal Waltz (Concert Harp + Singing Piano)
  *   3. Ch.3 Metro Works        (G Major, 4/4 swing, 106 BPM) — Urban Jazz Marimba + Walking Bass + Brushes
  *   4. Ch.4 Twilight Viaduct   (Eb Major, 4/4 Lo-Fi, 78 BPM) — Warm Stereo Rhodes + Mellow Lo-Fi Pocket
  *   5. Ch.5 Heritage District  (A Minor/C Maj, 4/4, 82 BPM)  — Chamber Strings + Celesta + Bowed Cello
+ *   6. Ch.6 Midnight Nexus     (F# Minor/A Maj, 4/4, 96 BPM) — Nocturne Felt Piano + Clockwork Harp + Chamber Strings
  * - Physical-modeling Karplus-Strong plucked strings (cached AudioBuffers, zero per-note GC)
  * - Stereo soundstage (`StereoPannerNode`), warm stereo room reverb (`ConvolverNode`),
  *   live smooth volume bus, progressive seam-stasis lowpass filter, and seamless chapter crossfades
@@ -385,6 +386,79 @@ const CHAPTER_SCORES = {
         [1, 0, 76, 4, 0.72], [1, 4, 72, 4, 0.64],
         [2, 0, 74, 4, 0.68], [2, 4, 76, 4, 0.70],
         [3, 0, 76, 6, 0.72], // holds E5 cleanly over E7 (G# B D E) resolving to Am9!
+      ],
+    },
+  },
+
+  // ============================================================================
+  // Ch.6 Midnight Nexus — F# Minor / A Major Architectural Nocturne Pulse (96 BPM)
+  // Singing Nocturne Felt Piano + Precision Stereo Harp Ostinato + Velvet Strings + Clockwork Rim
+  // ============================================================================
+  6: {
+    bpm: 96,
+    subdivs: 8,
+    swing: 0,
+    style: 'midnight_nocturne',
+    scale: [369.99, 415.30, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99], // F#4 Natural Minor
+    chords: [
+      // Section A (0..3): F#m9 -> Dmaj9 -> Amaj9 -> E6/G#
+      { root: 42, notes: [54, 57, 61, 64, 68] },
+      { root: 38, notes: [54, 57, 61, 64, 66] },
+      { root: 45, notes: [57, 61, 64, 68, 71] },
+      { root: 44, notes: [56, 59, 61, 64, 68] },
+      // Section A2 (4..7): F#m9 -> Bm9 -> Dmaj9 -> C#7sus4
+      { root: 42, notes: [54, 57, 61, 64, 68] },
+      { root: 47, notes: [54, 57, 59, 61, 66] },
+      { root: 38, notes: [54, 57, 61, 64, 66] },
+      { root: 37, notes: [54, 56, 59, 61, 66] },
+      // Section B Luminous Midnight Chorus (8..11): Dmaj9 -> E6 -> C#m7 -> F#m9
+      { root: 38, notes: [54, 57, 61, 64, 66] },
+      { root: 40, notes: [56, 59, 61, 64, 68] },
+      { root: 49, notes: [56, 59, 61, 64, 68] },
+      { root: 42, notes: [54, 57, 61, 64, 68] },
+      // Section C Blueprint Starlight Interlude (12..15): Bm9 -> E13 -> Amaj9 -> C#7sus4
+      { root: 47, notes: [54, 57, 59, 61, 66] },
+      { root: 40, notes: [56, 59, 61, 62, 66] },
+      { root: 45, notes: [57, 61, 64, 68, 71] },
+      { root: 37, notes: [54, 56, 59, 61, 66] },
+    ],
+    melody: {
+      A: [
+        // Bar 0 (F#m9): poised nocturnal theme (C#5 -> E5 -> F#5 -> G#5)
+        [0, 0, 73, 3, 0.88], [0, 3, 76, 1, 0.78], [0, 4, 78, 2, 0.90], [0, 6, 80, 2, 0.82],
+        // Bar 1 (Dmaj9): luminous descending answer
+        [1, 0, 78, 3, 0.86], [1, 3, 76, 1, 0.74], [1, 4, 73, 4, 0.82],
+        // Bar 2 (Amaj9): architectural step climb
+        [2, 0, 71, 2, 0.82], [2, 2, 73, 2, 0.86], [2, 4, 76, 2, 0.88], [2, 6, 80, 2, 0.84],
+        // Bar 3 (E6/G#): suspended breath over midnight skyline
+        [3, 0, 76, 2, 0.82], [3, 2, 73, 2, 0.76], [3, 4, 71, 4, 0.74],
+      ],
+      A2: [
+        // Bar 4 (F#m9): soaring answer to A5
+        [0, 0, 73, 2, 0.88], [0, 2, 78, 2, 0.90], [0, 4, 81, 3, 0.94], [0, 7, 80, 1, 0.76],
+        // Bar 5 (Bm9): crystalline descent
+        [1, 0, 78, 3, 0.88], [1, 3, 74, 1, 0.76], [1, 4, 73, 4, 0.82],
+        // Bar 6 (Dmaj9): determined dotted pulse
+        [2, 0, 73, 3, 0.86], [2, 3, 76, 1, 0.76], [2, 4, 78, 2, 0.88], [2, 6, 81, 2, 0.86],
+        // Bar 7 (C#7sus4): poised dominant hold into Chorus
+        [3, 0, 80, 2, 0.84], [3, 2, 78, 6, 0.80],
+      ],
+      B: [
+        // Bar 8 (Dmaj9): grand midnight nexus chorus!
+        [0, 0, 81, 3, 0.94], [0, 3, 80, 1, 0.82], [0, 4, 78, 2, 0.90], [0, 6, 81, 2, 0.88],
+        // Bar 9 (E6): radiant skyline arch to B5
+        [1, 0, 83, 3, 0.95], [1, 3, 81, 1, 0.82], [1, 4, 80, 4, 0.88],
+        // Bar 10 (C#m7): sleek nocturnal descent
+        [2, 0, 80, 2, 0.88], [2, 2, 78, 2, 0.84], [2, 4, 76, 2, 0.86], [2, 6, 73, 2, 0.80],
+        // Bar 11 (F#m9): resonant landing on F#5
+        [3, 0, 78, 3, 0.88], [3, 3, 76, 2, 0.80], [3, 5, 73, 3, 0.76],
+      ],
+      C: [
+        // Spacious starlight blueprint interlude — lets the stereo clockwork harp breathe
+        [0, 0, 74, 4, 0.70], [0, 4, 78, 4, 0.68],
+        [1, 0, 76, 4, 0.72], [1, 4, 71, 4, 0.64],
+        [2, 0, 73, 4, 0.70], [2, 4, 76, 4, 0.68],
+        [3, 0, 78, 6, 0.70],
       ],
     },
   },
@@ -1149,6 +1223,13 @@ export class CityseamAudio {
           this._playMarimba(midi, time, durSec, vel, 0.10, dest);
         } else if (score.style === 'twilight_lofi') {
           this._playRhodes(midi, time, durSec, vel, 0.12, dest, false);
+        } else if (score.style === 'midnight_nocturne') {
+          this._playFeltPiano(midi, time, durSec, vel * 1.12, 0.08, dest);
+          if (isChorus && ev[3] >= 2) {
+            this._playCelesta(midi + 12, time + 0.012, durSec * 0.78, vel * 0.34, 0.28, dest);
+          } else if (isInterlude) {
+            this._playCelesta(midi, time, durSec * 0.9, vel * 0.42, -0.18, dest);
+          }
         } else {
           // heritage_chamber
           this._playCelesta(midi, time, durSec, vel * 1.04, 0.14, dest);
@@ -1237,6 +1318,31 @@ export class CityseamAudio {
       if (step === 0 || (step === 5 && !isInterlude)) this._playPerc('kick', time, 0.72 * hum(), 0, dest);
       if (step === 4 && !isInterlude) this._playPerc('brush', time, 0.62 * hum(), -0.14, dest);
       if (step % 2 === 0) this._playPerc('shaker', time, (step === 2 || step === 6 ? 0.45 : 0.28) * hum(), 0.22, dest);
+    } else if (score.style === 'midnight_nocturne') {
+      // Deep nocturnal pulse bass + velvet strings on A2/B + stereo clockwork harp ostinato
+      if (step === 0) {
+        this._playBass(chord.root, time, baseStepSec * 5.2, 0.84 * hum(), isChorus, dest);
+        if (secName === 'A2' || isChorus) {
+          this._playStringPad(chord.notes.slice(0, 4), time, barDur * 0.96, (isChorus ? 0.86 : 0.62) * hum(), dest);
+        }
+      } else if (step === 4 && !isInterlude) {
+        this._playBass(chord.root + 12, time, baseStepSec * 3.2, 0.46 * hum(), false, dest);
+      }
+      // Precision stereo clockwork harp ostinato (alternates L/R for blueprint spaciousness)
+      const hPat = isInterlude ? [0, -1, 2, -1, 4, -1, 2, -1] : [0, 2, 3, 1, 4, 2, 3, 1];
+      const hIdx = hPat[step];
+      if (hIdx >= 0) {
+        const hMidi = chord.notes[hIdx % chord.notes.length];
+        const hPan = step % 2 === 0 ? -0.30 : 0.26;
+        const hVel = (step % 2 === 0 ? 0.56 : 0.42) * (isInterlude ? 0.80 : 1.0) * hum();
+        this._playPluck(hMidi, time, baseStepSec * 2.5, hVel, 'harp', hPan, dest);
+      }
+      // Subtle midnight timepiece percussion (muted in Section C for calm breathing room)
+      if (!isInterlude) {
+        if (step === 0 || (isChorus && step === 5)) this._playPerc('kick', time, 0.58 * hum(), 0, dest);
+        if (step === 2 || step === 6) this._playPerc('rim', time, (step === 6 ? 0.42 : 0.30) * hum(), 0.20, dest);
+        if (step === 4) this._playPerc('shaker', time, 0.36 * hum(), -0.20, dest);
+      }
     } else {
       // heritage_chamber: Lush Chamber Strings + Bowed Cello + Delicate Harp Halo
       if (step === 0) {

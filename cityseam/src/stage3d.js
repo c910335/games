@@ -61,6 +61,12 @@ const CHAPTER_LIGHTING = {
     sunCol: '#fff7e6', sunInt: 1.54, sunPos: [3.8, 12.2, 6.2],
     rimCol: '#88e6c4', rimInt: 0.42, exposure: 1.09,
   },
+  6: {
+    // Midnight Blueprint Nexus: Sapphire Moon + Warm Brass Drafting Lamp + Electric Cyan Rim
+    hemiSky: '#86a6eb', hemiGround: '#131c30', hemiInt: 0.76,
+    sunCol: '#ffe2a8', sunInt: 1.42, sunPos: [-6.4, 9.2, 6.2],
+    rimCol: '#5ed6ff', rimInt: 0.68, exposure: 1.07,
+  },
 };
 
 function createWindowTexture(isTwilight) {
@@ -183,6 +189,38 @@ function createFabricTextures(baseHex, altHex, chapterId = 1) {
     bctx.fillStyle = '#a8a8a8';
     bctx.fillRect(10, 10, 46, 46);
     bctx.fillRect(72, 72, 46, 46);
+  } else if (chapterId === 6) {
+    // Midnight Nexus: Architectural blueprint precision grid + registration crosshairs
+    ctx.strokeStyle = altHex;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.56;
+    bctx.strokeStyle = '#bcbcbc';
+    bctx.lineWidth = 1.4;
+    for (let i = 16; i < 128; i += 16) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 128);
+      ctx.moveTo(0, i);
+      ctx.lineTo(128, i);
+      ctx.stroke();
+      if (i % 32 === 0) {
+        bctx.beginPath();
+        bctx.moveTo(i, 0);
+        bctx.lineTo(i, 128);
+        bctx.moveTo(0, i);
+        bctx.lineTo(128, i);
+        bctx.stroke();
+      }
+    }
+    ctx.strokeStyle = 'rgba(47, 95, 184, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, 100, 100);
+    ctx.beginPath();
+    ctx.moveTo(56, 64);
+    ctx.lineTo(72, 64);
+    ctx.moveTo(64, 56);
+    ctx.lineTo(64, 72);
+    ctx.stroke();
   } else {
     // Morning Old Town: Sunlit architectural paperboard + sidewalk curb inset
     ctx.fillStyle = altHex;
@@ -982,7 +1020,7 @@ export class CityseamStage3D {
   _buildAmbientMotes() {
     this.ambientMotes = [];
     if (this.reducedMotion || !this.state) return;
-    const moteColors = { 1: '#ffeec2', 2: '#9be6ff', 3: '#ffb074', 4: '#e8b8ff', 5: '#a8ffd8' };
+    const moteColors = { 1: '#ffeec2', 2: '#9be6ff', 3: '#ffb074', 4: '#e8b8ff', 5: '#a8ffd8', 6: '#82d8ff' };
     const col = moteColors[this.chapter.id] || '#ffeec2';
     const spanX = this.state.width + 3;
     const spanZ = this.state.height + 3;
@@ -1127,7 +1165,7 @@ export class CityseamStage3D {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bulbMat);
       bulb.position.set(-0.08, -0.04, 0);
       deskProp.add(base, stem, shade, bulb);
-    } else {
+    } else if (chId === 5) {
       // Ch.5 Heritage District: Crimson & brass wax-seal stamp resting on a sealed wax disc
       const waxMat = new THREE.MeshStandardMaterial({ color: '#b8322c', roughness: 0.38, metalness: 0.12 });
       const brassMat = new THREE.MeshStandardMaterial({ color: '#e3ba56', metalness: 0.82, roughness: 0.24 });
@@ -1143,6 +1181,31 @@ export class CityseamStage3D {
       const finial = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), woodMat2);
       finial.position.set(0.10, -0.04, -0.06);
       deskProp.add(sealDisc, stampBase, handle, finial);
+    } else {
+      // Ch.6 Midnight Nexus: Miniature Brass Celestial Astrolabe / Drafting Orrery
+      const plinthMat = new THREE.MeshStandardMaterial({ color: '#1b2842', roughness: 0.52, metalness: 0.25 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: '#e8c05a', metalness: 0.84, roughness: 0.24 });
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: '#a8ecff',
+        emissive: '#3cb4ff',
+        emissiveIntensity: 1.15,
+        roughness: 0.22,
+      });
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.08, 18), plinthMat);
+      plinth.position.y = -0.39;
+      plinth.castShadow = true;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.22, 10), brassMat);
+      stem.position.y = -0.26;
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.022, 10, 24), brassMat);
+      outerRing.position.y = -0.04;
+      outerRing.rotation.set(0.45, 0.35, 0);
+      outerRing.castShadow = true;
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.018, 10, 20), brassMat);
+      innerRing.position.y = -0.04;
+      innerRing.rotation.set(-0.65, 0.9, 0.35);
+      const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), coreMat);
+      coreOrb.position.y = -0.04;
+      deskProp.add(plinth, stem, outerRing, innerRing, coreOrb);
     }
     deskProp.position.set(halfX + 0.22, 0, -halfZ * 0.55);
     deskProp.rotation.y = -0.35;
@@ -1543,6 +1606,7 @@ export class CityseamStage3D {
         3: ['#ebd8c8', '#dfd0c2', '#e4cbb8'],
         4: ['#e6dff0', '#d8cfe6', '#ece4f2'],
         5: ['#e2eee6', '#d4e4da', '#ece8da'],
+        6: ['#cdd9ec', '#becde3', '#d7e1f0'],
       };
       const roofColors = {
         1: ['#c86446', '#7b8fa1', '#b57b45'],
@@ -1550,12 +1614,13 @@ export class CityseamStage3D {
         3: ['#9e4e38', '#5e6b73', '#b8723d'],
         4: ['#6f4b8c', '#4b5b8c', '#a85f7a'],
         5: ['#3b7d65', '#b57644', '#507268'],
+        6: ['#2b4c8c', '#20657d', '#544a8e'],
       };
       const bCol = (bodyColors[this.chapter.id] || bodyColors[1])[variant];
       const rCol = (roofColors[this.chapter.id] || roofColors[1])[variant];
       const wallMat = new THREE.MeshStandardMaterial({ color: bCol, roughness: 0.78 });
       const roofMat = new THREE.MeshStandardMaterial({ color: rCol, roughness: 0.68 });
-      const isTwilight = this.chapter.id === 4;
+      const isTwilight = this.chapter.id === 4 || this.chapter.id === 6;
       const winTex = isTwilight ? this._winTexTwilight : this._winTexDay;
       const winMat = new THREE.MeshStandardMaterial({
         map: winTex,
@@ -1594,7 +1659,10 @@ export class CityseamStage3D {
           trunk.position.set(0.36, 0.15, 0.36);
           const crown = new THREE.Mesh(
             new THREE.DodecahedronGeometry(0.095, 0),
-            new THREE.MeshStandardMaterial({ color: this.chapter.id === 4 ? '#3d6354' : '#5e9658', roughness: 0.75 })
+            new THREE.MeshStandardMaterial({
+              color: this.chapter.id === 6 ? '#2d5758' : this.chapter.id === 4 ? '#3d6354' : '#5e9658',
+              roughness: 0.75,
+            })
           );
           crown.position.set(0.36, 0.25, 0.36);
           crown.castShadow = true;

@@ -255,7 +255,7 @@ function buildCandidate(rng, variant, chapter) {
 export function generateDailyLevel(date = new Date()) {
   const info = getDailyDateInfo(date);
   const rng = mulberry32(info.seed ^ 0x51a7c9e3);
-  const chapter = ((info.dayNumber - 1) % 5) + 1;
+  const chapter = ((info.dayNumber - 1) % 6) + 1;
 
   for (let attempt = 0; attempt < 42; attempt++) {
     const variant = (info.dayNumber + attempt) % 7;

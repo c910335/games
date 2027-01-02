@@ -55,6 +55,11 @@
   --ch-tint: #daece2;
 }
 
+[data-chapter='6'] {
+  --ch-accent: #2f5fb8;
+  --ch-tint: #d8e3f6;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -815,7 +820,7 @@ dialog .gp-focus {
 
 .chapter-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 7px;
   margin-bottom: 12px;
 }

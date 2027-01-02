@@ -3437,7 +3437,7 @@ export function decodeCustomLevel(code) {
     const def = {
       id: 'CUSTOM',
       customName,
-      chapter: Math.min(5, Math.max(1, Number(obj.c) || 1)),
+      chapter: Math.min(6, Math.max(1, Number(obj.c) || 1)),
       spools: Math.min(3, Math.max(1, Number(obj.s) || 1)),
       parActions,
       parSteps,
