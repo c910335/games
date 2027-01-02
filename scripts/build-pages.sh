@@ -105,6 +105,7 @@ if [ -n "${SITE_ORIGIN:-}" ]; then
     rewrite("ember-knight/index.html", "ember-knight");
     rewrite("cityseam/index.html", "cityseam");
     rewrite("cityseam/proof/index.html", "cityseam/proof");
+    rewrite("railburst/index.html", "railburst");
   ' "${OUT_DIR}" "${BASE_URL}"
 fi
 
@@ -117,4 +118,6 @@ test -f "${OUT_DIR}/cityseam/og-cityseam.jpg"
 test -f "${OUT_DIR}/cityseam/proof/index.html"
 test -f "${OUT_DIR}/cityseam/proof/assets/og-cityseam-proof.png"
 test ! -e "${OUT_DIR}/cityseam/proof/sync-from-docs.mjs"
+test -f "${OUT_DIR}/railburst/index.html"
+test -f "${OUT_DIR}/railburst/og-railburst.jpg"
 echo "==> GitHub Pages artifact ready at ${OUT_DIR}"

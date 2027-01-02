@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>無盡破關列車 Railburst — 3D 蒸汽列車車廂構築</title>
+    <meta
+      name="description"
+      content="零反應、輕鬆 3 選 1 湊流派與自動合成排位的原創 3D 蒸汽列車破關遊戲！18 種創意怪車廂、4 款超頻火車頭、無限工程專精、蒸氣狂熱、頭目支線抉擇與 18 大奇幻景觀鐵道！"
+    />
+    <meta name="theme-color" content="#8f241e" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='5' y='5' width='54' height='54' rx='6' fill='%231d1613' stroke='%23dfaf54' stroke-width='4'/%3E%3Crect x='14' y='24' width='30' height='18' rx='2' fill='%23b52f28'/%3E%3Crect x='36' y='16' width='12' height='26' rx='2' fill='%23dfaf54'/%3E%3Ccircle cx='22' cy='46' r='5' fill='%23f5d684'/%3E%3Ccircle cx='38' cy='46' r='5' fill='%23f5d684'/%3E%3C/svg%3E"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GAMES ARCHIVE" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:title" content="無盡破關列車 Railburst — 3D 蒸汽列車車廂構築" />
+    <meta
+      property="og:description"
+      content="零反應原創 3D 蒸汽列車構築遊戲！每站 3 選 1 簽發怪車廂車票、點燃蒸氣狂熱、突破頭目切換支線，一路撞穿 18 大奇幻景觀鐵道與無盡幻彩輪迴！"
+    />
+    <meta property="og:image" content="./og-railburst.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="無盡破關列車 Railburst 實機畫面：3D 皇家蒸汽火車拖著進化車廂衝向關卡巨門" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="無盡破關列車 Railburst — 3D 蒸汽列車車廂構築" />
+    <meta
+      name="twitter:description"
+      content="零反應原創 3D 蒸汽列車構築遊戲！每站 3 選 1 簽發怪車廂車票、點燃蒸氣狂熱、突破頭目切換支線，一路撞穿 18 大奇幻景觀鐵道與無盡幻彩輪迴！"
+    />
+    <meta name="twitter:image" content="./og-railburst.jpg" />
+    <style>body.is-booting{height:100%;margin:0;overflow:hidden}html:has(body.is-booting){height:100%;margin:0;overflow:hidden}body.is-booting .hud-top,body.is-booting .overlay-card,body.is-booting .hud-bottom{opacity:0;visibility:hidden;pointer-events:none}.hud-top,.overlay-card--depot{transition:opacity .28s}.boot-curtain{z-index:120;box-sizing:border-box;color:#fffbf2;opacity:1;background:radial-gradient(72% 48% at 50% 48%,#d9983629 0%,#101d3a00 68%),radial-gradient(circle at 22% 24%,#fff0c624 0 1.5px,#0000 2px),radial-gradient(circle at 78% 19%,#fff0c62e 0 1.5px,#0000 2px),radial-gradient(circle at 64% 30%,#82e8e026 0 1.2px,#0000 2px),radial-gradient(circle at 34% 72%,#ffe09e1f 0 1.2px,#0000 2px),repeating-linear-gradient(0deg,#d9a44609 0 1px,#0000 1px 28px),repeating-linear-gradient(90deg,#d9a44609 0 1px,#0000 1px 28px),linear-gradient(#0b1630 0%,#142341 58%,#1d212b 100%);place-items:center;padding:16px;font-family:system-ui,-apple-system,Noto Sans TC,Hiragino Sans,Segoe UI,sans-serif;transition:opacity .36s;display:grid;position:fixed;inset:0}.boot-curtain.is-done{opacity:0;pointer-events:none}.boot-card{box-sizing:border-box;text-align:center;background:radial-gradient(circle at 9px 9px,#fce4a6 1.5px,#0000 2.2px),radial-gradient(circle at calc(100% - 9px) 9px,#fce4a6 1.5px,#0000 2.2px),radial-gradient(circle at 9px calc(100% - 9px),#fce4a6 1.5px,#0000 2.2px),radial-gradient(circle at calc(100% - 9px) calc(100% - 9px),#fce4a6 1.5px,#0000 2.2px),linear-gradient(#2e211af5 0%,#160f0cfa 100%);border:2px solid #d9a446;border-radius:10px;flex-direction:column;align-items:center;gap:12px;width:min(100%,430px);padding:22px 22px 20px;display:flex;position:relative;box-shadow:inset 0 0 0 1px #fce4a633,0 18px 48px #000000ad,0 0 36px #d9a44624}.boot-stage{background:radial-gradient(68% 60% at 62% 58%,#ffd6802e 0%,#10182a00 70%),linear-gradient(#12213d 0%,#1d2e4c 68%,#1a1715 68%,#120e0c 100%);border:1px solid #d9a4466b;border-radius:7px;width:100%;overflow:hidden;box-shadow:inset 0 1px #fff0c824,inset 0 -10px 18px #00000073}.boot-svg{width:100%;height:auto;display:block}.boot-kicker{letter-spacing:.24em;text-transform:uppercase;color:#e6bc6a;font-size:.72rem;font-weight:800}.boot-title{letter-spacing:.08em;color:#fff3d1;text-shadow:0 2px 10px #000000b3;margin:-6px 0 0;font-family:Georgia,Times New Roman,Noto Serif TC,Songti TC,Yu Mincho,serif;font-size:clamp(1.32rem,5vw,1.72rem);font-weight:900}:lang(ja) .boot-curtain{font-family:system-ui,-apple-system,Hiragino Sans,Yu Gothic,Noto Sans JP,Segoe UI,sans-serif}:lang(ja) .boot-title{font-family:Georgia,Times New Roman,Yu Mincho,Hiragino Mincho ProN,Noto Serif JP,serif}.boot-gauge{background:linear-gradient(#0b0806 0%,#1c1511 100%);border:1.5px solid #d9a446b8;border-radius:99px;width:100%;height:12px;position:relative;overflow:hidden;box-shadow:inset 0 2px 5px #000000d9}.boot-gauge-fill{background:linear-gradient(90deg,#279464 0%,#5ae39e 48%,#ffe384 100%);border-radius:99px;width:46%;animation:1.35s cubic-bezier(.45,.05,.55,.95) infinite bootGaugeSweep;position:absolute;inset:0;box-shadow:0 0 12px #5ae39e8c}.boot-status{color:#f6e6c8e0;letter-spacing:.04em;margin:0;font-size:.82rem;font-weight:700}.boot-chug{transform-origin:180px 80px;animation:.42s ease-in-out infinite alternate bootChug}.boot-ties{animation:.55s linear infinite bootTrackSlide}.boot-puff{transform-box:fill-box;transform-origin:50%;animation:1.5s ease-out infinite bootPuff}.boot-puff--2{animation-delay:.5s}.boot-puff--3{animation-delay:1s}@keyframes bootGaugeSweep{0%{transform:translate(-85%)}to{transform:translate(225%)}}@keyframes bootChug{0%{transform:translateY(0)}to{transform:translateY(-1.8px)}}@keyframes bootTrackSlide{0%{transform:translate(0)}to{transform:translate(-24px)}}@keyframes bootPuff{0%{opacity:0;transform:translateY(2px)scale(.55)}25%{opacity:.85}to{opacity:0;transform:translate(-42px,-22px)scale(1.65)}}@media (prefers-reduced-motion:reduce){.boot-curtain,.hud-top,.overlay-card--depot{transition:none}.boot-gauge-fill,.boot-chug,.boot-ties,.boot-puff{animation:none}.boot-gauge-fill{width:68%}}html.reduced-motion .boot-curtain,html.reduced-motion .hud-top,html.reduced-motion .overlay-card--depot{transition:none}html.reduced-motion .boot-gauge-fill,html.reduced-motion .boot-chug,html.reduced-motion .boot-ties,html.reduced-motion .boot-puff{animation:none}html.reduced-motion .boot-gauge-fill{width:68%}</style>
+    <script type="module" crossorigin src="./assets/index-Bw-xN13u.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-vendor-CrxVT4g_.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-Da6oZzTT.css">
+  </head>
+  <body class="phase-depot is-booting">
+    <!-- Zero-FOUC Royal Steam Express Boot Curtain (dismissed once 3D stage & Depot finish first paint) -->
+    <div id="boot-curtain" class="boot-curtain" role="status" aria-live="polite">
+      <div class="boot-card">
+        <div class="boot-stage" aria-hidden="true">
+          <svg class="boot-svg" viewBox="0 0 360 116" fill="none">
+            <defs>
+              <linearGradient id="bootBeam" x1="252" y1="62" x2="352" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffe799" stop-opacity="0.58" />
+                <stop offset="100%" stop-color="#ffe799" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="bootBoiler" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#d43f32" />
+                <stop offset="100%" stop-color="#871c15" />
+              </linearGradient>
+            </defs>
+            <!-- Moon & Distant Peaks -->
+            <circle cx="294" cy="24" r="12" fill="#fff1c4" opacity="0.22" />
+            <circle cx="294" cy="24" r="7.5" fill="#fff4d2" opacity="0.82" />
+            <path d="M0 78 L46 48 L92 78 L148 54 L204 78 L262 50 L318 78 L360 60 L360 80 L0 80 Z" fill="#132238" opacity="0.8" />
+            <!-- Rising Steam Puffs -->
+            <circle class="boot-puff boot-puff--1" cx="222" cy="36" r="6" fill="#fff8e8" opacity="0.65" />
+            <circle class="boot-puff boot-puff--2" cx="218" cy="34" r="7.5" fill="#fff8e8" opacity="0.55" />
+            <circle class="boot-puff boot-puff--3" cx="224" cy="35" r="5" fill="#fff8e8" opacity="0.6" />
+            <!-- Moving Track Ties & Twin Brass Rails -->
+            <g class="boot-ties" fill="#63452a">
+              <rect x="0" y="92" width="12" height="5" rx="1" />
+              <rect x="24" y="92" width="12" height="5" rx="1" />
+              <rect x="48" y="92" width="12" height="5" rx="1" />
+              <rect x="72" y="92" width="12" height="5" rx="1" />
+              <rect x="96" y="92" width="12" height="5" rx="1" />
+              <rect x="120" y="92" width="12" height="5" rx="1" />
+              <rect x="144" y="92" width="12" height="5" rx="1" />
+              <rect x="168" y="92" width="12" height="5" rx="1" />
+              <rect x="192" y="92" width="12" height="5" rx="1" />
+              <rect x="216" y="92" width="12" height="5" rx="1" />
+              <rect x="240" y="92" width="12" height="5" rx="1" />
+              <rect x="264" y="92" width="12" height="5" rx="1" />
+              <rect x="288" y="92" width="12" height="5" rx="1" />
+              <rect x="312" y="92" width="12" height="5" rx="1" />
+              <rect x="336" y="92" width="12" height="5" rx="1" />
+              <rect x="360" y="92" width="12" height="5" rx="1" />
+            </g>
+            <rect x="0" y="88" width="360" height="3" fill="#d9a446" opacity="0.88" />
+            <rect x="0" y="95" width="360" height="2" fill="#875b1c" opacity="0.7" />
+            <!-- Headlight Beam -->
+            <polygon points="252,58 354,40 354,84 252,66" fill="url(#bootBeam)" />
+            <!-- Royal Steam Express Silhouette (Coach + Locomotive) -->
+            <g class="boot-chug">
+              <!-- Trailing Brass Coach -->
+              <rect x="74" y="54" width="60" height="26" rx="4" fill="#2c221c" stroke="#d9a446" stroke-width="2" />
+              <rect x="71" y="50" width="66" height="5" rx="2" fill="#a83226" stroke="#fce4a6" stroke-width="1.2" />
+              <rect x="83" y="60" width="11" height="9" rx="1.5" fill="#ffe799" opacity="0.92" />
+              <rect x="99" y="60" width="11" height="9" rx="1.5" fill="#ffe799" opacity="0.92" />
+              <rect x="115" y="60" width="11" height="9" rx="1.5" fill="#ffe799" opacity="0.92" />
+              <rect x="134" y="72" width="10" height="3" fill="#d9a446" />
+              <circle cx="88" cy="83" r="6" fill="#1a1310" stroke="#fce4a6" stroke-width="2" />
+              <circle cx="120" cy="83" r="6" fill="#1a1310" stroke="#fce4a6" stroke-width="2" />
+              <!-- Locomotive Cab -->
+              <rect x="144" y="45" width="34" height="35" rx="3" fill="url(#bootBoiler)" stroke="#fce4a6" stroke-width="1.8" />
+              <rect x="140" y="41" width="42" height="5" rx="2" fill="#d9a446" />
+              <rect x="152" y="52" width="18" height="12" rx="2" fill="#ffe799" opacity="0.95" />
+              <!-- Cylindrical Boiler & Brass Dome -->
+              <rect x="178" y="53" width="66" height="27" rx="4" fill="url(#bootBoiler)" stroke="#fce4a6" stroke-width="1.8" />
+              <rect x="193" y="46" width="14" height="8" rx="4" fill="#e8ba5a" />
+              <!-- Smokestack -->
+              <path d="M219 53 L217 37 L232 37 L230 53 Z" fill="#231915" stroke="#d9a446" stroke-width="1.6" />
+              <rect x="215" y="34" width="19" height="4" rx="1.5" fill="#fce4a6" />
+              <!-- Headlight & Cowcatcher -->
+              <rect x="244" y="57" width="8" height="10" rx="2" fill="#fff0b5" />
+              <polygon points="244,72 260,84 244,84" fill="#d9a446" stroke="#fce4a6" stroke-width="1.2" />
+              <!-- Chassis & Brass Driving Wheels -->
+              <rect x="142" y="77" width="106" height="5" rx="2" fill="#231915" stroke="#d9a446" stroke-width="1.2" />
+              <circle cx="162" cy="83" r="7.5" fill="#1a1310" stroke="#fce4a6" stroke-width="2.2" />
+              <circle cx="188" cy="83" r="7.5" fill="#1a1310" stroke="#fce4a6" stroke-width="2.2" />
+              <circle cx="216" cy="83" r="6.5" fill="#1a1310" stroke="#fce4a6" stroke-width="2" />
+              <circle cx="236" cy="83" r="5.5" fill="#1a1310" stroke="#d9a446" stroke-width="2" />
+              <line x1="162" y1="83" x2="216" y2="83" stroke="#fce4a6" stroke-width="2" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+        <span id="boot-kicker" class="boot-kicker">RAILBURST</span>
+        <div id="boot-title" class="boot-title">無盡破關列車</div>
+        <div class="boot-gauge" aria-hidden="true">
+          <div class="boot-gauge-fill"></div>
+        </div>
+        <p id="boot-status" class="boot-status">鍋爐升壓點火中，準備發車…</p>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var isValid = function (v) {
+          return v === 'zh-Hant' || v === 'en' || v === 'ja';
+        };
+        var lang = null;
+        try {
+          var raw = localStorage.getItem('railburst_settings_v1');
+          if (raw) {
+            var s = null;
+            try {
+              s = JSON.parse(raw);
+            } catch (e) {
+              s = null;
+            }
+            if (s && typeof s === 'object' && !Array.isArray(s)) {
+              if (Object.prototype.hasOwnProperty.call(s, 'reducedMotion') && s.reducedMotion === true) {
+                document.documentElement.classList.add('reduced-motion');
+              }
+              if (Object.prototype.hasOwnProperty.call(s, 'lang') && isValid(s.lang)) {
+                lang = s.lang;
+              }
+            }
+          }
+          if (!lang) {
+            var hub = localStorage.getItem('games_hub_lang_v1');
+            if (isValid(hub)) lang = hub;
+          }
+          if (!lang) {
+            var site = localStorage.getItem('site-lang');
+            if (isValid(site)) lang = site;
+          }
+        } catch (e) {}
+        if (!lang) {
+          try {
+            var nav = (navigator.language || (navigator.languages && navigator.languages[0]) || '').toLowerCase();
+            lang = nav.indexOf('ja') === 0 ? 'ja' : nav.indexOf('en') === 0 ? 'en' : 'zh-Hant';
+          } catch (e) {
+            lang = 'zh-Hant';
+          }
+        }
+        document.documentElement.lang = lang;
+        var copy = {
+          'zh-Hant': { kicker: 'RAILBURST', title: '無盡破關列車', status: '鍋爐升壓點火中，準備發車…' },
+          en: { kicker: 'ROYAL STEAM EXPRESS', title: 'RAILBURST', status: 'Building steam pressure…' },
+          ja: { kicker: 'RAILBURST', title: '無尽突破トレイン', status: 'ボイラー昇圧・発車準備中…' },
+        }[lang];
+        if (copy) {
+          var k = document.getElementById('boot-kicker');
+          var t = document.getElementById('boot-title');
+          var st = document.getElementById('boot-status');
+          if (k) k.textContent = copy.kicker;
+          if (t) t.textContent = copy.title;
+          if (st) st.textContent = copy.status;
+        }
+      })();
+    </script>
+    <div id="app">
+      <canvas id="rail-canvas" aria-label="無盡破關列車 3D 鐵道舞台"></canvas>
+      <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+      <div id="car-tooltip" class="car-tooltip hidden" aria-hidden="true"></div>
+
+      <!-- Clean Minimal Top HUD -->
+      <header class="hud-top">
+        <div class="hud-left">
+          <a id="link-back-hub" class="brass-btn hub-link" href="../" title="返回遊戲倉庫">
+            <span aria-hidden="true">←</span>
+            <span id="lbl-back-hub" class="hide-sm">遊戲倉庫</span>
+          </a>
+          <button type="button" id="btn-back-home" class="brass-btn hidden" aria-label="返回主畫面（整備車庫）" title="返回主畫面（整備車庫）">
+            <span aria-hidden="true">←</span>
+            <span id="lbl-back-home" class="hide-sm">回車庫</span>
+          </button>
+          <div class="treasury-plate">
+            <span class="gem" aria-hidden="true">✦</span>
+            <span id="gold-val" class="gold-val">0</span>
+          </div>
+          <div id="best-station-pill" class="plaque-tag hide-sm">最高 第 0 站</div>
+        </div>
+
+        <!-- Slim 2-Row Instrument Gauge -->
+        <div class="hud-center">
+          <div id="gauge-console" class="gauge-console">
+            <div class="gauge-header">
+              <span id="biome-name" class="biome-name">深山叢林線</span>
+              <div id="biome-dots" class="biome-dots hide-xs" aria-hidden="true"></div>
+              <span id="station-badge" class="station-badge">第 1 站</span>
+              <span id="gate-arch-badge" class="arch-badge hidden"></span>
+              <div class="fever-inline" title="蒸氣狂熱">
+                <div id="fever-pips" class="fever-pips" aria-hidden="true">
+                  <span class="fever-pip"></span>
+                  <span class="fever-pip"></span>
+                  <span class="fever-pip"></span>
+                </div>
+                <span id="fever-status" class="fever-status hidden">★</span>
+              </div>
+            </div>
+            <div class="meters-grid">
+              <div class="meter-box">
+                <div class="sight-glass sight-glass--labeled">
+                  <div id="steam-fill" class="meter-fill meter-fill--steam" style="width:100%"></div>
+                  <div class="sight-overlay">
+                    <span id="lbl-steam" class="meter-tag">鍋爐蒸氣</span>
+                    <span id="steam-txt" class="meter-num">70/70</span>
+                  </div>
+                </div>
+              </div>
+              <div class="meter-box">
+                <div class="sight-glass sight-glass--labeled">
+                  <div id="gate-fill" class="meter-fill meter-fill--gate" style="width:100%"></div>
+                  <div class="sight-overlay">
+                    <span id="gate-label" class="meter-tag">前方站門</span>
+                    <span id="gate-txt" class="meter-num">35</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button type="button" id="btn-speed" class="brass-btn hidden" data-pad-key="Y" title="切換倍速">1×</button>
+          <button type="button" id="btn-pause" class="brass-btn brass-btn--accent hidden" data-pad-key="LB" aria-label="編組" title="調整編組 (Space)">
+            <span aria-hidden="true">⏸</span>
+            <span id="lbl-pause" class="hide-sm">編組</span>
+          </button>
+          <button type="button" id="btn-cabinet" class="brass-btn" data-pad-key="SELECT" command="show-modal" commandfor="cabinet-dialog" aria-label="圖鑑" title="圖鑑">
+            <svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span id="lbl-cabinet" class="hide-sm">圖鑑</span>
+          </button>
+          <button type="button" id="btn-mute" class="brass-btn brass-btn--icon" aria-label="音效開關 (M)" title="音效開關 (M)">
+            <span id="mute-icon"><svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>
+          </button>
+          <button type="button" id="btn-lang" class="brass-btn hide-sm" title="切換語言">正體中文</button>
+          <button type="button" id="btn-menu" class="brass-btn brass-btn--icon" data-pad-key="START" command="show-modal" commandfor="menu-dialog" aria-label="說明與設定" title="說明與設定">
+            <svg class="ui-svg" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="toast-box" class="toast-box hidden" aria-live="polite"></div>
+
+      <!-- Compact Journey Summary Card -->
+      <section id="summary-overlay" class="brass-panel overlay-card overlay-card--summary hidden" aria-label="本趟結算">
+        <div class="overlay-head">
+          <h2 id="summary-title" class="overlay-title">第 1 站 · 深山叢林線</h2>
+          <p id="summary-cause" class="summary-cause"></p>
+        </div>
+        <div id="summary-stats" class="summary-stats"></div>
+        <div class="summary-actions">
+          <button type="button" id="btn-summary-depot" class="crimson-cta" data-pad-key="B">▶ 回車庫</button>
+          <button type="button" id="btn-summary-retry" class="brass-btn brass-btn--accent" data-pad-key="X">↻ 再衝一趟</button>
+        </div>
+        <div id="pad-legend-summary" class="pad-legend" aria-hidden="true"></div>
+      </section>
+
+      <!-- Zero-Scroll 2-Up Boss Track-Switch Fork -->
+      <section id="fork-overlay" class="brass-panel overlay-card overlay-card--fork hidden" aria-label="頭目支線抉擇">
+        <div class="overlay-head">
+          <h2 id="fork-title" class="overlay-title">頭目突破 · 2 選 1 支線</h2>
+        </div>
+        <div id="fork-cards" class="fork-grid"></div>
+        <div id="pad-legend-fork" class="pad-legend" aria-hidden="true"></div>
+      </section>
+
+      <!-- Zero-Scroll 3-Up Mobile-First Car Draft -->
+      <section id="draft-overlay" class="brass-panel overlay-card overlay-card--draft hidden" aria-label="進站選車廂">
+        <div class="draft-top-bar">
+          <div class="draft-head-inline">
+            <h2 id="draft-title" class="overlay-title">選 1 節新車廂</h2>
+            <span id="draft-sub" class="overlay-sub hidden"></span>
+          </div>
+          <button type="button" id="btn-draft-peek" class="brass-btn brass-btn--sm" data-pad-key="B">◎ 看列車</button>
+        </div>
+        <div id="draft-body" class="draft-body">
+          <div id="draft-cards" class="draft-grid"></div>
+        </div>
+        <div id="draft-footer" class="draft-footer">
+          <button type="button" id="btn-draft-merge" class="gold-action-btn gold-action-btn--sm hidden" data-pad-key="Y">★ 合成 (1)</button>
+          <button type="button" id="btn-reroll" class="brass-btn brass-btn--sm hidden" data-pad-key="X">↻ 重抽 (1)</button>
+          <button type="button" id="btn-draft-supply" class="brass-btn brass-btn--sm brass-btn--supply" data-pad-key="RB">✦ 領補給</button>
+        </div>
+        <div id="pad-legend-draft" class="pad-legend" aria-hidden="true"></div>
+      </section>
+
+      <!-- Minimal Crisp Depot Overlay -->
+      <section id="depot-overlay" class="brass-panel overlay-card overlay-card--depot" aria-label="整備車庫">
+        <div class="depot-head-row">
+          <h1 id="depot-title" class="overlay-title">整備車庫</h1>
+          <span id="depot-sub" class="depot-sub-pill hidden"></span>
+        </div>
+
+        <div class="tab-bar" role="tablist">
+          <button type="button" role="tab" aria-selected="true" class="tab-btn is-active" data-dtab="upgrades" id="dtab-upgrades">
+            <span id="lbl-dtab-upgrades">工程</span>
+            <span id="badge-dtab-upgrades" class="tab-badge hidden"></span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-dtab="cars" id="dtab-cars">
+            <span id="lbl-dtab-cars">車廂</span>
+            <span id="badge-dtab-cars" class="tab-badge hidden"></span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="tab-btn" data-dtab="locos" id="dtab-locos">
+            <span id="lbl-dtab-locos">車頭</span>
+            <span id="badge-dtab-locos" class="tab-badge hidden"></span>
+          </button>
+        </div>
+
+        <div id="depot-body" class="depot-body"></div>
+
+        <div class="depot-footer">
+          <div id="pad-legend-depot" class="pad-legend" aria-hidden="true"></div>
+          <button type="button" id="btn-depart" class="crimson-cta" data-pad-key="X">▶ 鳴笛發車！</button>
+        </div>
+      </section>
+
+      <!-- Clean 1-Row Track Bar + Minimal Right-Headed Yard Board -->
+      <footer id="yard-dock" class="hud-bottom hidden">
+        <div id="track-bar" class="track-bar">
+          <div class="track-bar-left">
+            <span id="yard-loco-badge" class="loco-plaque hide-sm">赤紅皇家號 · 撞26</span>
+            <span id="yard-count-label" class="yard-count">0/24</span>
+            <div id="pip-strip" class="pip-strip hide-sm" aria-hidden="true"></div>
+          </div>
+          <div class="track-bar-right">
+            <button type="button" id="btn-track-merge" class="gold-action-btn gold-action-btn--sm" data-pad-key="X" disabled>★ 合成 (0)</button>
+            <button type="button" id="btn-open-yard" class="brass-btn brass-btn--sm brass-btn--accent" data-pad-key="LB">⚙ 編組</button>
+          </div>
+        </div>
+
+        <div id="yard-board" class="brass-panel yard-board hidden">
+          <div class="yard-board-head">
+            <div class="pitstop-info">
+              <strong id="pitstop-title">列車編組</strong>
+              <span id="pitstop-loco-sub" class="yard-count">0/24</span>
+              <div id="set-bonus-strip" class="set-bonus-strip"></div>
+            </div>
+            <div class="pitstop-actions">
+              <button type="button" id="btn-resume-go" class="crimson-cta crimson-cta--sm" data-pad-key="B">▶ 發車</button>
+              <button type="button" id="btn-quick-merge" class="gold-action-btn gold-action-btn--sm" data-pad-key="X" disabled>★ 合成 (0)</button>
+              <button type="button" id="btn-smart-sort" class="brass-btn brass-btn--sm hidden" data-pad-key="Y">✦ 排位</button>
+            </div>
+          </div>
+
+          <div id="yard-sel-bar" class="yard-sel-bar hidden">
+            <span id="yard-sel-text" class="yard-sel-text"></span>
+            <div id="yard-sel-actions" class="yard-sel-actions">
+              <button type="button" id="btn-sel-left" class="brass-btn brass-btn--xs" data-pad-key="LB">← 車尾</button>
+              <button type="button" id="btn-sel-right" class="brass-btn brass-btn--xs" data-pad-key="RB">車頭 →</button>
+              <button type="button" id="btn-sel-merge" class="gold-action-btn gold-action-btn--xs hidden" data-pad-key="X">★ 合成</button>
+              <button type="button" id="btn-sel-detach" class="brass-btn brass-btn--xs brass-btn--danger" data-pad-key="LT">賣</button>
+              <button type="button" id="btn-sel-cancel" class="brass-btn brass-btn--xs" data-pad-key="B">✕</button>
+            </div>
+          </div>
+
+          <div id="yard-track-scroll" class="yard-track-scroll">
+            <div id="consist-strip" class="yard-track"></div>
+          </div>
+          <div id="pad-legend-yard" class="pad-legend" aria-hidden="true"></div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Native Modal: Codex & Milestones -->
+    <dialog id="cabinet-dialog" class="brass-dialog" closedby="any" aria-labelledby="cabinet-title">
+      <div class="dialog-head">
+        <h1 id="cabinet-title" class="dialog-title">皇家鐵道圖鑑與成就手冊</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" autofocus aria-label="關閉">✕</button>
+        </form>
+      </div>
+      <div class="tab-bar tab-bar--dialog" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="tab-btn is-active" data-ctab="dex" id="ctab-dex">車廂圖鑑 (18)</button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-ctab="locos" id="ctab-locos">火車頭圖鑑 (4)</button>
+        <button type="button" role="tab" aria-selected="false" class="tab-btn" data-ctab="ach" id="ctab-ach">鐵道成就 (52)</button>
+      </div>
+      <div id="cabinet-body" class="dialog-body"></div>
+      <div id="pad-legend-cabinet" class="pad-legend pad-legend--dialog" aria-hidden="true"></div>
+    </dialog>
+
+    <!-- Native Modal: Guide, Settings & Changelog -->
+    <dialog id="menu-dialog" class="brass-dialog brass-dialog--menu" closedby="any" aria-labelledby="menu-title">
+      <div class="dialog-head">
+        <h1 id="menu-title" class="dialog-title">說明與設定</h1>
+        <form method="dialog">
+          <button type="submit" class="close-btn" autofocus aria-label="關閉">✕</button>
+        </form>
+      </div>
+      <div class="tab-bar tab-bar--dialog" role="tablist">
+        <button type="button" role="tab" aria-selected="true" aria-controls="panel-guide" class="tab-btn is-active" data-mtab="guide" id="mtab-guide">玩法說明</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="panel-settings" class="tab-btn" data-mtab="settings" id="mtab-settings">遊戲設定</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="panel-changelog" class="tab-btn" data-mtab="changelog" id="mtab-changelog">版本紀錄</button>
+      </div>
+      <div id="menu-dialog-body" class="dialog-body">
+        <div id="panel-guide" class="menu-panel" role="tabpanel" aria-labelledby="mtab-guide">
+          <p id="menu-intro" class="menu-intro"></p>
+          <ul id="menu-controls-list" class="menu-list"></ul>
+        </div>
+
+        <div id="panel-settings" class="menu-panel hidden" role="tabpanel" aria-labelledby="mtab-settings">
+          <div class="settings-list">
+            <div class="toggle-row toggle-row--control">
+              <label id="lbl-opt-lang" for="set-lang">介面語言</label>
+              <select id="set-lang" class="brass-select">
+                <option value="zh-Hant">正體中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+            </div>
+            <label class="toggle-row">
+              <span id="lbl-opt-bgm">背景音樂</span>
+              <input type="checkbox" id="chk-bgm" checked />
+            </label>
+            <div class="toggle-row toggle-row--control">
+              <label id="lbl-opt-bgm-vol" for="rng-bgm-vol">音樂音量</label>
+              <div class="slider-wrap">
+                <input type="range" id="rng-bgm-vol" class="brass-slider" min="0" max="100" step="5" value="75" />
+                <span id="val-bgm-vol" class="slider-val">75%</span>
+              </div>
+            </div>
+            <label class="toggle-row">
+              <span id="lbl-opt-sfx">遊戲音效</span>
+              <input type="checkbox" id="chk-sfx" checked />
+            </label>
+            <div class="toggle-row toggle-row--control">
+              <label id="lbl-opt-sfx-vol" for="rng-sfx-vol">音效音量</label>
+              <div class="slider-wrap">
+                <input type="range" id="rng-sfx-vol" class="brass-slider" min="0" max="100" step="5" value="85" />
+                <span id="val-sfx-vol" class="slider-val">85%</span>
+              </div>
+            </div>
+            <label class="toggle-row">
+              <span id="lbl-opt-chug">火車行駛音效</span>
+              <input type="checkbox" id="chk-chug" checked />
+            </label>
+            <label class="toggle-row">
+              <span id="lbl-opt-reduced">減緩動態、粒子與震動</span>
+              <input type="checkbox" id="chk-reduced-motion" />
+            </label>
+            <label class="toggle-row">
+              <span id="lbl-opt-autogo">選完直接發車</span>
+              <input type="checkbox" id="chk-autogo-menu" checked />
+            </label>
+            <label class="toggle-row">
+              <span id="lbl-opt-automerge">同款自動合成</span>
+              <input type="checkbox" id="chk-automerge-menu" checked />
+            </label>
+            <label id="wrap-autosort-menu" class="toggle-row hidden">
+              <span id="lbl-opt-autosort">自動智慧排位（需解鎖）</span>
+              <input type="checkbox" id="chk-autosort-menu" checked />
+            </label>
+          </div>
+          <div class="settings-danger-row">
+            <button type="button" id="btn-reset-ask" class="brass-btn brass-btn--danger">重設存檔</button>
+          </div>
+          <div id="reset-confirm-box" class="reset-confirm hidden">
+            <p id="reset-confirm-text"></p>
+            <div class="reset-confirm-btns">
+              <button type="button" id="btn-reset-cancel" class="brass-btn">取消</button>
+              <button type="button" id="btn-reset-yes" class="brass-btn brass-btn--danger">確認重設</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-changelog" class="menu-panel hidden" role="tabpanel" aria-labelledby="mtab-changelog">
+          <div id="changelog-entry" class="changelog-entry"></div>
+          <div class="changelog-links-section">
+            <h2 id="changelog-links-title" class="changelog-links-title">專案與問題回報</h2>
+            <p id="changelog-feedback-lead" class="changelog-feedback-lead"></p>
+            <div class="changelog-link-row">
+              <a id="link-github-repo" class="brass-btn brass-btn--sm" href="https://github.com/c910335/games" target="_blank" rel="noopener noreferrer">GitHub 專案</a>
+              <a id="link-github-issues" class="brass-btn brass-btn--sm brass-btn--accent" href="https://github.com/c910335/games/issues" target="_blank" rel="noopener noreferrer">GitHub 開 Issue</a>
+              <a class="brass-btn brass-btn--sm" href="https://www.plurk.com/c910335" target="_blank" rel="noopener noreferrer">Plurk (@c910335)</a>
+              <a class="brass-btn brass-btn--sm" href="https://www.instagram.com/c910335/" target="_blank" rel="noopener noreferrer">Instagram (@c910335)</a>
+              <a class="brass-btn brass-btn--sm" href="https://www.threads.com/@c910335" target="_blank" rel="noopener noreferrer">Threads (@c910335)</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pad-legend-menu" class="pad-legend pad-legend--dialog" aria-hidden="true"></div>
+      <div class="dialog-footer">
+        <a id="dialog-hub-link" class="brass-btn brass-btn--sm" href="../">返回遊戲倉庫</a>
+        <div class="dialog-footer-actions">
+          <button type="button" id="btn-menu-end-run" class="brass-btn brass-btn--sm brass-btn--accent hidden">↩ 回車庫</button>
+          <form method="dialog">
+            <button type="submit" id="btn-menu-close-footer" class="brass-btn brass-btn--sm" data-pad-key="B">關閉</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+  </body>
+</html>

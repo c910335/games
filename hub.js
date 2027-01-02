@@ -13,7 +13,7 @@ const COPY = {
     title: '網頁遊戲倉庫',
     subtitle: '收錄於瀏覽器即開即玩的原創小遊戲，支援鍵盤滑鼠、遊戲手把與手機觸控。',
     catalogHeading: '收錄作品',
-    catalogCount: '2 款可遊玩',
+    catalogCount: '3 款可遊玩',
     ekCoverAlt: '餘燼騎士實機畫面：玩家騎士於 Low Poly 廢墟競技場正面迎戰餘燼騎士阿什瓦爾',
     ekBadgeGenre: '3D 類魂動作',
     badgeKbm: '鍵鼠',
@@ -35,6 +35,14 @@ const COPY = {
     csFeat1: '原創「街區縫合定格＋定時紅綠燈＋捷運封站」3D 機制',
     csFeat2: '5 大微縮城區・30 道精雕關卡＋3D 所見即所得規劃室',
     csFeat3: '鍵鼠・手把・手機捏摺操作・智慧提示與中英日三語',
+    rbCoverAlt: '無盡破關列車實機畫面：3D 皇家蒸汽火車拖著連動怪車廂高速衝向關卡巨門',
+    rbBadgeGenre: '3D 列車構築',
+    rbTitle: '無盡破關列車 — Railburst',
+    rbDesc:
+      '零反應、輕鬆 3 選 1 湊流派與拖拉合成的原創 3D 蒸汽列車破關遊戲。火車自動衝鋒破門，支援直接拖拉 3D 車廂排位連動、合成 Lv.3 黃金王牌、觸發蒸氣狂熱與頭目 Y 字支線抉擇，解鎖 4 款超頻火車頭、10 項車庫工程、18 種怪車廂與 18 大奇幻景觀鐵道！',
+    rbFeat1: '18 種連動怪車廂・3 大編組流派羈絆・蒸氣狂熱與 3D 頭目支線',
+    rbFeat2: '4 款超頻火車頭・18 大奇幻景觀鐵道・高架／橋梁／山洞與海底隧道',
+    rbFeat3: '10 項車庫工程（6 項無盡強化）・智慧排位自動合成・3D 圖鑑與 52 項成就',
     playCta: '進入遊戲 →',
     sourceLink: '檢視原始碼',
     soonBadge: '籌備中',
@@ -51,7 +59,7 @@ const COPY = {
     title: 'GAMES ARCHIVE',
     subtitle: 'Original browser games built to play instantly — supporting keyboard, mouse, gamepad, and mobile.',
     catalogHeading: 'Featured Games',
-    catalogCount: '2 Playable',
+    catalogCount: '3 Playable',
     ekCoverAlt: 'Ember Knight gameplay screenshot: player knight facing Boss Ashval in the Low Poly Ruined Colosseum',
     ekBadgeGenre: '3D Souls-like',
     badgeKbm: 'KB + Mouse',
@@ -73,6 +81,14 @@ const COPY = {
     csFeat1: 'Original 3D fold-to-freeze, Traffic Signal sync & Metro bypass',
     csFeat2: '5 miniature districts · 30 handcrafted levels + 3D City Studio',
     csFeat3: 'Desktop, Gamepad & Mobile pinch-drag + Smart Hints + ZH/EN/JA',
+    rbCoverAlt: 'Railburst gameplay screenshot: 3D royal steam train pulling synergy cars charging toward a fortress gate',
+    rbBadgeGenre: '3D Train Builder',
+    rbTitle: 'Railburst',
+    rbDesc:
+      'Zero-reflex original 3D auto-train roguelite builder. Charge through 5 enemy types, draft 1 of 3 quirky cars every station, drag 3D cars to trigger set synergies & merge into Lv.3 Golden Aces, ignite Steam Overdrive Fever, steer 3D diverging Boss Track Forks, and unlock 4 overclockable Locomotives & 10 Depot upgrades across 18 scenic rail biomes!',
+    rbFeat1: '18 synergy cars · 3 Set Synergies · Steam Overdrive Fever & 3D Boss Track Forks',
+    rbFeat2: '4 overclockable 3D Locomotives · 18 scenic biomes · bridges, viaducts & tunnels',
+    rbFeat3: '10 Depot Upgrades (6 endless) · Auto-Align/Auto-Merge · 3D Codex & 52 Milestones',
     playCta: 'Play Now →',
     sourceLink: 'Source Code',
     soonBadge: 'Coming Soon',
@@ -89,7 +105,7 @@ const COPY = {
     title: 'ブラウザゲーム倉庫',
     subtitle: 'ブラウザですぐに遊べるオリジナルゲーム集。キーボード・マウス・コントローラー・スマホ対応。',
     catalogHeading: '収録タイトル',
-    catalogCount: '2 作品プレイ可能',
+    catalogCount: '3 作品プレイ可能',
     ekCoverAlt: '余燼の騎士プレイ画面：ローポリの廃墟闘技場でボス・アシュヴァルと対峙する騎士',
     ekBadgeGenre: '3D ソウルライク',
     badgeKbm: 'KB+マウス',
@@ -111,6 +127,14 @@ const COPY = {
     csFeat1: '「街区折り時間停止・信号機同期・地下鉄封鎖」の独自 3D 機構',
     csFeat2: '全 5 つのミニチュア街区・30 ステージ＋3D 都市工房エディタ',
     csFeat3: 'KB/マウス・パッド・スマホ対応・スマートヒント＆中英日 3 言語',
+    rbCoverAlt: '無尽突破トレインプレイ画面：連動車両を牽引した 3D 蒸気機関車が関門へ高速突進する様子',
+    rbBadgeGenre: '3D 列車ビルド',
+    rbTitle: '無尽突破トレイン — Railburst',
+    rbDesc:
+      '反射神経いらずのオリジナル 3D 自動爆走トレイン構築ゲーム！5 種の敵タイプを突破し、車両ドラッグ並替＆Lv.3 黄金合成、3 大編成シナジー、蒸気フィーバー＆3D Y 字ボス分岐路線を満喫。全 4 超頻機関車・10 種の車庫工学強化・18 種車両・18 大景観路線を収録！',
+    rbFeat1: '18 種の連動車両・3 大編成シナジー・蒸気フィーバー＆3D ボス分岐路線',
+    rbFeat2: '4 種の超頻 3D 機関車・18 大景観路線・橋梁／高架橋／山岳＆海中トンネル',
+    rbFeat3: '10 種の車庫強化（無限 6 種）・自動配置/合成切替・3D 図鑑＆52 実績',
     playCta: 'プレイする →',
     sourceLink: 'ソースコード',
     soonBadge: '開発中',
@@ -179,6 +203,8 @@ function applyLang(lang, persist = false) {
   if (coverImg && dict.ekCoverAlt) coverImg.alt = dict.ekCoverAlt;
   const csCoverImg = document.querySelector('[data-game="cityseam"] > img');
   if (csCoverImg && dict.csCoverAlt) csCoverImg.alt = dict.csCoverAlt;
+  const rbCoverImg = document.querySelector('[data-game="railburst"] > img');
+  if (rbCoverImg && dict.rbCoverAlt) rbCoverImg.alt = dict.rbCoverAlt;
 
   if (persist) {
     try {
